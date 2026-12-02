@@ -1,4 +1,5 @@
 #include "xeen/map_objects.h"
+#include "xeen/byte_order.h"
 #include "xeen/party.h"
 #include "xeen/ds_globals.h"
 #include "xeen/event_dispatch.h"
@@ -30,11 +31,6 @@ static void ds_put_word(uint8_t *d, unsigned a, uint16_t v)
 {
     d[(uint16_t)a] = (uint8_t)v;
     d[(uint16_t)(a + 1u)] = (uint8_t)(v >> 8);
-}
-/** Interprets a byte as the original's signed value (CBW). */
-static int signed_byte(uint8_t v)
-{
-    return v < 128u ? (int)v : (int)v - 256;
 }
 /** Returns nonzero when a treasure is pending (DS 9A10 items or any word of 9A12..9A19). */
 static int treasure_pending(const uint8_t *d)
@@ -106,12 +102,14 @@ static const unsigned button_live[] = {XEEN_DS_BUTTON_X_TABLE,     XEEN_DS_BUTTO
 static const unsigned button_stacks[] = {XEEN_DS_BUTTON_X_STACK,     XEEN_DS_BUTTON_Y_STACK,
                                          XEEN_DS_BUTTON_WIDTH_STACK, XEEN_DS_BUTTON_HEIGHT_STACK,
                                          XEEN_DS_BUTTON_KEY_STACK,   XEEN_DS_BUTTON_ENABLED_STACK};
-static const uint16_t button_empty[] = {0x1bc4, 0x1bc8, 0x1bc9, 0x1bca, 0x1bcb, 0x1bcc};
+static const uint16_t button_empty[] = {XEEN_DS_EMPTY_BUTTON_X,      XEEN_DS_EMPTY_BUTTON_Y,
+                                        XEEN_DS_EMPTY_BUTTON_WIDTH,  XEEN_DS_EMPTY_BUTTON_HEIGHT,
+                                        XEEN_DS_EMPTY_BUTTON_KEYS,   XEEN_DS_EMPTY_BUTTON_ENABLED};
 /* Copies the live set into, or back from, the stacks' slots of BUTTON_DEPTH (the original's signed byte depth and
  * 16-bit slot offsets). */
 static void button_stack_copy(uint8_t *d, int save)
 {
-    int depth = signed_byte(d[XEEN_DS_BUTTON_DEPTH]);
+    int depth = xeen_sign8(d[XEEN_DS_BUTTON_DEPTH]);
     for (unsigned i = 0; i < 6; ++i) {
         unsigned slot = XEEN_DS_BUTTON_TABLE_SLOT(button_stacks[i], depth);
         if (save) {
@@ -264,8 +262,14 @@ static xeen_dispatch_status dispatch_start(xeen_event_dispatch *c, uint8_t *d, s
     d[XEEN_DS_OBJECT_LOCK] = 0;
     d[XEEN_DS_MEMBER_SELECTOR] = 1;
     d[XEEN_DS_EVENT_DAMAGE_TARGET] = 0;
-    if (xeen_event_execution_begin(&c->execution, d, n) != XEE_DONE) {
-        return c->status = XD_INTERNAL;
+    {
+        /* The release (Phase 362, set by the dispatcher's owner after xeen_event_dispatch_begin) is the session's,
+         * not the script's: it survives the execution's fresh state (Phase 363: the floppy op 47 reads it). */
+        uint8_t edition = c->execution.state.edition;
+        if (xeen_event_execution_begin(&c->execution, d, n) != XEE_DONE) {
+            return c->status = XD_INTERNAL;
+        }
+        c->execution.state.edition = edition;
     }
     c->execution.selected_character = 1;   /* 313EA BP-C = 1 (member 0), with 98D7 */
     c->execution.state.reload_pending = 1; /* original 313FD, including initial restore */
@@ -390,7 +394,7 @@ static xeen_dispatch_status dispatch_treasure(xeen_event_dispatch *c, uint8_t *d
             return r ? dispatch_internal(c) : stop(c, DISPATCH_STOP_TREASURE_DIALOG);
         }
     }
-    if (signed_byte(d[XEEN_DS_OBJECT_LOCK]) > 0 && d[XEEN_DS_EVENT_OBJECT]) {
+    if (xeen_sign8(d[XEEN_DS_OBJECT_LOCK]) > 0 && d[XEEN_DS_EVENT_OBJECT]) {
         int r = request_event_service(fn, u, XEEN_REQUEST_OPENED_CHEST, 0, d, n);
         if (r != 1) {
             return r ? dispatch_internal(c) : stop(c, DISPATCH_STOP_OPENED_CHEST);

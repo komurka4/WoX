@@ -48,6 +48,13 @@ typedef struct {
     void *music_user;
     unsigned music_selector;
     uint8_t cfg[30];
+    int floppy; /* Phase 384: the floppy XEEN.EXE (xeen_movie_services.floppy_edition) */
+    uint64_t dump_escape_read; /* Phase 384 test control (dump mode): Escape from this read on */
+    uint64_t dump_key_read[3]; /* Phase 385 test control (dump mode): page keys from these reads on */
+    unsigned dump_key_next;    /* the next of them */
+    uint64_t flips;            /* Phase 384: the flips so far (cine_flip: the first one is shown at once) */
+    int intro_waits;           /* the original's waits (cine_flip...): the intros (Phase 384), the Darkside ending
+                                * (Phase 385); the other endings unchanged */
     int (*write_cfg)(void *, const uint8_t *, size_t);
     void *cfg_user;
     int cfg_written;
@@ -65,6 +72,10 @@ typedef struct {
     uint64_t middle_reset_tick;
     FILE *hashes;
     FILE *coverage;
+    /* Phase 384: the dump mode's read-site list (reads.csv: one line per modelled clock read, its
+     * original read site and the present count). A labelled test/developer diagnostic. */
+    FILE *reads;
+    FILE *requests; /* Phase 384: the dump's requests.csv (song loads, volumes), a labelled diagnostic */
     uint64_t presents;
     int palette_present;
 } Cinematic;
@@ -75,10 +86,12 @@ typedef struct {
  */
 int cine_clock_start(Cinematic *cinematic, int virtual_time, const char *date, const char *time);
 /* Perform one clock read and advance music to the resulting time. Borrows the cinematic; site
- * is a reserved diagnostic tag currently ignored. Returns 1 on success, or 0 and marks
- * playback failed on clock overflow.
+ * names the original read instruction's routine (CD XEEN.EXE analysis address), listed in the
+ * dump's reads.csv (Phase 384). Returns 1 on success, or 0 and marks playback failed on clock
+ * overflow.
  */
 int cine_clock_read(Cinematic *cinematic, uint32_t site);
+int cine_dump_page_key(Cinematic *cinematic);
 /* Synchronize the cinematic clock with the host and advance the active sequencer. Borrows the
  * initialized cinematic; virtual time is not debited here. Updates cached time and music state
  * without returning a status.
@@ -218,6 +231,17 @@ int cine_present(Cinematic *cinematic, const char *file_stem, const char *csv_la
  * state and allocates nothing; stream errors are detected at close.
  */
 void cine_record(Cinematic *cinematic, const char *label);
+/* Phase 384: the original's page flip, 2A7AE with argument 0 -> 25FD7: the page variable toggled,
+ * the drawn page copied to it, then the retrace wait 25E2A (called at 26210) before the CRTC
+ * start. In approximate timing a retrace, then the present; the run's first flip is shown before
+ * its retrace (the copy lands in the displayed page). The legacy diagnostic timing presents only.
+ * Returns 0 on failure.
+ */
+int cine_flip(Cinematic *cinematic, const char *file_stem, const char *csv_label);
+/* Phase 386: a retrace and a present where the movie's waits are not yet the original's (and in the legacy timing),
+ * the original's flip (cine_flip) where they are: the World ending's scene frames and the key pages, whose first
+ * page carries that run's first flip. Returns 0 on failure. */
+int cine_flip_retraced(Cinematic *cinematic, const char *file_stem, const char *csv_label);
 /* Present palette steps from the requested fade level through the endpoint, servicing retrace
  * between steps. Borrows and updates the cinematic; returns 0 for a zero increment or failed
  * present, otherwise 1. Updates the transient palette-present marker around each present.

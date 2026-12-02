@@ -9,6 +9,13 @@
 #define XEEN_GAME_CAST_H
 #include "game_internal.h"
 
+/* Five years of magical ageing: cap the unsigned sum before storing the byte. */
+static inline uint8_t cast_age_bonus_add_five(uint8_t age_bonus)
+{
+    unsigned age = age_bonus + 5u;
+    return (uint8_t)(age > 250u ? 250u : age);
+}
+
 /* game_cast.c: the spell's sound (the handlers' first effect) */
 
 /* game_cast_party.c: the party-target spells: the healing family and its flash, the 399FA Whom prompt, the aid

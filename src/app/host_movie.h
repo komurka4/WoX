@@ -46,6 +46,7 @@ typedef struct {
     const char *cue;        /* [files] cue (NULL: auto) */
     unsigned cd_last_track; /* [files] cd_num_tracks (0: auto) */
     int headless;
+    int floppy_edition; /* Phase 384: the floppy XEEN.EXE (xeen_movie_services.floppy_edition) */
     const host_movie_developer *developer;
 } host_movie_context;
 

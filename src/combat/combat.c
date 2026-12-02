@@ -1530,7 +1530,7 @@ static int monster_damage(run *r, uint32_t damage, unsigned kind)
     if ((int32_t)damage < 1) {
         return monster_missed(r, target);
     }
-    xeen_put_le32(m->ds + 0xfafa, damage);
+    xeen_put_le32(m->ds + 0xfafa, damage); /* FAFA: written only (17949, 369CB), so numeric (DS_GLOBALS.md) */
     xeen_write16(m, (uint16_t)(XEEN_DS_HIT_DAMAGE_SCALE + 2u * slot), XEEN_HIT_SCALE(damage));
     if (!scene(r)) {
         return 0;
@@ -1648,8 +1648,6 @@ static int party_volley(run *r)
         }
         if (!hit) {
             XEEN_DAMAGE_NUMBERS(monster_miss(m->ds, m->ds[XEEN_DS_TARGET_MONSTER])); /* add-on hook */
-        }
-        if (!hit) {
             ++m->ds[XEEN_DS_VOLLEY_MISSED + i];
             ++r->c->volley_misses;
             continue;
@@ -3059,8 +3057,8 @@ void xeen_combat_main_icons(const xeen_combat *c, xeen_movement *m, xeen_present
         return;
     }
     if (c->windows.window) {
-        c->windows.window(c->windows.user, 0x26, 0);
-        c->windows.window(c->windows.user, 0xc, 0);
+        c->windows.window(c->windows.user, XEEN_WINDOW_EVENT_TEXT, 0);
+        c->windows.window(c->windows.user, XEEN_WINDOW_BOTTOM, 0);
     } else {
         xeen_window_close(m, XEEN_WINDOW_EVENT_TEXT);
         xeen_window_close(m, XEEN_WINDOW_BOTTOM);

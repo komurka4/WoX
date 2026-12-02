@@ -4,8 +4,10 @@
 #define _POSIX_C_SOURCE 200809L
 #endif
 #include "host_iso.h"
-#include "host_files.h"
+#include "host_paths.h"
+#include "host_cue.h"
 #include "xeen/resources.h"
+#include "xeen/byte_order.h"
 #include <ctype.h>
 #include <stdlib.h>
 #include <string.h>
@@ -36,6 +38,12 @@ enum {
 };
 enum { VD_PRIMARY = 1u, VD_TERMINATOR = 255u, VD_LABEL_BYTES = 32 };
 #define RAW_SECTOR 2352u
+/* A raw mode-1 sector's header: its mode byte follows the 12-byte sync and the 3-byte address; the 2048 user bytes
+ * follow the mode byte. */
+#define RAW_MODE_BYTE 15u
+#define RAW_USER_DATA 16u
+/* The sector of the first volume descriptor (ISO 9660: after the 16-sector system area). */
+#define ISO_DESCRIPTOR_SECTOR 16u
 static const uint8_t raw_sync[12] = {0, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0};
 
 static uint32_t le32(const uint8_t *p)
@@ -48,7 +56,7 @@ static uint32_t be32(const uint8_t *p)
 }
 static unsigned le16(const uint8_t *p)
 {
-    return p[0] | (unsigned)p[1] << 8;
+    return xeen_get_le16(p);
 }
 static unsigned be16(const uint8_t *p)
 {
@@ -69,15 +77,16 @@ static int read_block(host_iso *iso, uint32_t n, uint8_t out[ISO_BLOCK], char *w
                  (unsigned long)iso->sectors);
         return 0;
     }
-    if ((iso->pos != (uint64_t)n * iso->sector && iso_seek(iso->f, (uint64_t)n * iso->sector) != 0) ||
+    if ((iso->pos != iso->base + (uint64_t)n * iso->sector &&
+         iso_seek(iso->f, iso->base + (uint64_t)n * iso->sector) != 0) ||
         fread(iso->sector == RAW_SECTOR ? raw : out, 1, iso->sector, iso->f) != iso->sector) {
         iso->pos = UINT64_MAX;
         snprintf(why, why_size, "short read at sector %lu", (unsigned long)n);
         return 0;
     }
-    iso->pos = ((uint64_t)n + 1u) * iso->sector;
+    iso->pos = iso->base + ((uint64_t)n + 1u) * iso->sector;
     if (iso->sector == RAW_SECTOR) {
-        if (memcmp(raw, raw_sync, sizeof raw_sync) || raw[15] != 1u) {
+        if (memcmp(raw, raw_sync, sizeof raw_sync) || raw[RAW_MODE_BYTE] != 1u) {
             snprintf(why, why_size, "sector %lu is not a mode 1 CD sector", (unsigned long)n);
             return 0;
         }
@@ -91,10 +100,11 @@ static int read_block(host_iso *iso, uint32_t n, uint8_t out[ISO_BLOCK], char *w
 static int detect_layout(host_iso *iso, uint64_t size, char *why, size_t why_size)
 {
     uint8_t b[RAW_SECTOR];
-    if (size >= 17u * (uint64_t)RAW_SECTOR && !iso_seek(iso->f, 16u * (uint64_t)RAW_SECTOR) &&
+    if (size >= (ISO_DESCRIPTOR_SECTOR + 1u) * (uint64_t)RAW_SECTOR &&
+        !iso_seek(iso->f, ISO_DESCRIPTOR_SECTOR * (uint64_t)RAW_SECTOR) &&
         fread(b, 1, RAW_SECTOR, iso->f) == RAW_SECTOR && !memcmp(b, raw_sync, sizeof raw_sync)) {
-        if (b[15] != 1u) {
-            snprintf(why, why_size, "raw CD sectors of mode %u (only mode 1 is supported)", b[15]);
+        if (b[RAW_MODE_BYTE] != 1u) {
+            snprintf(why, why_size, "raw CD sectors of mode %u (only mode 1 is supported)", b[RAW_MODE_BYTE]);
             return 0;
         }
         if (size % RAW_SECTOR) {
@@ -102,11 +112,12 @@ static int detect_layout(host_iso *iso, uint64_t size, char *why, size_t why_siz
             return 0;
         }
         iso->sector = RAW_SECTOR;
-        iso->data_offset = 16u;
+        iso->data_offset = RAW_USER_DATA;
         iso->sectors = size / RAW_SECTOR > UINT32_MAX ? UINT32_MAX : (uint32_t)(size / RAW_SECTOR);
         return 1;
     }
-    if (size >= 17u * (uint64_t)ISO_BLOCK && !iso_seek(iso->f, 16u * (uint64_t)ISO_BLOCK) &&
+    if (size >= (ISO_DESCRIPTOR_SECTOR + 1u) * (uint64_t)ISO_BLOCK &&
+        !iso_seek(iso->f, ISO_DESCRIPTOR_SECTOR * (uint64_t)ISO_BLOCK) &&
         fread(b, 1, ISO_BLOCK, iso->f) == ISO_BLOCK && !memcmp(b + 1, "CD001", 5)) {
         if (size % ISO_BLOCK) {
             snprintf(why, why_size, "2048-byte sectors, but the file ends inside a sector (truncated)");
@@ -122,10 +133,10 @@ static int detect_layout(host_iso *iso, uint64_t size, char *why, size_t why_siz
     return 0;
 }
 
-int host_iso_open(host_iso *iso, const char *path, char *why, size_t why_size)
+/* Opens PATH read-only into ISO (cleared first) with its fixed stream buffer; *SIZE gets the file's length. 0 with the
+ * reason (closed again). */
+static int open_stream(host_iso *iso, const char *path, int64_t *size, char *why, size_t why_size)
 {
-    uint8_t b[ISO_BLOCK];
-    int64_t size;
     memset(iso, 0, sizeof *iso);
     if (!(iso->f = fopen(path, "rb"))) {
         snprintf(why, why_size, "cannot open it");
@@ -137,16 +148,57 @@ int host_iso_open(host_iso *iso, const char *path, char *why, size_t why_size)
         free(iso->buffer);
         iso->buffer = NULL;
     }
-    if (iso_end(iso->f) != 0 || (size = iso_tell(iso->f)) < 0) {
+    if (iso_end(iso->f) != 0 || (*size = iso_tell(iso->f)) < 0) {
         snprintf(why, why_size, "cannot read its size");
         host_iso_close(iso);
         return 0;
     }
     iso->pos = UINT64_MAX; /* unknown until the first read_block seeks */
+    return 1;
+}
+static int read_volume(host_iso *iso, char *why, size_t why_size);
+
+int host_iso_open(host_iso *iso, const char *path, char *why, size_t why_size)
+{
+    int64_t size;
+    if (!open_stream(iso, path, &size, why, why_size)) {
+        return 0;
+    }
     if (!detect_layout(iso, (uint64_t)size, why, why_size)) {
         host_iso_close(iso);
         return 0;
     }
+    return read_volume(iso, why, why_size);
+}
+
+int host_iso_open_track(host_iso *iso, const char *path, uint64_t base, unsigned sector, uint32_t sectors, char *why,
+                        size_t why_size)
+{
+    int64_t size;
+    if (sector != RAW_SECTOR && sector != ISO_BLOCK) {
+        snprintf(why, why_size, "data track of %u-byte sectors (2048 or 2352 are supported)", sector);
+        return 0;
+    }
+    if (!open_stream(iso, path, &size, why, why_size)) {
+        return 0;
+    }
+    if ((uint64_t)size < base || ((uint64_t)size - base) / sector < sectors) {
+        snprintf(why, why_size, "the data track (%lu sectors) runs past the end of the file", (unsigned long)sectors);
+        host_iso_close(iso);
+        return 0;
+    }
+    iso->base = base;
+    iso->sector = sector;
+    iso->data_offset = sector == RAW_SECTOR ? RAW_USER_DATA : 0u;
+    iso->sectors = sectors;
+    return read_volume(iso, why, why_size);
+}
+
+/* The volume descriptor set of the open ISO (its layout known): the first primary descriptor's block size, volume
+ * size, root directory and label. 1, or 0 with the reason (ISO closed). */
+static int read_volume(host_iso *iso, char *why, size_t why_size)
+{
+    uint8_t b[ISO_BLOCK];
     /* The volume descriptor set from sector 16 up to its terminator (at most 32 descriptors): the first primary. */
     for (uint32_t n = 16;; ++n) {
         if (n >= 48u) {
@@ -436,6 +488,24 @@ int host_iso_find(host_iso *iso, const char *const *names, unsigned count, host_
     return search(iso, game.lba, game.length, &game_lookup, NULL);
 }
 
+int host_iso_find_game(host_iso *iso, const char *const *names, unsigned count, host_iso_file *out, char *why,
+                       size_t why_size)
+{
+    iso_record game = {0};
+    iso_lookup root = {.prefix = "/", .names = names, .count = 0, .out = out, .why = why, .n = why_size};
+    iso_lookup game_lookup = {.prefix = "/GAME/", .names = names, .count = count, .out = out, .why = why,
+                              .n = why_size};
+    /* the root walked for its GAME directory only (no name wanted there) */
+    if (!search(iso, iso->root_lba, iso->root_length, &root, &game)) {
+        return 0;
+    }
+    if (!game.lba) {
+        snprintf(why, why_size, "no GAME directory in /");
+        return 0;
+    }
+    return search(iso, game.lba, game.length, &game_lookup, NULL);
+}
+
 uint8_t *host_iso_read(host_iso *iso, const host_iso_file *file, char *why, size_t why_size)
 {
     uint8_t block[ISO_BLOCK], *b;
@@ -461,22 +531,15 @@ uint8_t *host_iso_read(host_iso *iso, const host_iso_file *file, char *why, size
 /* ---------------------------------------------------------------- the selection */
 static const char *const cc_names[HOST_CC_COUNT] = {"XEEN.CC", "DARK.CC", "INTRO.CC"};
 
-/* Tries image PATH: all three archives in one directory, each read and accepted by the CC reader (an index of at least
- * one entry). 1 with SET filled, or 0 with the reason (nothing kept). */
-static int try_image(const char *path, host_cc_set *set, char *why, size_t n)
+/* Reads FILES (the three archives found in ISO) into SET, each accepted by the CC reader (an index of at least one
+ * entry); SOURCE names the image in SET's where[] ("SOURCE:/GAME/XEEN.CC;1"). 1, or 0 with the reason (nothing
+ * kept). */
+static int read_archives(host_iso *iso, const host_iso_file files[HOST_CC_COUNT], const char *source,
+                         host_cc_set *set, char *why, size_t n)
 {
-    host_iso iso;
-    host_iso_file files[HOST_CC_COUNT];
-    if (!host_iso_open(&iso, path, why, n)) {
-        return 0;
-    }
-    if (!host_iso_find(&iso, cc_names, HOST_CC_COUNT, files, why, n)) {
-        host_iso_close(&iso);
-        return 0;
-    }
     for (unsigned i = 0; i < HOST_CC_COUNT; ++i) {
         xeen_archive a;
-        if (!(set->bytes[i] = host_iso_read(&iso, &files[i], why, n))) {
+        if (!(set->bytes[i] = host_iso_read(iso, &files[i], why, n))) {
             break;
         }
         set->sizes[i] = files[i].length;
@@ -486,13 +549,70 @@ static int try_image(const char *path, host_cc_set *set, char *why, size_t n)
             set->bytes[i] = NULL;
             break;
         }
-        snprintf(set->where[i], sizeof set->where[i], "%s:%s", path, files[i].record);
+        snprintf(set->where[i], sizeof set->where[i], "%s:%s", source, files[i].record);
     }
-    host_iso_close(&iso);
-    if (!set->bytes[HOST_CC_COUNT - 1u] || !set->bytes[0] || !set->bytes[1]) {
+    /* each archive read and accepted: a break above left its archive's bytes NULL */
+    if (!set->bytes[HOST_CC_INTRO] || !set->bytes[HOST_CC_XEEN] || !set->bytes[HOST_CC_DARK]) {
         host_cc_free(set);
         return 0;
     }
+    return 1;
+}
+
+/* Tries image PATH: all three archives in one directory (the root, else GAME), each read and accepted. 1 with SET
+ * filled, or 0 with the reason (nothing kept). */
+static int try_image(const char *path, host_cc_set *set, char *why, size_t n)
+{
+    host_iso iso;
+    host_iso_file files[HOST_CC_COUNT];
+    int ok;
+    if (!host_iso_open(&iso, path, why, n)) {
+        return 0;
+    }
+    ok = host_iso_find(&iso, cc_names, HOST_CC_COUNT, files, why, n) && read_archives(&iso, files, path, set, why, n);
+    host_iso_close(&iso);
+    return ok;
+}
+
+/* Phase 398: the CUE/BIN set of DIR: valid (host_cue_set_detect), then CD1's /GAME archives read and accepted. 1 with
+ * SET filled (its cue owned), or 0 with SET's cue_rejected set when the directory holds a CUE file. */
+static int try_cue_set(const char *dir, host_cc_set *set)
+{
+    host_cue_set *cues = malloc(sizeof *cues);
+    char path[HOST_CUE_DIR_MAX + HOST_CUE_NAME_MAX + 1], source[sizeof set->image_path], why[500] = "";
+    host_iso iso;
+    host_iso_file files[HOST_CC_COUNT];
+    const host_cue_sheet *s;
+    int ok;
+    if (!cues) {
+        return 0;
+    }
+    if (!host_cue_set_detect(dir, cues)) {
+        if (cues->cues) {
+            snprintf(set->cue_rejected, sizeof set->cue_rejected, "%s", cues->reason);
+        }
+        free(cues);
+        return 0;
+    }
+    s = &cues->disc[0].sheet;
+    snprintf(source, sizeof source, "%s/%s", s->dir, s->cue);
+    ok = host_cue_file_path(s, s->track[0].file, path, sizeof path) &&
+         host_iso_open_track(&iso, path, (uint64_t)s->track[0].file_sector * s->file[s->track[0].file].sector,
+                             s->file[s->track[0].file].sector, s->track[0].stored, why, sizeof why);
+    if (ok) {
+        ok = host_iso_find_game(&iso, cc_names, HOST_CC_COUNT, files, why, sizeof why) &&
+             read_archives(&iso, files, source, set, why, sizeof why);
+        host_iso_close(&iso);
+    }
+    if (!ok) {
+        snprintf(set->cue_rejected, sizeof set->cue_rejected, "%s: %s", s->cue, *why ? why : "path too long");
+        free(cues);
+        return 0;
+    }
+    snprintf(set->cue_rejected, sizeof set->cue_rejected, "%s", cues->reason);
+    snprintf(set->image_path, sizeof set->image_path, "%.900s (%.240s) and %.240s", source,
+             s->file[s->track[0].file].name, cues->disc[1].sheet.cue);
+    set->cue = cues;
     return 1;
 }
 
@@ -500,6 +620,11 @@ int host_cc_select(const char *dir, host_cc_set *set)
 {
     static const char *const images[2] = {"GAME1.GOG", "GAME2.GOG"};
     memset(set, 0, sizeof *set);
+    if (try_cue_set(dir, set)) {
+        set->image = 1;
+        set->source = HOST_CC_CUE;
+        return 1;
+    }
     for (unsigned k = 0; k < 2u; ++k) {
         char path[1100], why[500];
         if (!host_dos_path(dir, images[k], path, sizeof path)) {
@@ -507,6 +632,7 @@ int host_cc_select(const char *dir, host_cc_set *set)
         }
         if (try_image(path, set, why, sizeof why)) {
             set->image = 1;
+            set->source = HOST_CC_GOG;
             snprintf(set->image_path, sizeof set->image_path, "%s", path);
             return 1;
         }
@@ -521,8 +647,17 @@ int host_cc_select(const char *dir, host_cc_set *set)
     return 1;
 }
 
+struct host_cue_set *host_cc_take_cue(host_cc_set *set)
+{
+    struct host_cue_set *c = set->cue;
+    set->cue = NULL;
+    return c;
+}
+
 void host_cc_free(host_cc_set *set)
 {
+    free(set->cue);
+    set->cue = NULL;
     for (unsigned i = 0; i < HOST_CC_COUNT; ++i) {
         free(set->bytes[i]);
         set->bytes[i] = NULL;

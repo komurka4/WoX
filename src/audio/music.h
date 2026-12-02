@@ -17,9 +17,10 @@ typedef void (*MusicEmit)(void *, uint64_t, const uint8_t *, size_t);
  * ownership.
  */
 Music *music_open(CC *overlay_archive, MusicEmit emit, void *context, uint64_t origin);
-/* Create the canmus (Sound Canvas, GS) sequencer from the borrowed overlay archive's INTRO.CC build (4443 bytes;
- * XEEN.CFG's music index 5; XEEN.DAT loads its drivers from INTRO.CC) and emit the driver's initial volumes at the PIT-cycle origin. Return a caller-owned
- * Music for music_close, or NULL when canmus is missing, of another build, or allocation fails. */
+/* Create the canmus (Sound Canvas, GS) sequencer from the borrowed overlay archive's INTRO.CC build (the CD's 4443
+ * bytes or, Phase 374, the floppy edition's 4540; XEEN.CFG's music index 5; XEEN.DAT loads its drivers from INTRO.CC)
+ * and emit the driver's initial volumes at the PIT-cycle origin, as music_open_driver with 8D4C 1 and BX 0. Return a
+ * caller-owned Music for music_close, or NULL when canmus is missing, of another build, or allocation fails. */
 Music *music_open_sc55(CC *overlay_archive, MusicEmit emit, void *context, uint64_t origin);
 /* Load the optional SB Pro sequencer, emitting four-byte register/mixer events. It owns copied
  * promus data and its library reference until music_close. No ROM directory is needed. */
@@ -27,10 +28,12 @@ Music *music_open_sbpro(CC *overlay_archive, MusicEmit emit, void *context, uint
 /* Phase 286: open INTRO.CC's music driver DRIVER of the borrowed archive: rolmus (MT-32), wavemus (Wave Blaster),
  * canmus (Sound Canvas), tapmus (TAP-10), promus (SB Pro), blastmus (Sound Blaster), specmus (Pro-Audio Spectrum,
  * byte-identical to blastmus), admus (AdLib). CONFIG_8D4C is XEEN.CFG's word 8D4C (the drivers' init writes the SB
- * Pro / SB16 mixer only when it is nonzero; the genuine file has 1, the other open functions assume it). NULL when
- * the driver is missing, of an unknown build, or the SB Pro library (the FM drivers) is unavailable. */
-Music *music_open_driver(CC *overlay_archive, const char *driver, unsigned config_8d4c, MusicEmit emit, void *context,
-                         uint64_t origin);
+ * Pro / SB16 mixer only when it is nonzero; the genuine file has 1, the other open functions assume it). INIT_BX is
+ * the BX register the caller hands the driver's entry 0 (Phase 374: only the floppy canmus reads it, its BL, in its
+ * first volume message's status; XEEN.DAT's is xeen_startup_compare_bx's). NULL when the driver is missing, of an
+ * unknown build, or the SB Pro library (the FM drivers) is unavailable. */
+Music *music_open_driver(CC *overlay_archive, const char *driver, unsigned config_8d4c, unsigned init_bx,
+                         MusicEmit emit, void *context, uint64_t origin);
 /* Phase 286: transport events (four bytes, never MIDI): F6, 0, byte, 0 an MPU-401 command-port byte (the UART
  * drivers' reset FFh and UART command 3Fh); F5, 0, register, value an SB mixer write (8D3A + 4/5; sbpro.h's
  * SBPRO_EVENT_MIXER). The FM drivers' four-byte OPL/mixer/mode events are sbpro.h's. */

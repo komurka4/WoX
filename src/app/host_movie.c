@@ -43,7 +43,8 @@ static void host_wait_until(void *u, uint64_t pit)
 
 /* The former SDL platform's two drains (platform_escape, platform_pending_key): every queued key is read; the
  * global abort (the window closed, or Ctrl+Q: the movie's menu-quit query answers yes) takes priority. Keys are
- * the game's keyboard map's (a key the game has no code for is not a key here either). */
+ * the game's keyboard map's (a key the game has no code for is not a key here either). Returns 2 for the abort,
+ * else 1 when Escape (or, with ANY_KEY, any key) was read, else 0. */
 static int host_poll(void *u, int any_key)
 {
     movie_host *h = u;
@@ -55,7 +56,7 @@ static int host_poll(void *u, int any_key)
     for (unsigned n = 0; n < 64u && h->ctx->provider.keyboard && h->ctx->provider.keyboard(h->ctx->provider.user, &key) &&
                          key;
          ++n) {
-        if (key == 0x1bu || any_key) {
+        if (key == XEEN_KEY_ESCAPE || any_key) {
             r = 1;
         }
     }
@@ -129,6 +130,7 @@ xeen_movie_outcome host_movie_play(const host_movie_context *ctx, const char *co
     s.data_dir = ctx->data_dir;
     s.cue = ctx->cue;
     s.cd_last_track = ctx->cd_last_track;
+    s.floppy_edition = ctx->floppy_edition;
     /* A headless platform has no autonomous time: the virtual clock (as the standalone player's dump runs). */
     s.virtual_clock = ctx->headless;
     if (dev) {

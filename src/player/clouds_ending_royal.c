@@ -129,15 +129,17 @@ typedef struct {
 
 /* The scene's resources in their load order (king.end .. box.vga, then caption 10 of special.bin): 1, or 0 on an
  * allocation, read or caption failure. The caption keeps the earlier baseline: its first update is already due after
- * the long card and throne sequence. */
-static int royal_open(CC *archive, RoyalScene *s)
+ * the long card and throne sequence. Phase 386: the CD selects caption 10 ("Go now. ...", es:[14h] at 1653E) with the
+ * counter 1 (16568); the floppy selected caption 9 (the royal speech, es:[12h] at 1606F, after the helmet loop) and
+ * starts the counter at 0 (16485..16489: [4CF4] = SI = 0). */
+static int royal_open(CC *archive, RoyalScene *s, int floppy)
 {
     s->throne = malloc(XEEN_PIXELS);
     if (!s->throne || !cine_load(archive, "king.end", &s->king) || !cine_load(archive, "room.end", &s->room) ||
         !cine_load(archive, "mirror.end", &s->mirror) || !cine_load(archive, "bigsky.end", &s->sky) ||
         !cine_load(archive, "kingcord.end", &s->cord) || !cine_load(archive, "mirrback.end", &s->back) ||
         !cine_load(archive, "special.bin", &s->pool) || !cine_load(archive, "fnt", &s->font) ||
-        !cine_load(archive, "box.vga", &s->box) || !subtitles_select(&s->text, &s->pool, 10, 1, 0)) {
+        !cine_load(archive, "box.vga", &s->box) || !subtitles_select(&s->text, &s->pool, floppy ? 9u : 10u, floppy ? 0u : 1u, 0)) {
         return 0;
     }
     s->text.reset_tick = 0;
@@ -224,15 +226,21 @@ static int royal_room(Cinematic *cinematic, CC *archive, RoyalScene *s, int step
         return 0;
     }
     for (index = 0; index < 83; index += step) {
+        unsigned repeat = 0;
         cine_reset(cinematic);
-        cine_restore_horizontal(cinematic, (unsigned)index);
-        if (!cine_draw_at(cinematic, &s->room, 0, 0, 0, 0) || !cine_draw_at(cinematic, &s->room, 1, 160, 0, 0)) {
-            return 0;
-        }
-        snprintf(label, sizeof(label), "clouds-ending-royal-room-pan-%03d", index);
-        if (!clouds_ending_royal_show(cinematic, label) || !cine_wait_ticks(cinematic, 1, 0)) {
-            return 0;
-        }
+        /* Phase 385: 16710..1675D redraws and flips (2A7AE at 1674A) until a tick has passed
+         * (25F6E at 16755, then back to the restore 16710, not to the reset 1670B). */
+        do {
+            cine_restore_horizontal(cinematic, (unsigned)index);
+            if (!cine_draw_at(cinematic, &s->room, 0, 0, 0, 0) ||
+                !cine_draw_at(cinematic, &s->room, 1, 160, 0, 0)) {
+                return 0;
+            }
+            snprintf(label, sizeof(label), "clouds-ending-royal-room-pan-%03d-%u", index, repeat++);
+            if (!clouds_ending_royal_show(cinematic, label)) {
+                return 0;
+            }
+        } while (cine_elapsed_before(cinematic, 1));
     }
     return 1;
 }
@@ -245,6 +253,11 @@ static int royal_mirror_zoom(Cinematic *cinematic, RoyalScene *s)
     static const int y[9] = {0, 12, 25, 37, 46, 52, 59, 64, 68};
     int index;
     char label[96];
+    /* Phase 385: after the pan (1EE56, 26562) the original flips once (2A7AE at 16773), showing the
+     * pan's last frame again, before it saves the screen (1EE5C) for the zoom. */
+    if (!cine_flip(cinematic, "clouds-ending-royal-pan-flip-16773", "clouds-ending-royal-pan-flip-16773")) {
+        return 0;
+    }
     memcpy(s->throne, cinematic->pixels, XEEN_PIXELS);
     for (index = 8; index >= 0; index--) {
         memcpy(cinematic->pixels, s->throne, XEEN_PIXELS);
@@ -319,7 +332,7 @@ int clouds_ending_royal(Cinematic *cinematic, CC *archive, uint32_t score, unsig
     if (!step) {
         return 0;
     }
-    ok = royal_open(archive, &s) && royal_dialogue(cinematic, archive, &s) && royal_room(cinematic, archive, &s, step) &&
+    ok = royal_open(archive, &s, cinematic->floppy) && royal_dialogue(cinematic, archive, &s) && royal_room(cinematic, archive, &s, step) &&
          royal_mirror_zoom(cinematic, &s) && royal_cord(cinematic, &s, step * 4, &current_sky_offset);
     if (ok) {
         if (sky_offset) {

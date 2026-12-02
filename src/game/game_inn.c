@@ -559,17 +559,13 @@ static void inn_face_copies(xeen_movement *m)
     }
 }
 /* The view window's frame, drawn before the roster's rows and the party bar (an earlier native framed it with the
- * text after the bar: pixel-neutral, the bar lies below the window): a frame not yet open is reset first, the window
- * is opened and its frame drawn. Original: 1871B(0Bh)'s 4F2A1 (ending with C0C = C0D = 0), before 4377A's rows and
+ * text after the bar: pixel-neutral, the bar lies below the window): the window is opened (window_open: a closed one's
+ * text state reset) and its frame drawn. Original: 1871B(0Bh)'s 4F2A1 (ending with C0C = C0D = 0), before 4377A's rows and
  * 2ABB8; the bar at y 149 and below. */
 static void inn_view_frame(xeen_game *g)
 {
-    xeen_movement *m = &g->movement;
     uint16_t r[4];
-    if (!m->ds[XEEN_DS_WINDOW_OPEN + XEEN_WINDOW_VIEW]) {
-        text_frame_reset(g);
-    }
-    xeen_window_open(m, XEEN_WINDOW_VIEW);
+    window_open(g, XEEN_WINDOW_VIEW);
     if (g->presentation && xeen_presentation_window(g->presentation, XEEN_WINDOW_VIEW, r)) {
         (void)xeen_text_frame(g->presentation->framebuffer, g->presentation->framebuffer_size, r);
     }

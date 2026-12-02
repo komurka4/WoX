@@ -416,35 +416,35 @@ static void test_xeen_cfg(void)
     /* Files: XEEN.CFG or xeen.cfg, 29 or 30 bytes, length kept; create never overwrites. */
     path_in(dir, sizeof dir, "cfgdir");
     CHECK(make_dir(dir) == 0);
-    CHECK(!setup_xeen_cfg_read(dir, &c, err, sizeof err) && !err[0]);
-    CHECK(setup_xeen_cfg_create(dir, err, sizeof err));
+    CHECK(!setup_xeen_cfg_read(dir, XEEN_EDITION_CD, &c, err, sizeof err) && !err[0]);
+    CHECK(setup_xeen_cfg_create(dir, XEEN_EDITION_CD, err, sizeof err));
     snprintf(path, sizeof path, "%s/XEEN.CFG", dir);
     CHECK(read_file(path, bytes, sizeof bytes) == SETUP_XEEN_CFG_SIZE && !memcmp(bytes, expected_default, 29));
-    CHECK(!setup_xeen_cfg_create(dir, err, sizeof err) && strstr(err, "already exists"));
-    CHECK(setup_xeen_cfg_read(dir, &c, err, sizeof err) && c.size == 29u && setup_xeen_cfg_speech(&c) &&
+    CHECK(!setup_xeen_cfg_create(dir, XEEN_EDITION_CD, err, sizeof err) && strstr(err, "already exists"));
+    CHECK(setup_xeen_cfg_read(dir, XEEN_EDITION_CD, &c, err, sizeof err) && c.size == 29u && setup_xeen_cfg_speech(&c) &&
           setup_xeen_cfg_music(&c) == SETUP_MUSIC_SBPRO);
     remove(path);
     snprintf(path, sizeof path, "%s/xeen.cfg", dir);
     memcpy(bytes, expected_default, 29);
     bytes[29] = 0x5a;
     CHECK(write_file(path, bytes, 30));
-    CHECK(setup_xeen_cfg_read(dir, &c, err, sizeof err) && c.size == 30u && strstr(c.path, "xeen.cfg"));
+    CHECK(setup_xeen_cfg_read(dir, XEEN_EDITION_CD, &c, err, sizeof err) && c.size == 30u && strstr(c.path, "xeen.cfg"));
     setup_xeen_cfg_apply(&c, 0, SETUP_MUSIC_CANVAS);
     CHECK(setup_xeen_cfg_write(&c, err, sizeof err));
     memset(bytes, 0, sizeof bytes);
     CHECK(read_file(path, bytes, sizeof bytes) == 30u && bytes[0] == 0 && bytes[4] == 5 && bytes[6] == 0x30 &&
           bytes[7] == 3 && bytes[29] == 0x5a && bytes[0x1c] == 3);
     CHECK(write_file(path, bytes, 31));
-    CHECK(!setup_xeen_cfg_read(dir, &c, err, sizeof err) && !strcmp(err, "This XEEN.CFG is too long (more than 30 bytes)."));
+    CHECK(!setup_xeen_cfg_read(dir, XEEN_EDITION_CD, &c, err, sizeof err) && !strcmp(err, "This XEEN.CFG is too long (more than 30 bytes)."));
     CHECK(write_file(path, bytes, 0));
-    CHECK(!setup_xeen_cfg_read(dir, &c, err, sizeof err) && !strcmp(err, "This XEEN.CFG is empty."));
+    CHECK(!setup_xeen_cfg_read(dir, XEEN_EDITION_CD, &c, err, sizeof err) && !strcmp(err, "This XEEN.CFG is empty."));
     {
         /* Phase 335: GOG's 28-byte XEEN.CFG (D:\MM\Might and Magic 4-5, byte for byte) is valid, as for the game's
          * 47C1F (at most 29 bytes read, the count unchecked, the rest 0); a change is written back at 28 bytes */
         static const uint8_t gog[28] = {0x06, 0x00, 0x20, 0x02, 0x02, 0x00, 0x88, 0x03, 0x07, 0x00, 0, 0, 0, 0,
                                         0,    0,    0,    0,    0x01, 0x00, 0,    0,    0,    0,    0x01, 0, 0x01, 0};
         CHECK(write_file(path, gog, sizeof gog));
-        CHECK(setup_xeen_cfg_read(dir, &c, err, sizeof err) && c.size == 28u && c.bytes[28] == 0 && c.bytes[29] == 0);
+        CHECK(setup_xeen_cfg_read(dir, XEEN_EDITION_CD, &c, err, sizeof err) && c.size == 28u && c.bytes[28] == 0 && c.bytes[29] == 0);
         CHECK(setup_xeen_cfg_speech(&c) && setup_xeen_cfg_music(&c) == SETUP_MUSIC_SB);
         setup_xeen_cfg_apply(&c, 1, SETUP_MUSIC_CANVAS);
         CHECK(setup_xeen_cfg_write(&c, err, sizeof err));
@@ -453,12 +453,12 @@ static void test_xeen_cfg(void)
               !memcmp(bytes + 8, gog + 8, 20));
         /* a 6-byte file: valid; written back through the music port (8 bytes) */
         CHECK(write_file(path, gog, 6));
-        CHECK(setup_xeen_cfg_read(dir, &c, err, sizeof err) && c.size == 6u);
+        CHECK(setup_xeen_cfg_read(dir, XEEN_EDITION_CD, &c, err, sizeof err) && c.size == 6u);
         setup_xeen_cfg_apply(&c, 1, SETUP_MUSIC_CANVAS);
         CHECK(setup_xeen_cfg_write(&c, err, sizeof err) && read_file(path, bytes, sizeof bytes) == 8u &&
               bytes[4] == 5 && bytes[6] == 0x30);
     }
-    CHECK(!setup_xeen_cfg_create(dir, err, sizeof err)); /* any spelling present: never overwritten */
+    CHECK(!setup_xeen_cfg_create(dir, XEEN_EDITION_CD, err, sizeof err)); /* any spelling present: never overwritten */
     remove(path);
     remove(dir);
 }
@@ -592,7 +592,7 @@ static void test_flows(void)
     CHECK(setup_doc_load(&d, wox, err, sizeof err));
     setup_settings_from_doc(&d, &s);
     CHECK(!s.system_midi && !strcmp(s.dir[SETUP_DIR_XEEN_CFG], setup_gog_dir()));
-    CHECK(setup_xeen_cfg_read(cfgdir, &x, err, sizeof err) && !setup_xeen_cfg_speech(&x));
+    CHECK(setup_xeen_cfg_read(cfgdir, XEEN_EDITION_CD, &x, err, sizeof err) && !setup_xeen_cfg_speech(&x));
     s.scale = 5;
     s.aspect = 1;
     s.fullscreen = 1;
@@ -626,31 +626,31 @@ static void test_decisions(void)
     setup_settings s;
     setup_dir which = SETUP_DIRS;
     uint8_t def[SETUP_XEEN_CFG_SIZE];
-    CHECK(setup_xeen_cfg_locate(root, "nowhere", &c, dir, sizeof dir, note, sizeof note) == SETUP_CFG_NO_FOLDER &&
+    CHECK(setup_xeen_cfg_locate(root, "nowhere", XEEN_EDITION_CD, &c, dir, sizeof dir, note, sizeof note) == SETUP_CFG_NO_FOLDER &&
           !strcmp(note, "This folder does not exist.") && strstr(dir, "/nowhere"));
     CHECK(setup_make_dirs(root, "here"));
-    CHECK(setup_xeen_cfg_locate(root, "here", &c, dir, sizeof dir, note, sizeof note) == SETUP_CFG_ABSENT &&
+    CHECK(setup_xeen_cfg_locate(root, "here", XEEN_EDITION_CD, &c, dir, sizeof dir, note, sizeof note) == SETUP_CFG_ABSENT &&
           !strcmp(note, "No XEEN.CFG in this folder."));
-    setup_create_question(dir, q, sizeof q);
+    setup_create_question(dir, XEEN_EDITION_CD, q, sizeof q);
     CHECK(!strncmp(q, "Create a default XEEN.CFG?\n\n", 28) && strstr(q, dir) && strstr(q, "IRQ 7, DMA 1"));
     snprintf(path, sizeof path, "%s/XEEN.CFG", dir);
     setup_xeen_cfg_default(def);
     CHECK(write_file(path, def, 12)); /* Phase 335: short files are valid (the game reads them) */
-    CHECK(setup_xeen_cfg_locate(root, "here", &c, dir, sizeof dir, note, sizeof note) == SETUP_CFG_PROPER &&
+    CHECK(setup_xeen_cfg_locate(root, "here", XEEN_EDITION_CD, &c, dir, sizeof dir, note, sizeof note) == SETUP_CFG_PROPER &&
           c.size == 12u);
     CHECK(write_file(path, "", 0));
-    CHECK(setup_xeen_cfg_locate(root, "here", &c, dir, sizeof dir, note, sizeof note) == SETUP_CFG_INVALID &&
+    CHECK(setup_xeen_cfg_locate(root, "here", XEEN_EDITION_CD, &c, dir, sizeof dir, note, sizeof note) == SETUP_CFG_INVALID &&
           !strcmp(note, "This XEEN.CFG is empty."));
     /* Phase 335: Create default... replaces an invalid file after its question */
-    setup_replace_question(dir, note, q, sizeof q);
+    setup_replace_question(dir, XEEN_EDITION_CD, note, q, sizeof q);
     static const char replace_head[] = "Replace XEEN.CFG with the default?\n\nThis XEEN.CFG is empty. The game cannot use";
     CHECK(!strncmp(q, replace_head, sizeof replace_head - 1u) &&
           strstr(q, dir));
-    CHECK(setup_xeen_cfg_replace(dir, err, sizeof err));
-    CHECK(setup_xeen_cfg_locate(root, "here", &c, dir, sizeof dir, note, sizeof note) == SETUP_CFG_PROPER &&
+    CHECK(setup_xeen_cfg_replace(dir, XEEN_EDITION_CD, err, sizeof err));
+    CHECK(setup_xeen_cfg_locate(root, "here", XEEN_EDITION_CD, &c, dir, sizeof dir, note, sizeof note) == SETUP_CFG_PROPER &&
           c.size == sizeof def && !memcmp(c.bytes, def, sizeof def));
     CHECK(write_file(path, def, sizeof def));
-    CHECK(setup_xeen_cfg_locate(root, "here", &c, dir, sizeof dir, note, sizeof note) == SETUP_CFG_PROPER &&
+    CHECK(setup_xeen_cfg_locate(root, "here", XEEN_EDITION_CD, &c, dir, sizeof dir, note, sizeof note) == SETUP_CFG_PROPER &&
           c.size == sizeof def);
     remove(path);
     /* Save's folders: the save folder first, then XEEN.CFG's; empty texts and existing folders ask nothing. */
@@ -804,6 +804,10 @@ static void test_rom_downloads(void)
           !strcmp(err, "the archive is damaged"));
     /* Phase 337: a stored block whose NLEN is not ~LEN, with the right size and CRC-32: damaged */
     CHECK(!setup_rom_install(SETUP_ROMS_MT32, mt32_nlen_zip, sizeof mt32_nlen_zip, dir, err, sizeof err) &&
+          !strcmp(err, "the archive is damaged"));
+    /* Phase 344: a dynamic block whose code-length code is over-subscribed, with the right size and CRC-32: damaged */
+    CHECK(!setup_rom_install(SETUP_ROMS_MT32, mt32_oversubscribed_zip, sizeof mt32_oversubscribed_zip, dir, err,
+                             sizeof err) &&
           !strcmp(err, "the archive is damaged"));
     {
         /* intact data under another CRC-32 in the central directory */

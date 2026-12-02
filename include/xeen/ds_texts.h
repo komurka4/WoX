@@ -314,6 +314,7 @@
 #define XEEN_TEXT_CAST_ELEMENT_SPRITES     0x67d3u /* "element.icn" (3982F) */
 #define XEEN_TEXT_CAST_WHICH_ELEMENT       0x67dfu /* "Which Element?" and the four keys (39887) */
 #define XEEN_TEXT_CAST_WHICH_ELEMENT_AGAIN 0x682cu /* the same without the font reset, after the choice's scene (39901) */
+#define XEEN_TEXT_WHO_WILL_FORMAT          0x623fu /* Who-will title/verb/member count (2FA4E; floppy3234E). */
 #define XEEN_TEXT_CAST_ON_WHOM             0x6878u /* "On Whom?" (39A2E) */
 #define XEEN_TEXT_TELEPORT_PROMPT          0x69cdu /* "Teleport / How many squares %s (1-9)" (3ACB8) */
 #define XEEN_TEXT_TOWN_PORTAL_TEXTS_FILE   0x69f3u /* "%s%04u.txt": the town names' map texts (3AFFC) */

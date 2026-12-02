@@ -129,11 +129,9 @@ static int clouds_narration_show(Cinematic *cinematic, const Blob *font, const B
         subtitle->counter = 0;
     }
 
-    if (!cine_retrace(cinematic)) {
-        return 0;
-    }
     snprintf(label, sizeof(label), "clouds-narration-%02u-%04u", scene, serial);
-    return cine_present(cinematic, label, label);
+    /* Phase 384: the caption routine 1EAEB's flip (1EB88) */
+    return cine_flip(cinematic, label, label);
 }
 
 /* Play Crodo's narration with portraits, speech and optional captions. Borrows the cinematic,

@@ -264,6 +264,16 @@ int host_diagnostic_state(void)
  * Prints one evidence record (tag, position, gold, RNG calls, audio and presentation counters) of
  * the current game state.
  */
+/* Phase 397: whether XEEN_EVIDENCE_OUTSIDE_DS asks for the outside-ds records (read once). */
+static int outside_ds_records(void)
+{
+    static int on = -1;
+    if (on < 0) {
+        const char *e = getenv("XEEN_EVIDENCE_OUTSIDE_DS");
+        on = e && *e && strcmp(e, "0") != 0;
+    }
+    return on;
+}
 void host_print_record(xeen_game *g, xeen_presentation *p, const char *tag, unsigned rng_calls)
 {
     xeen_game_view v = xeen_game_inspect(g);
@@ -299,6 +309,12 @@ void host_print_record(xeen_game *g, xeen_presentation *p, const char *tag, unsi
            rng_calls, v.combat_rounds, v.combat_scenes, v.combat_blocks, HP(0), HP(1), HP(2), HP(3),
            HP(4), HP(5), v.shots, v.volley_targets, v.volley_hits, v.volley_misses, v.volley_saves,
            (unsigned)v.volley_end);
+    /* Phase 397 (W0): the session fields that model original state outside DS (evidence only), after each record
+     * while XEEN_EVIDENCE_OUTSIDE_DS is set (the floppy play legs' comparison, tools/floppy/play_route.py). */
+    if (outside_ds_records()) {
+        printf("outside-ds who_will=%u blessed=%u hed=%u hed_digest=%08lx\n", (unsigned)v.who_will_member,
+               (unsigned)v.location_blessed, (unsigned)v.hed_valid, (unsigned long)v.hed_digest);
+    }
     if (v.combat_rng_draws) {
         unsigned i, stored = v.combat_rng_draws < XEEN_COMBAT_RNG_CAPACITY
                                      ? v.combat_rng_draws

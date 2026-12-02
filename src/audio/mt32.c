@@ -429,14 +429,15 @@ static void mt32_state_render(void *context, int16_t *stereo, size_t frames)
  */
 static void mt32_state_close(void *context)
 {
+    enum { MIDI_CONTROL_CHANGE = 0xb0u, MIDI_CC_ALL_NOTES_OFF = 123u, MIDI_CC_ALL_SOUND_OFF = 120u };
     MT32State *state = context;
     unsigned ch;
     if (!state) {
         return;
     }
     for (ch = 0; ch < 16; ch++) {
-        state->api->playMsgNow(state->context, 0xb0u | ch | (123u << 8));
-        state->api->playMsgNow(state->context, 0xb0u | ch | (120u << 8));
+        state->api->playMsgNow(state->context, MIDI_CONTROL_CHANGE | ch | (MIDI_CC_ALL_NOTES_OFF << 8));
+        state->api->playMsgNow(state->context, MIDI_CONTROL_CHANGE | ch | (MIDI_CC_ALL_SOUND_OFF << 8));
     }
     state->api->closeSynth(state->context);
     state->api->freeContext(state->context);

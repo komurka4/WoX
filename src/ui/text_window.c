@@ -211,10 +211,50 @@ static void draw_window38_frame(uint8_t *p)
 xeen_status xeen_text_window_show(xeen_text_window *w, xeen_presentation *p, const uint8_t *text,
                                   size_t size)
 {
-    uint8_t trial[XEEN_PRESENT_PIXELS];
+    return xeen_text_window_show_colour(w, p, text, size, 0);
+}
+/**
+ * xeen_text_window_show from the carried colour COLOUR: the text's glyphs are drawn in it until the text's own 0Cnn
+ * (the justification and the font start cleared, the frame's reset; the background is the default). Original:
+ * 315F4's and 337F0's 1871B(26h) then 4E38C(26h): 4F2A1 keeps BEA, which 4E38C draws with.
+ */
+xeen_status xeen_text_window_show_colour(xeen_text_window *w, xeen_presentation *p, const uint8_t *text,
+                                         size_t size, unsigned colour)
+{
     xeen_text_layout s;
+    xeen_text_layout_init(&s, window38_rect, WINDOW_BORDER);
+    s.colour = (uint8_t)colour;
+    return xeen_text_window_show_layout(w, p, text, size, &s);
+}
+/**
+ * The state window 38's next text starts from, given the carried text state CARRIED (4E38C's): window 38's bounds
+ * inside its border; when the window is not shown yet (its 1871B frames it) the frame's state: the justification and
+ * the font cleared and the cursor at the inner corner (4F2A1's tail), the colour and background carried; otherwise
+ * everything carried, the cursor too.
+ */
+void xeen_text_window_entry(const xeen_text_window *w, const xeen_text_layout *carried, xeen_text_layout *out)
+{
+    const int fresh = !w->active;
+    xeen_text_layout_init(out, window38_rect, WINDOW_BORDER);
+    xeen_text_layout_carry(out, carried, !fresh);
+    if (fresh) {
+        out->justify = 0;
+        out->reduced = 0;
+    }
+}
+/**
+ * xeen_text_window_show from the carried text state S: the text starts from xeen_text_window_entry's state and S
+ * leaves with the text's end state (its justification, font, colours and cursor in window 38's bounds), the state
+ * 4E38C(26h) leaves for the next text (owner decision Q-D after Phase 381).
+ * Original: 315F4's and 337F0's 1871B(26h) then 4E38C(26h).
+ */
+xeen_status xeen_text_window_show_layout(xeen_text_window *w, xeen_presentation *p, const uint8_t *text, size_t size,
+                                         xeen_text_layout *s)
+{
+    uint8_t trial[XEEN_PRESENT_PIXELS];
+    xeen_text_layout l;
     if (!w || !p || !text || !size || !w->loaded || !p->framebuffer ||
-        p->framebuffer_size < XEEN_PRESENT_PIXELS) {
+        p->framebuffer_size < XEEN_PRESENT_PIXELS || !s) {
         return XEEN_BAD_INPUT;
     }
     /* Selected handler decoration: CR,03,c (315F4's DS:62FA, 337D7's CR-headed form). */
@@ -222,13 +262,14 @@ xeen_status xeen_text_window_show(xeen_text_window *w, xeen_presentation *p, con
         return XEEN_SERVICE_REQUIRED;
     }
     memcpy(trial, p->framebuffer, sizeof trial);
+    xeen_text_window_entry(w, s, &l);
     if (!w->active) {
         draw_window38_frame(trial);
     }
     clear_inside(trial, window38_rect);
     /* The text is 4E38C(26h)'s own layout (xeen_text_layout_run on
      * window 26h = 225, 140, 94, 59, border 8: the image's static table), from
-     * a neutral carried state (normal font, colour 0, as before). 315F4 ignores
+     * the carried state (the frame's reset for a closed window). 315F4 ignores
      * 4E38C's return: a text needing a fifth line stops after the fourth (4E73C
      * CF), e.g. Clouds map 15's bottle "The bottle had a scroll of Enchant
      * Item ..."; a line wrapped at a double
@@ -237,13 +278,13 @@ xeen_status xeen_text_window_show(xeen_text_window *w, xeen_presentation *p, con
      * the port).
      * Original-byte census: xeen_dat_evidence/phase153/textcensus (all 2,400
      * shipped op 1 texts, pixel-equal). */
-    xeen_text_layout_init(&s, window38_rect, WINDOW_BORDER);
-    (void)xeen_text_layout_run(&s, w, trial, text, size, 0);
+    (void)xeen_text_layout_run(&l, w, trial, text, size, 0);
     if (!w->active) {
         save_rect(p->framebuffer, w->saved, window38_rect, 0);
     }
     memcpy(p->framebuffer, trial, sizeof trial);
     w->active = 1;
+    *s = l;
     return XEEN_OK;
 }
 /**

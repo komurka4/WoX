@@ -184,7 +184,8 @@ typedef struct {
 #undef RIGHT
 #undef FACE_AT
 
-/** Returns nonzero when visibility term T holds (both, either or one of its view flags set). */
+/** Returns nonzero when visibility term T holds: both bytes set, their bitwise AND nonzero,
+ * or the one byte set. */
 static int term_fires(const xeen_movement *m, const vis_term *t)
 {
     switch (t->kind) {
@@ -192,6 +193,7 @@ static int term_fires(const xeen_movement *m, const vis_term *t)
             return m->ds[t->a] && m->ds[t->b];
         case VT_BITAND:
             return (m->ds[t->a] & m->ds[t->b]) != 0;
+        case VT_BYTE:
         default:
             return m->ds[t->a] != 0;
     }
@@ -392,6 +394,10 @@ xeen_status xeen_scene_collect_draw_list(const xeen_movement *m, uint16_t window
             return XEEN_OK;
         }
         ++out->records;
+        /* The renderer 4ADB1 skips a record whose handle is negative as a signed word (4ADD8 js), frame FFFFh
+         * (4ADDD) or scale FFFFh (4ADE2); it indexes its tables with any other handle - 1 (4ADEC). No static store of
+         * the scene sets a handle's bit 15: its 74 stores of 8000h go to the flags word (+0Ah, XEEN_DRAW_MIRRORED)
+         * (Phase 345 census; an indirect writer is not excluded). */
         if ((handle & 0x8000u) || xeen_read16(m, (uint16_t)(record + XEEN_VIEW_RECORD_FRAME)) == XEEN_VIEW_RECORD_UNUSED ||
             xeen_read16(m, (uint16_t)(record + XEEN_VIEW_RECORD_SCALE)) == 0xffffu) {
             continue;

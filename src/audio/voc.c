@@ -21,6 +21,7 @@
 #define VOC_BLOCK_LENGTH           1
 #define VOC_BLOCK_PACK             5
 #define VOC_TYPE_SOUND_DATA        1
+#define VOC_TYPE_SOUND_CONTINUE    2
 #define VOC_PACK_8BIT              0
 
 /* Return the selected shorter PCM prefix, or the full decoded count. */
@@ -62,7 +63,7 @@ static int voc_append_block(const Blob *encoded, Voice *voice, unsigned block_ty
         }
         (*rate) = VOC_RATE_NUMERATOR_HZ / (VOC_RATE_DIVISOR_BASE - encoded->data[cursor]);
         header_size = VOC_PCM_HEADER_BYTES;
-    } else if (block_type == 2) {
+    } else if (block_type == VOC_TYPE_SOUND_CONTINUE) {
         if (!(*rate)) {
             return 0;
         }
@@ -79,7 +80,7 @@ static int voc_append_block(const Blob *encoded, Voice *voice, unsigned block_ty
     }
     voice->rate = (*rate);
     samples = realloc(voice->samples, voice->count + block_size - header_size);
-    if (!samples && block_size > header_size) {
+    if (!samples) {
         return 0;
     }
     voice->samples = samples;
@@ -102,7 +103,10 @@ static void voc_select_playable_extent(const Blob *encoded, Voice *voice, size_t
     /* Cinematic PCM resources have a six-byte suffix that the original never
      * plays. Keep decoded storage intact for event and busy accounting, and
      * select the longest playable prefix for this exact single-block format.
-     * The rule depends on the resource layout, not sample values.
+     * The rule depends on the resource layout, not sample values. COUNT is the
+     * decoded PCM bytes of that one type-1 block; 24 is the inherited XEEN.EXE
+     * reference player's native profile floor (its "at least 24 samples"), not
+     * an original constant or a header size.
      */
     if (first_block == VOC_HEADER_BYTES && blocks == 1 && voice->count >= 24 &&
         encoded->data[first_block + VOC_BLOCK_TYPE] == VOC_TYPE_SOUND_DATA &&

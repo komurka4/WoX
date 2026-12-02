@@ -17,6 +17,11 @@
 #include "xeen/addon/slot_file.h"
 #include "xeen/addon/please_wait_skip.h"
 #include "xeen/addon/wizard_eye_plus.h"
+#include "xeen/addon/broken_gear_icons.h"
+#include "xeen/addon/prevent_duplicate_learning.h"
+#include "xeen/addon/protection_skip.h"
+#include "xeen/addon/quest_award_notices.h"
+#include "xeen/addon/pointer_overscan.h"
 /* Owner-approved add-ons: NOT original XEEN.DAT behavior. Each is off by
  * default and enabled only by the command line (--addon NAME..., several
  * names, repeatable) or wox.cfg ([addons] NAME = on). With every add-on off
@@ -58,6 +63,18 @@
  *                 the minimap through a checkerboard (wizard_eye_plus.indoor,
  *                 .outdoor, .sky: 1px, 2px or black) xeen/addon/wizard_eye_plus.h,
  *                 src/addon/wizard_eye_plus/
+ *   prevent_duplicate_learning  refuse duplicate skill/spell lessons before payment
+ *                 xeen/addon/prevent_duplicate_learning.h, src/addon/prevent_duplicate_learning/
+ *   broken_gear_icons  broken weapon, armor and accessory icons on party portraits
+ *                 xeen/addon/broken_gear_icons.h, src/addon/broken_gear_icons/
+ *   protection_skip  the floppy edition's manual-word check (op 47) passes without input; the table load and
+ *                 the check's draw are kept (no effect on the CD) xeen/addon/protection_skip.h,
+ *                 src/addon/protection_skip/
+ *   quest_award_notices  a notice slides into the 3D view when a quest is given or finished or a title is
+ *                 received xeen/addon/quest_award_notices.h, src/addon/quest_award_notices/
+ *   pointer_overscan  the window's drawn cursor may pass the right and bottom edges until one pixel shows; clicks
+ *                 stay in the original range xeen/addon/pointer_overscan.h (no module: the platform's switch,
+ *                 src/platform/platform.c)
  * identify and spell_list_sort keep their part of the save slot's
  * ADDONnn.WOX (xeen/addon/slot_file.h, src/addon/slot_file.c and
  * src/addon/slot_files.inc).
@@ -66,7 +83,8 @@
 #define XEEN_ADDON_NAMES                                                                         \
     "identify, map_movement, training_preview, damage_numbers, damage_numbers.stack, "           \
     "monster_difficulty, spell_short_description, mouse_scroll, town_icons, character_details, " \
-    "spell_list_sort, world_map, quest_journal, please_wait_skip, wizard_eye_plus"
+    "spell_list_sort, world_map, quest_journal, please_wait_skip, wizard_eye_plus, broken_gear_icons, " \
+    "prevent_duplicate_learning, protection_skip, quest_award_notices, pointer_overscan"
 struct xeen_addons {
     /* identify */
     int item_stats;  /* enabled */
@@ -101,6 +119,16 @@ struct xeen_addons {
     int quest_journal; /* enabled */
     /* please_wait_skip (its flag is the module's own: please_wait_skip.h) */
     int please_wait_skip; /* enabled */
+    /* prevent_duplicate_learning: transaction policy, no saved state */
+    int prevent_duplicate_learning;
+    /* protection_skip: a policy (its flag is the module's own: protection_skip.h), no saved state */
+    int protection_skip;
+    /* broken_gear_icons (its state is the module's own: broken_gear_icons.h) */
+    int broken_gear_icons;                       /* enabled; host-only portrait overlay */
+    /* quest_award_notices (its state is the module's own: quest_award_notices.h) */
+    int quest_award_notices;                     /* enabled; host-only 3D view overlay */
+    /* pointer_overscan (its state is the platform's: xeen_platform_set_pointer_overscan) */
+    int pointer_overscan; /* enabled; host-only drawn cursor */
     /* wizard_eye_plus (its state is the module's own: wizard_eye_plus.h) */
     int wizard_eye_plus;                         /* enabled */
     uint8_t wizard_eye_plus_style[XEEN_WEP_KINDS]; /* indoor, outdoor, sky: XEEN_WEP_* (0, black, by default) */
@@ -113,7 +141,8 @@ struct xeen_addons {
 /* "identify", "map_movement", "training_preview", "damage_numbers",
  * "damage_numbers.stack", "monster_difficulty", "spell_short_description"
  * "mouse_scroll", "town_icons", "character_details", "spell_list_sort", "world_map", "quest_journal" or
- * "please_wait_skip" or "wizard_eye_plus" -> sets the flag; 0 for an unknown name. */
+ * "please_wait_skip", "wizard_eye_plus", "broken_gear_icons", "prevent_duplicate_learning", "protection_skip", "quest_award_notices" or "pointer_overscan" -> sets the
+ * flag; 0 for an unknown name. */
 int xeen_addons_enable(xeen_addons *, const char *name);
 void xeen_addons_free(xeen_addons *);
 #endif

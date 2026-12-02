@@ -122,11 +122,11 @@ static xeen_resource_status monsters_resolvable(const uint8_t *mob, size_t size,
         if (slot >= size) {
             return XR_TRUNCATED;
         }
-        row = (size_t)mob[slot] * 60u;
-        if (row + 60u > db_size) {
+        row = (size_t)mob[slot] * XEEN_MONSTER_RECORD_BYTES;
+        if (row + XEEN_MONSTER_RECORD_BYTES > db_size) {
             return XR_NOT_FOUND;
         }
-        if (row + 60u > file_size && row < alias_start) {
+        if (row + XEEN_MONSTER_RECORD_BYTES > file_size && row < alias_start) {
             return XR_NOT_FOUND;
         }
     }
@@ -148,8 +148,8 @@ static void install_monster(xeen_movement *m, unsigned i, const uint8_t *entry, 
     m->ds[d + XEEN_MAP_MONSTER_Y] = entry[1];
     m->ds[d + XEEN_MAP_MONSTER_SPRITE_SLOT] = entry[2];
     m->ds[d + XEEN_MAP_MONSTER_ID] = mob[XEEN_MOB_MONSTER_SPRITES + entry[2]];
-    row = (size_t)m->ds[d + XEEN_MAP_MONSTER_ID] * 60u;
-    ax = (uint16_t)((uint16_t)db[row + XEEN_MONSTER_HP] | (uint16_t)((uint16_t)db[row + XEEN_MONSTER_HP + 1u] << 8));
+    row = (size_t)m->ds[d + XEEN_MAP_MONSTER_ID] * XEEN_MONSTER_RECORD_BYTES;
+    ax = xeen_get_le16(db + row + XEEN_MONSTER_HP);
     xeen_write16(m, (uint16_t)(d + XEEN_MAP_MONSTER_HP), ax);
     (void)xeen_entity_rng_range(random(user, ax), 0, 7, &v);
     m->ds[d + XEEN_MAP_MONSTER_FRAME] = (uint8_t)v;

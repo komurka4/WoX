@@ -73,11 +73,7 @@ static xeen_status cast_heal_done(xeen_game *g)
     }
     if (g->heal_tail == XEEN_SPELL_RESURRECT) { /* 3B596 Resurrect */
         endurance_loss(ch);
-        ch[XEEN_CHARACTER_AGE_BONUS] =
-                (uint8_t)(ch[XEEN_CHARACTER_AGE_BONUS] + 5u > 250u
-                                  ? 250u
-                                  : ch[XEEN_CHARACTER_AGE_BONUS] +
-                                            5u); /* the temporary age, at most 250 */
+        ch[XEEN_CHARACTER_AGE_BONUS] = cast_age_bonus_add_five(ch[XEEN_CHARACTER_AGE_BONUS]);
     }
     if (g->heal_tail) {
         bar_redraw(g);
@@ -276,7 +272,8 @@ static int item_spell_mode(unsigned spell)
             return ITEMS_ENCHANT;
         case XEEN_SPELL_ITEM_TO_GOLD:
             return ITEMS_GOLD;
-        default:
+        case XEEN_SPELL_RECHARGE_ITEM:
+        default: /* Other selectors retain the same Recharge fallback. */
             return ITEMS_RECHARGE;
     }
 }

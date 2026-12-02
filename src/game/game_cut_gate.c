@@ -100,6 +100,7 @@ xeen_status gate_begin(xeen_game *g)
         (void)cut_keyed_dest(g, map, gate_passes, 5u);
     }
     for (i = 0; i < 3u; ++i) {
+        /* the offset word of far text pointer 8 + 3w + i (4 bytes each): 8..10 Clouds, 11..13 Darkside */
         uint16_t name = xeen_read16(m, (uint16_t)(XEEN_DS_CUTSCENE_FILES + 4u * 8u + 4u * i + 12u * w));
         if (!sprite_load(g, ds_text(g, name), &g->cut_sprites[i])) {
             return cut_stop(g, GATE_STOP_SPRITE + 0x1fu * i);

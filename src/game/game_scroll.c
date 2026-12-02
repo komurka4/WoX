@@ -35,7 +35,10 @@ int open_scroll(xeen_game *g, int owner, const char *text, xeen_gameplay_tick ti
     /* The Who-will refusal may open over an NPC's view window: window 6 (rows 149..196) lies below the view
      * window (rows 8..139), and the loop's scene returns early while the view window is open.
      * Original: 28CFC's 18F2F with 9877 set; 18FA1's 1B503(1) returns at 1B517 (the scene's 1C1B3 path). */
-    int over11 = owner == SCROLL_WHO_REFUSED && g->dialogue_window.active && ds[XEEN_DS_WINDOW_FLAG(XEEN_WINDOW_VIEW)];
+    /* Add-on refusal uses the same retained-view scroll and the event continuation. */
+    int over11 = (owner == SCROLL_WHO_REFUSED ||
+                  (owner == SCROLL_EVENT && xeen_prevent_duplicate_learning_pending())) &&
+                 g->dialogue_window.active && ds[XEEN_DS_WINDOW_FLAG(XEEN_WINDOW_VIEW)];
     if (!g->presentation || g->modal.active || (g->dialogue_window.active && !over11) ||
         g->scroll_owner) {
         return 0;
@@ -67,6 +70,7 @@ int open_scroll(xeen_game *g, int owner, const char *text, xeen_gameplay_tick ti
         g->layout.reduced = 0;
         g->layout.x = g->layout.left;
         g->layout.y = g->layout.top;
+        text_entry_trace(6, &g->layout, (const uint8_t *)text, strlen(text) + 1u);
         (void)xeen_text_layout_run(&g->layout, &g->text_window, p->framebuffer,
                                    (const uint8_t *)text, strlen(text) + 1u, 0);
         if (xeen_presentation_update_window(p, XEEN_WINDOW_SCROLL) != XEEN_OK) {

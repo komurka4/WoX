@@ -1,0 +1,468 @@
+{
+ "format": 1,
+ "native_layout": "CD",
+ "cd_ds_fnv1a64": "1c0cdf8561aec627",
+ "source_sha256": {
+  "cd": "88704c229ada806289dc4a513f77c88e1966fb8e3cf1d23652c748a7a7cd1687",
+  "floppy": "de1871e451c6ac53a2b3d8ebb45ac269c6d3af8f46f606957f2bc1a0c2a8cbe3"
+ },
+ "rows": [
+  {
+   "id": "save_4ADE",
+   "mode": "overlay",
+   "cd_offset": "4ADE",
+   "floppy_offset": "4D8E",
+   "cd_size": 11,
+   "floppy_size": 11,
+   "readers": [
+    {
+     "cd": "18075",
+     "floppy": "17E9D",
+     "instructions": 6,
+     "cd_bytes": "1e68de4a1e68e8f59aba4b000083c40e",
+     "floppy_bytes": "1e688e4d1e68eef89aa24b000083c40e"
+    }
+   ],
+   "floppy_hex": "2573253032752e73617600",
+   "cd_hex": "2573253032752e776f7800"
+  },
+  {
+   "id": "save_4BBB",
+   "mode": "overlay",
+   "cd_offset": "4BBB",
+   "floppy_offset": "4E73",
+   "cd_size": 11,
+   "floppy_size": 11,
+   "readers": [
+    {
+     "cd": "19659",
+     "floppy": "19440",
+     "instructions": 6,
+     "cd_bytes": "1e68bb4b1e68e8f59aba4b000083c40e",
+     "floppy_bytes": "1e68734e1e68eef89aa24b000083c40e"
+    }
+   ],
+   "floppy_hex": "2573253032642e73617600",
+   "cd_hex": "2573253032642e776f7800"
+  },
+  {
+   "id": "save_489A",
+   "mode": "overlay",
+   "cd_offset": "489A",
+   "floppy_offset": "4B49",
+   "cd_size": 11,
+   "floppy_size": 11,
+   "readers": [
+    {
+     "cd": "16A5F",
+     "floppy": "16936",
+     "instructions": 6,
+     "cd_bytes": "1e689a489a870eff0783c4046a009a3d2c1318",
+     "floppy_bytes": "1e68494b9a4a0ee60783c4046a009a0e2b0618"
+    }
+   ],
+   "floppy_hex": "6461726b3f3f2e73617600",
+   "cd_hex": "6461726b3f3f2e776f7800"
+  },
+  {
+   "id": "save_5C22",
+   "mode": "overlay",
+   "cd_offset": "5C22",
+   "floppy_offset": "4B49",
+   "cd_size": 11,
+   "floppy_size": 11,
+   "readers": [
+    {
+     "cd": "29A61",
+     "floppy": "16936",
+     "instructions": 6,
+     "cd_bytes": "1e68225c9a870eff0783c4046a179a7507ff07",
+     "floppy_bytes": "1e68494b9a4a0ee60783c4046a009a0e2b0618"
+    }
+   ],
+   "floppy_hex": "6461726b3f3f2e73617600",
+   "cd_hex": "6461726b3f3f2e776f7800"
+  },
+  {
+   "id": "save_5C4B",
+   "mode": "overlay",
+   "cd_offset": "5C4B",
+   "floppy_offset": "600A",
+   "cd_size": 11,
+   "floppy_size": 11,
+   "readers": [
+    {
+     "cd": "29AA5",
+     "floppy": "298AF",
+     "instructions": 6,
+     "cd_bytes": "1e684b5c9a870eff0783c4046a179a7507ff07",
+     "floppy_bytes": "1e680a609a4a0ee60783c4046a179a3b07e607"
+    }
+   ],
+   "floppy_hex": "7865656e3f3f2e73617600",
+   "cd_hex": "7865656e3f3f2e776f7800"
+  },
+  {
+   "id": "save_5E12",
+   "mode": "overlay",
+   "cd_offset": "5E12",
+   "floppy_offset": "61D1",
+   "cd_size": 13,
+   "floppy_size": 13,
+   "readers": [
+    {
+     "cd": "2AE22",
+     "floppy": "2AC23",
+     "instructions": 6,
+     "cd_bytes": "1e68125e1e68e8f59aba4b000083c40a",
+     "floppy_bytes": "1e68d1611e68eef89aa24b000083c40a"
+    }
+   ],
+   "floppy_hex": "6461726b253032642e73617600",
+   "cd_hex": "6461726b253032642e776f7800"
+  },
+  {
+   "id": "save_5E37",
+   "mode": "overlay",
+   "cd_offset": "5E37",
+   "floppy_offset": "61F6",
+   "cd_size": 13,
+   "floppy_size": 13,
+   "readers": [
+    {
+     "cd": "2AEB5",
+     "floppy": "2ACB6",
+     "instructions": 6,
+     "cd_bytes": "1e68375e1e68e8f59aba4b000083c40a",
+     "floppy_bytes": "1e68f6611e68eef89aa24b000083c40a"
+    }
+   ],
+   "floppy_hex": "4441524b253032642e53415600",
+   "cd_hex": "4441524b253032642e574f5800"
+  },
+  {
+   "id": "save_4B1C",
+   "mode": "overlay",
+   "cd_offset": "4B1C",
+   "floppy_offset": "4DCC",
+   "cd_size": 78,
+   "floppy_size": 78,
+   "readers": [
+    {
+     "cd": "18524",
+     "floppy": "18347",
+     "instructions": 6,
+     "cd_bytes": "1e681c4b1e680fac9aba4b000083c40e",
+     "floppy_bytes": "1e68cc4d1e6847af9aa24b000083c40e"
+    }
+   ],
+   "floppy_hex": "03630c3034576f726c64206f66205865656e2046696c653a0a257320287865656e253032752e736176290a697320696e7661696c64210a0a0244656c657465204578697420746f20444f53210100",
+   "cd_hex": "03630c3034576f726c64206f66205865656e2046696c653a0a257320287865656e253032752e776f78290a697320696e7661696c64210a0a0244656c657465204578697420746f20444f53210100"
+  },
+  {
+   "id": "panel_settings",
+   "mode": "overlay",
+   "cd_offset": "5A88",
+   "floppy_offset": "5E78",
+   "cd_size": 86,
+   "floppy_size": 70,
+   "readers": [
+    {
+     "cd": "297C9",
+     "floppy": "295F1",
+     "instructions": 3,
+     "cd_bytes": "68885a1e683fa4",
+     "floppy_bytes": "68785e1e6877a7"
+    }
+   ],
+   "floppy_hex": "03630b3032320930363225730931343167616d650b3034310930363225730931343161730b303630093036326c6f616409313431444f530b3037390931303248656c700c6400",
+   "cd_hex": "03630b3032320930363225730931343167616d650b3034310930363225730931343161730b303630093036326c6f616409313431444f530b3037390930363225730931343125730b3039380931303248656c700c6400"
+  },
+  {
+   "id": "panel_title",
+   "mode": "overlay",
+   "cd_offset": "5AE9",
+   "floppy_offset": "5EC9",
+   "cd_size": 211,
+   "floppy_size": 178,
+   "readers": [
+    {
+     "cd": "2988B",
+     "floppy": "296AA",
+     "instructions": 3,
+     "cd_bytes": "68e95a1e6827a8",
+     "floppy_bytes": "68c95e1e685fab"
+    }
+   ],
+   "floppy_hex": "010c303003630b30303009303030436f6e74726f6c2050616e656c03720b303232093034350c3036450c6466783a093132340c3036530c646176653a0b303431093034350c30364d0c64757369633a09313234530c3036610c6476653a0b303630093034350c30364c0c646f61643a093132340c3036510c647569743a0b303830093038344d72200c3036570c64697a6172643a2573093030300b3039360243757272656e742047616d65203d2025730100",
+   "cd_hex": "010c303003630b30303009303030436f6e74726f6c2050616e656c03720b303232093034350c3036450c6466783a093132340c3036530c646176653a0b303431093034350c30364d0c64757369633a09313234530c3036610c6476653a0b303630093034350c30364c0c646f61643a093132340c3036510c647569743a0b303939093038344d72200c3036570c64697a6172643a0b303739093034350c3036540c646578743a09313234530c3036700c64656563682573093030300b3131350243757272656e742047616d65203d2025730100"
+  },
+  {
+   "id": "cast_on_whom",
+   "mode": "overlay",
+   "cd_offset": "6878",
+   "floppy_offset": "6C56",
+   "cd_size": 15,
+   "floppy_size": 14,
+   "readers": [
+    {
+     "cd": "39A2E",
+     "floppy": "39489",
+     "instructions": 3,
+     "cd_bytes": "6878689a5c5e533883c406",
+     "floppy_bytes": "68566c9a0e5f5c3783c406"
+    }
+   ],
+   "floppy_hex": "03630b3030394f6e2057686f3f00",
+   "cd_hex": "03630b3030394f6e2057686f6d3f00"
+  },
+  {
+   "id": "who_will_format",
+   "mode": "external",
+   "cd_offset": "623F",
+   "floppy_offset": "66F0",
+   "cd_size": 34,
+   "floppy_size": 40,
+   "readers": [
+    {
+     "cd": "2FA26",
+     "floppy": "32326",
+     "instructions": 16,
+     "cd_bytes": "1e6827a8eb21a08cedb400508bdec1e302ffb7be29ffb7bc298b5e08c1e302ffb7ae29ffb7ac291e683f62",
+     "floppy_bytes": "1e685fabeb21a094f0b400508bdec1e302ffb7b029ffb7ae298b5e08c1e302ffb7a029ffb79e291e68f066"
+    }
+   ],
+   "floppy_hex": "03630b3030300930303025730a0a57686f2077696c6c0a25733f0a0b3035354631202d2046256400",
+   "cd_hex": "0a0d036325730a0a57686f2077696c6c0a25733f0a0b3035354631202d2046256400"
+  },
+  {
+   "id": "panel_button_x",
+   "mode": "overlay",
+   "cd_offset": "1BCE",
+   "floppy_offset": "1BCE",
+   "cd_size": 20,
+   "floppy_size": 16,
+   "readers": [
+    {
+     "cd": "2980F",
+     "floppy": "29634",
+     "instructions": 1,
+     "cd_bytes": "c706ac98ce1b",
+     "floppy_bytes": "c706e49bce1b"
+    }
+   ],
+   "basis": "Original control-panel installs the six hit-test arrays (CD297D9 / floppy29601); seven floppy buttons vs nine CD. Each member keeps the native CD slot; unused CD tail preserved.",
+   "floppy_hex": "870087008700d600d600d600af00ffff",
+   "cd_hex": "870087008700d600d600d6008700d600af00ffff"
+  },
+  {
+   "id": "panel_button_y",
+   "mode": "overlay",
+   "cd_offset": "1BE2",
+   "floppy_offset": "1BDE",
+   "cd_size": 9,
+   "floppy_size": 7,
+   "readers": [
+    {
+     "cd": "29819",
+     "floppy": "2963E",
+     "instructions": 1,
+     "cd_bytes": "c706a898e21b",
+     "floppy_bytes": "c706e09bde1b"
+    }
+   ],
+   "basis": "Original control-panel installs the six hit-test arrays (CD297D9 / floppy29601); seven floppy buttons vs nine CD. Each member keeps the native CD slot; unused CD tail preserved.",
+   "floppy_hex": "384b5e384b5e71",
+   "cd_hex": "384b5e384b5e717184"
+  },
+  {
+   "id": "panel_button_width",
+   "mode": "overlay",
+   "cd_offset": "1BEB",
+   "floppy_offset": "1BE5",
+   "cd_size": 9,
+   "floppy_size": 7,
+   "readers": [
+    {
+     "cd": "29823",
+     "floppy": "29648",
+     "instructions": 1,
+     "cd_bytes": "c706a498eb1b",
+     "floppy_bytes": "c706dc9be51b"
+    }
+   ],
+   "basis": "Original control-panel installs the six hit-test arrays (CD297D9 / floppy29601); seven floppy buttons vs nine CD. Each member keeps the native CD slot; unused CD tail preserved.",
+   "floppy_hex": "1e1e1e1e1e1e1e",
+   "cd_hex": "1e1e1e1e1e1e1e1e1e"
+  },
+  {
+   "id": "panel_button_height",
+   "mode": "overlay",
+   "cd_offset": "1BF4",
+   "floppy_offset": "1BEC",
+   "cd_size": 9,
+   "floppy_size": 7,
+   "readers": [
+    {
+     "cd": "2982D",
+     "floppy": "29652",
+     "instructions": 1,
+     "cd_bytes": "c706a098f41b",
+     "floppy_bytes": "c706d89bec1b"
+    }
+   ],
+   "basis": "Original control-panel installs the six hit-test arrays (CD297D9 / floppy29601); seven floppy buttons vs nine CD. Each member keeps the native CD slot; unused CD tail preserved.",
+   "floppy_hex": "0d0d0d0d0d0d0d",
+   "cd_hex": "0d0d0d0d0d0d0d0d0d"
+  },
+  {
+   "id": "panel_button_key",
+   "mode": "overlay",
+   "cd_offset": "1BFD",
+   "floppy_offset": "1BF3",
+   "cd_size": 9,
+   "floppy_size": 7,
+   "readers": [
+    {
+     "cd": "29837",
+     "floppy": "2965C",
+     "instructions": 1,
+     "cd_bytes": "c7069c98fd1b",
+     "floppy_bytes": "c706d49bf31b"
+    }
+   ],
+   "basis": "Original control-panel installs the six hit-test arrays (CD297D9 / floppy29601); seven floppy buttons vs nine CD. Each member keeps the native CD slot; unused CD tail preserved.",
+   "floppy_hex": "454d4c53415157",
+   "cd_hex": "454d4c534151545057"
+  },
+  {
+   "id": "panel_button_enabled",
+   "mode": "overlay",
+   "cd_offset": "1C06",
+   "floppy_offset": "1BFA",
+   "cd_size": 9,
+   "floppy_size": 7,
+   "readers": [
+    {
+     "cd": "29841",
+     "floppy": "29666",
+     "instructions": 1,
+     "cd_bytes": "c7069898061c",
+     "floppy_bytes": "c706d09bfa1b"
+    }
+   ],
+   "basis": "Original control-panel installs the six hit-test arrays (CD297D9 / floppy29601); seven floppy buttons vs nine CD. Each member keeps the native CD slot; unused CD tail preserved.",
+   "floppy_hex": "00000000000000",
+   "cd_hex": "000000000000000000"
+  },
+  {
+   "id": "panel_draw_list",
+   "mode": "overlay",
+   "cd_offset": "2B28",
+   "floppy_offset": "2B1A",
+   "cd_size": 120,
+   "floppy_size": 96,
+   "readers": [
+    {
+     "cd": "2989C",
+     "floppy": "296BB",
+     "instructions": 3,
+     "cd_bytes": "1e68282b9a81285338",
+     "floppy_bytes": "1e681a2b9a33295c37"
+    }
+   ],
+   "basis": "CD297D9 sets nine handles; floppy29680..29692 sets seven. 12-byte records and one zero terminator; preserve unused CD tail.",
+   "floppy_hex": "000000002f00140000000000000000002f00270000000000000000002f003a0000000000000000007e00140000000000000000007e00270000000000000000007e003a00000000000000000057004d0000000000000000000000000000000000",
+   "cd_hex": "000000002f00140000000000000000002f00270000000000000000002f003a0000000000000000007e00140000000000000000007e00270000000000000000007e003a0000000000000000002f004d0000000000000000007e004d0000000000000000005700600000000000000000000000000000000000"
+  },
+  {
+   "id": "title_sheet_4817",
+   "mode": "overlay",
+   "cd_offset": "4817",
+   "floppy_offset": "4ADD",
+   "cd_size": 11,
+   "floppy_size": 10,
+   "readers": [
+    {
+     "cd": "1665E",
+     "floppy": "16596",
+     "instructions": 6,
+     "cd_bytes": "1e6817489a4109ff0783c406a39cf96a00",
+     "floppy_bytes": "1e68dd4a9ae508e60783c406a35ef76a00"
+    }
+   ],
+   "floppy_hex": "776f726c642e696e7400",
+   "cd_hex": "776f726c64302e696e7400"
+  },
+  {
+   "id": "PROMPT",
+   "mode": "protection",
+   "floppy_offset": "53B0",
+   "floppy_size": 237,
+   "floppy_reader": "2525B",
+   "basis": "2525B push word [5396] (the far pointer DS:5396 -> DS:53B0)",
+   "floppy_hex": "0363576861742773207468652050617373776f72643f0a0a506c65617365207475726e20746f20706167652025752c20676f20746f0a6c696e652025752c20616e64207479706520696e20776f72642025752e0b3036370930303053706163657320617265206e6f7420636f756e74656420617320776f726473206f72206c696e65732e202048797068656e6174656420776f726473206172652074726561746564206173206f6e6520776f72642e2020416e79206c696e6520746861742068617320616e79207465787420697320636f6e736964657265642061206c696e652e03630b303430093030300a00",
+   "reader_bytes": "ff369653"
+  },
+  {
+   "id": "INCORRECT_LINE",
+   "mode": "protection",
+   "floppy_offset": "54B0",
+   "floppy_size": 12,
+   "floppy_reader": "252DE",
+   "basis": "252DE push 54B0",
+   "floppy_hex": "036c0b3034300a0432303000",
+   "reader_bytes": "68b054"
+  },
+  {
+   "id": "INCORRECT",
+   "mode": "protection",
+   "floppy_offset": "54BC",
+   "floppy_size": 23,
+   "floppy_reader": "252EC",
+   "basis": "252EC push 54BC",
+   "floppy_hex": "03630b3034300a0c3332496e636f7272656374210c6400",
+   "reader_bytes": "68bc54"
+  },
+  {
+   "id": "TABLE_DARKSIDE",
+   "mode": "protection",
+   "floppy_offset": "549D",
+   "floppy_size": 10,
+   "floppy_reader": "251E0",
+   "basis": "251E0 mov ax, 549D (DS:94 nonzero)",
+   "floppy_hex": "74696d65722e64727600",
+   "reader_bytes": "b89d54"
+  },
+  {
+   "id": "TABLE_CLOUDS",
+   "mode": "protection",
+   "floppy_offset": "54A7",
+   "floppy_size": 9,
+   "floppy_reader": "251E7",
+   "basis": "251E7 mov ax, 54A7",
+   "floppy_hex": "637073747275637400",
+   "reader_bytes": "b8a754"
+  },
+  {
+   "id": "CREDITS_BACKGROUND",
+   "mode": "text",
+   "floppy_offset": "48A1",
+   "floppy_size": 9,
+   "floppy_reader": "164E9",
+   "basis": "164E9 push 48A1: the floppy credits page's background, 1871B (raw load) at 164EC (Phase 377)",
+   "floppy_hex": "6d6172622e72617700",
+   "reader_bytes": "68a148"
+  },
+  {
+   "id": "CREDITS",
+   "mode": "text",
+   "floppy_offset": "48AA",
+   "floppy_size": 551,
+   "floppy_reader": "164F7",
+   "basis": "164F7 push 48AA: the floppy credits page, 4D4CE (text) window 0 at 164FA (Phase 377; the CD's pages are credits.bin's)",
+   "floppy_hex": "0b3031320930303003630c333544657369676e656420616e642044697265637465642042793a0a0c31374a6f6e2056616e2043616e656768656d036c0a0a093032350c333550726f6772616d6d696e673a0a093033350c31374d61726b2043616c6477656c6c0a09303335446176652048617468617761790a0a093032350c3335536f756e642053797374656d20262046583a0a093033350c31374d696b65204865696c656d616e6e0a0a093032350c33354d757369632026205370656563683a0a093033350c313754696d2054756c6c790a0a093032350c333557726974696e673a0a093033350c31375061756c20526174746e65720a093033354465626269652056616e2043616e656768656d0a093033354a6f6e2056616e2043616e656768656d0b3031320a0a0a093138300c333547726170686963733a0a093139300c31374a6f6e617468616e20502e204777796e0a09313930426f6e697461204c6f6e672d48656d736174680a093139304a756c696120556c616e6f0a093139305269636172646f20426172726572610a0a093138300c333554657374696e673a0a093139300c313742656e6a616d696e2042656e740a0931393043687269737469616e204461696c65790a093139304d6172696f20457363616d696c6c610a093139304d6172636f2048756e7465720a09313930526f62657274204a2e204c75706f0a09313930436c6179746f6e205265747a65720a0931393044617669642056656c61036300",
+   "reader_bytes": "68aa48"
+  }
+ ]
+}

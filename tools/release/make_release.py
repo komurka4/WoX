@@ -10,7 +10,8 @@ Writes into OUT (default build/release):
 at the top of the archive (no enclosing folder: unpack it into the folder you want), and beside them the folder
 extras/ with everything else:
 
-  extras/README.md, extras/docs/         the user documentation (and docs/images/, the README's pictures)
+  extras/README.md, extras/CHANGELOG.md  the README and the list of changes of each version
+  extras/docs/                           the user documentation (and docs/images/, the README's pictures)
   extras/licenses/                       LICENSE (GPL-3.0), THIRD_PARTY_NOTICES.md and the third-party licence texts
   extras/source/wox-VERSION-src.tar.gz   the complete source of this program (the GPL's "corresponding source")
   extras/source/third-party/             the exact source archives of SDL 2, Munt, ymfm and Nuked-SC55 used to build
@@ -155,8 +156,10 @@ wox-{v}-src.tar.gz
     The complete source of WoX {v} and setup {sv} as released: the C sources, the build files (CMake), the scripts
     that fetch the dependencies and build these packages (tools/), the tests and the documentation. It is the
     "corresponding source" the GNU General Public License requires for the programs in this archive.
-    It does NOT contain the program data generated from the original game's XEEN.DAT, any game file or ROM:
-    to build, you need your own copy of the game (see src/data/README.md and docs/BUILDING.md inside).
+    It does NOT contain the program data generated from the original game's XEEN.DAT (the CD edition's program),
+    any game file or ROM: to build, you need your own copy of the game (see src/data/README.md and
+    docs/BUILDING.md inside). It does contain the small set of floppy-edition differences in src/data_floppy
+    (texts and tables of the floppy XEEN.DAT that differ from the CD's).
 
 third-party/
     The exact sources of the libraries built into this package, unmodified, as downloaded by
@@ -169,7 +172,7 @@ tools/deps/fetch_deps.sh expects them (deps/downloads/ for the two release archi
 
 
 def extras(deps, setup_version):
-    entries = [file_entry('README.md', ROOT / 'README.md')]
+    entries = [file_entry('README.md', ROOT / 'README.md'), file_entry('CHANGELOG.md', ROOT / 'CHANGELOG.md')]
     entries += [file_entry(d, ROOT / d) for d in USER_DOCS]
     entries += [file_entry(f'docs/images/{p.name}', p) for p in sorted((ROOT / 'docs' / 'images').glob('*'))
                 if p.is_file()]  # the README's pictures, at the same relative path

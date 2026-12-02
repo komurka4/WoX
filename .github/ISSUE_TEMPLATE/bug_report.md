@@ -16,7 +16,7 @@ labels: bug
 **Environment**
 - WoX version (`wox --version`; on Windows `wox.exe --version > v.txt`):
 - Operating system:
-- Game release (CD-ROM, GOG, ...):
+- Game release (CD-ROM, CUE/BIN images, floppy, GOG, ...):
 - Music / speech settings, enabled add-ons and bug fixes (your `wox.cfg`):
 
 **wox.log**

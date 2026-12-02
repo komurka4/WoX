@@ -1262,6 +1262,7 @@ enum xeen_view_face_index {
  * (4129B..41311) and 414FC.. ends at the FFh. 7 indexed accesses, 1 immediate. */
 #define XEEN_DS_MONSTER_SHOOTERS 0x97d0u
 #define XEEN_MONSTER_SHOOTERS    36u
+#define XEEN_MONSTER_SHOOTER_NONE 0xffu /* the queue's end mark: the fill 2A77E, the end test 414FC */
 /*
  * Bytes: the eight missile slots, nonzero while the slot's missile is shown: the level of the scene's missile records
  * its sprite starts at (1..3; 413C7/41467). The party's shots use the members' positions (the volley 281A7: 1 for
@@ -1477,6 +1478,19 @@ static inline int xeen_scene_contact_due(const uint8_t *ds)
 #define XEEN_DS_YESNO_BUTTON_WIDTH         0x1c28u
 #define XEEN_DS_YESNO_BUTTON_HEIGHT        0x1c2au
 #define XEEN_DS_YESNO_BUTTON_KEYS          0x1c2cu
+/*
+ * The empty button set (set1BC4: x 0 then FFFFh, one zero byte each for y, width, height, key and enabled), which
+ * 1919B (xeen_button_tables_clear) installs with button sprites FFFFh for a screen without buttons. 1919F is the only
+ * code that names it and 18C5D (clicked_control) the only test of it: with the x pointer at DS:1BC4, a click gives
+ * command 1 without reading the tables. No other instruction names 1BC4..1BCC (static immediate census, Phase 344;
+ * an indirect access through the live pointers is not excluded).
+ */
+#define XEEN_DS_EMPTY_BUTTON_X       0x1bc4u
+#define XEEN_DS_EMPTY_BUTTON_Y       0x1bc8u
+#define XEEN_DS_EMPTY_BUTTON_WIDTH   0x1bc9u
+#define XEEN_DS_EMPTY_BUTTON_HEIGHT  0x1bcau
+#define XEEN_DS_EMPTY_BUTTON_KEYS    0x1bcbu
+#define XEEN_DS_EMPTY_BUTTON_ENABLED 0x1bccu
 /*
  * The window stack of 1871B (open) and 18765 (close): a byte flag per window at 986C + window (set
  * while it is open; 1871B increments it, 18765 clears it), the depth word 3064 (FFFFh: empty, 186C6

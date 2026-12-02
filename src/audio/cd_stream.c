@@ -1,7 +1,13 @@
+#if !defined(_WIN32)
+#define _FILE_OFFSET_BITS 64
+#define _POSIX_C_SOURCE 200809L
+#endif
 #include "audio/cd_stream.h"
+#include "app/host_cue.h"
 #include "xeen/audio.h"
 #define STB_VORBIS_HEADER_ONLY
 #include "audio/stb_vorbis.c"
+#include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -13,6 +19,12 @@ struct CdStream {
     stb_vorbis *v;
     uint64_t remaining; /* samples per channel still to play */
     char error[512];    /* a crossing's failure, reported by the next read */
+    /* Phase 398, an image stream (v NULL): the disc's sheet, its open BIN (file index bin, NULL none) and the next
+     * disc frame (sample) to play */
+    const host_cue_sheet *sheet;
+    FILE *bin;
+    unsigned bin_file;
+    uint64_t at;
 };
 
 /** Formats an error message (format F with A, B and C) into ERR when one is given. */
@@ -151,6 +163,7 @@ CdStream *cd_stream_open(const char *dir, unsigned disc, unsigned track, int32_t
     return s;
 }
 #define CD_READ_CHUNK 4096u /* frames decoded per stb_vorbis call */
+static size_t image_read(CdStream *s, int16_t *out, size_t frames, char *err, size_t n);
 size_t cd_stream_read(CdStream *s, int16_t *out, size_t frames, char *err, size_t n)
 {
     size_t done = 0;
@@ -159,6 +172,9 @@ size_t cd_stream_read(CdStream *s, int16_t *out, size_t frames, char *err, size_
     }
     if (!s || !out) {
         return 0;
+    }
+    if (s->sheet) {
+        return image_read(s, out, frames, err, n);
     }
     if (!s->remaining && *s->error) {
         if (err && n) {
@@ -203,6 +219,9 @@ unsigned cd_stream_rate(const CdStream *s)
 size_t cd_stream_memory(const CdStream *s)
 {
     stb_vorbis_info i;
+    if (s && s->sheet) {
+        return sizeof *s + (s->bin ? (size_t)BUFSIZ : 0u);
+    }
     if (!s || !s->v) {
         return 0;
     }
@@ -217,5 +236,181 @@ void cd_stream_close(CdStream *s)
     if (s->v) {
         stb_vorbis_close(s->v);
     }
+    if (s->bin) {
+        fclose(s->bin);
+    }
     free(s);
+}
+
+/* ---------------------------------------------------------------- Phase 398: the CUE/BIN image */
+#if defined(_WIN32)
+#define bin_seek(f, o) _fseeki64((f), (__int64)(o), SEEK_SET)
+#else
+#define bin_seek(f, o) fseeko((f), (off_t)(o), SEEK_SET)
+#endif
+/** Formats an image stream's error message (FMT ...) into ERR when one is given (a checked format, unlike
+ * format_error's fixed three arguments). */
+static void image_error(char *err, size_t n, const char *fmt, ...)
+#if defined(__GNUC__)
+        __attribute__((format(printf, 3, 4)))
+#endif
+        ;
+static void image_error(char *err, size_t n, const char *fmt, ...)
+{
+    va_list ap;
+    if (err && n) {
+        va_start(ap, fmt);
+        if (vsnprintf(err, n, fmt, ap) < 0) {
+            err[0] = 0;
+        }
+        va_end(ap);
+    }
+}
+/** The disc frame (sample) where TRACK's INDEX 01 lies, and where its audio ends (the next track's INDEX 01). */
+static uint64_t track_frame(const host_cue_sheet *sheet, unsigned track)
+{
+    return (uint64_t)sheet->track[track - 1u].start * HOST_CUE_SECTOR_FRAMES;
+}
+static uint64_t track_end_frame(const host_cue_sheet *sheet, unsigned track)
+{
+    const host_cue_track *t = &sheet->track[track - 1u];
+    return ((uint64_t)t->start + t->length) * HOST_CUE_SECTOR_FRAMES;
+}
+CdStream *cd_stream_open_image(const host_cue_sheet *sheet, unsigned disc, unsigned track, int32_t from, int32_t to,
+                               char *err, size_t n)
+{
+    CdStream *s;
+    unsigned last = xeen_cd_last_track(disc);
+    int64_t at;
+    uint64_t first, end;
+    if (err && n) {
+        err[0] = 0;
+    }
+    if (!sheet) {
+        image_error(err, n, "CD%u track %u: no disc image", disc + 1u, track);
+        return NULL;
+    }
+    if (!xeen_cd_track_file(disc, track, (char[16]){0}, 16) || sheet->tracks != last) {
+        image_error(err, n, "CD%u has no audio track %u", disc + 1u, track);
+        return NULL;
+    }
+    if (to <= from) {
+        image_error(err, n, "CD%u track %u: empty segment", disc + 1u, track);
+        return NULL;
+    }
+    if (!(s = calloc(1, sizeof *s))) {
+        image_error(err, n, "CD%u track %u: allocation failed", disc + 1u, track);
+        return NULL;
+    }
+    s->sheet = sheet;
+    s->disc = disc;
+    s->track = track;
+    s->rate = HOST_CUE_SECTOR_FRAMES * 75u; /* 44,100 Hz */
+    first = track_frame(sheet, XEEN_CD_FIRST_TRACK);
+    end = track_end_frame(sheet, last);
+    at = (int64_t)track_frame(sheet, track) + (int64_t)from * HOST_CUE_SECTOR_FRAMES;
+    s->remaining = (uint64_t)((int64_t)to - from) * HOST_CUE_SECTOR_FRAMES;
+    /* Before the first audio track: from its first sample (the rest of the segment). */
+    if (at < (int64_t)first) {
+        uint64_t skip = (uint64_t)((int64_t)first - at);
+        s->remaining = s->remaining > skip ? s->remaining - skip : 0u;
+        at = (int64_t)first;
+    }
+    if ((uint64_t)at >= end) {
+        image_error(err, n, "CD%u track %u: segment starts past the disc's end", disc + 1u, track);
+        cd_stream_close(s);
+        return NULL;
+    }
+    s->at = (uint64_t)at;
+    if (s->remaining > end - s->at) {
+        s->remaining = end - s->at; /* the disc's last audio track ends it */
+    }
+    return s;
+}
+/** The track holding disc frame AT (for messages). */
+static unsigned track_at(const host_cue_sheet *sheet, uint64_t at)
+{
+    unsigned t = 1;
+    while (t < sheet->tracks && track_frame(sheet, t + 1u) <= at) {
+        ++t;
+    }
+    return t;
+}
+/** Up to FRAMES stereo frames from the BIN at the stream's position: zeros in a gap, else one read of the stored run
+ * (its 16-bit little-endian samples converted in place). 0 with ERR set on a failure. */
+static size_t image_chunk(CdStream *s, int16_t *out, size_t frames, char *err, size_t n)
+{
+    unsigned file;
+    uint32_t file_sector, run;
+    uint32_t sector = (uint32_t)(s->at / HOST_CUE_SECTOR_FRAMES);
+    unsigned offset = (unsigned)(s->at % HOST_CUE_SECTOR_FRAMES);
+    uint8_t *bytes = (uint8_t *)out;
+    uint64_t room;
+    size_t got;
+    int stored = host_cue_locate(s->sheet, sector, &file, &file_sector, &run);
+    room = (uint64_t)run * HOST_CUE_SECTOR_FRAMES - offset;
+    if (!run) {
+        return 0; /* past the disc's end (the segment's length was clamped to it) */
+    }
+    if (frames > room) {
+        frames = (size_t)room;
+    }
+    if (!stored) {
+        memset(out, 0, frames * 4u);
+        return frames;
+    }
+    if (!s->bin || s->bin_file != file) {
+        char path[HOST_CUE_DIR_MAX + HOST_CUE_NAME_MAX + 1];
+        if (s->bin) {
+            fclose(s->bin);
+        }
+        s->bin = host_cue_file_path(s->sheet, file, path, sizeof path) ? fopen(path, "rb") : NULL;
+        s->bin_file = file;
+        if (!s->bin) {
+            image_error(err, n, "CD%u track %u: cannot open the disc image %s", s->disc + 1u,
+                         track_at(s->sheet, s->at), s->sheet->file[file].name);
+            return 0;
+        }
+    }
+    if (bin_seek(s->bin, (uint64_t)file_sector * HOST_CUE_SECTOR_RAW + (uint64_t)offset * HOST_CUE_FRAME_BYTES) != 0 ||
+        (got = fread(bytes, HOST_CUE_FRAME_BYTES, frames, s->bin)) != frames) {
+        image_error(err, n, "CD%u track %u: short read in the disc image %s", s->disc + 1u,
+                     track_at(s->sheet, s->at), s->sheet->file[file].name);
+        return 0;
+    }
+    for (size_t i = 0; i < 2u * frames; ++i) {
+        out[i] = (int16_t)(uint16_t)(bytes[2u * i] | (unsigned)bytes[2u * i + 1u] << 8);
+    }
+    return frames;
+}
+static size_t image_read(CdStream *s, int16_t *out, size_t frames, char *err, size_t n)
+{
+    size_t done = 0;
+    if (!s->remaining && *s->error) {
+        if (err && n) {
+            snprintf(err, n, "%s", s->error);
+        }
+        return 0;
+    }
+    while (done < frames && s->remaining) {
+        size_t want = frames - done, got;
+        if (want > s->remaining) {
+            want = (size_t)s->remaining;
+        }
+        if (want > CD_READ_CHUNK) {
+            want = CD_READ_CHUNK;
+        }
+        got = image_chunk(s, out + 2u * done, want, s->error, sizeof s->error);
+        if (!got) {
+            s->remaining = 0;
+            if (!done && err && n) {
+                snprintf(err, n, "%s", s->error);
+            }
+            break;
+        }
+        done += got;
+        s->at += got;
+        s->remaining -= got;
+    }
+    return done;
 }

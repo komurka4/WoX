@@ -2,6 +2,7 @@
 #define XEEN_WOX_CONFIG_H
 #include <stddef.h>
 #include <stdint.h>
+#include "xeen/edition.h"
 
 /* [display] scale's largest value (Phase 333, owner request: 6 before), also xeen_platform_open's limit. */
 #define XEEN_WOX_SCALE_MAX 10u
@@ -110,6 +111,11 @@ typedef struct {
     int addon_world_map;
     int addon_quest_journal;
     int addon_please_wait_skip;
+    int addon_prevent_duplicate_learning; /* Phase343: duplicate teaching policy; off by default */
+    int addon_broken_gear_icons; /* Phase 341: broken gear indicators on the portraits; off by default */
+    int addon_protection_skip; /* Phase 363: the floppy op 47 passes without input (xeen/addon/protection_skip.h) */
+    int addon_quest_award_notices; /* Phase 393: quest and title notices (xeen/addon/quest_award_notices.h); off */
+    int addon_pointer_overscan; /* Phase 403: the drawn cursor past the right/bottom edges (xeen/addon/pointer_overscan.h); off */
     int addon_wizard_eye_plus;
     unsigned addon_wizard_eye_plus_style[3]; /* wizard_eye_plus.indoor, .outdoor, .sky */
     /* owner-approved bug fixes ([bugfix], on/off; NOT original behavior, all
@@ -192,7 +198,8 @@ const char *xeen_music_system_name(xeen_music_system);
  * 7 ibmmus, 8 wavemus, 9 tapmus, anything else nullmus. The native system for each is the driver's own output:
  * adlib, sb, sbpro, mt32, sc55, pas, (none), wave, tap10, off. ibmmus (the PC speaker) is not implemented: no music,
  * nothing stands in. Without XEEN.CFG (the original refuses to start: 47C1F's "Use install.exe ...") there is no
- * original selection: no music (the native's zeroed configuration image selects nullmus as well). */
+ * original selection: no music (the native's zeroed configuration image selects nullmus as well). The floppy edition's
+ * switch (15EBD, Phase 373) has the first eight cases only: its 9 is nullmus too (the floppy INTRO.CC has no tapmus). */
 typedef struct {
     xeen_music_system system; /* the system to open */
     int from_xeen_cfg;        /* 1: music_override = auto (resolved here); 0: wox.cfg's value (or its default) */
@@ -229,8 +236,8 @@ void xeen_speech_resolve(const xeen_wox_config *c, const uint8_t *cfg, size_t n,
                          char *why, size_t why_size);
 /* Resolve C's music against XEEN.CFG's bytes (CFG, N; NULL when absent; a file shorter than the word reads 0, as
  * 47C1F's zeroed 29-byte image does). Writes a one-line explanation into WHY when given. */
-void xeen_music_resolve(const xeen_wox_config *c, const uint8_t *cfg, size_t n, xeen_music_resolution *out, char *why,
-                        size_t why_size);
+void xeen_music_resolve(const xeen_wox_config *c, xeen_edition edition, const uint8_t *cfg, size_t n,
+                        xeen_music_resolution *out, char *why, size_t why_size);
 /* Phase 286: the INTRO.CC music driver a system plays (rolmus, canmus, promus, admus, blastmus, specmus, wavemus,
  * tapmus), "nullmus" for off. */
 const char *xeen_music_system_driver(xeen_music_system);

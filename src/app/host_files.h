@@ -8,6 +8,7 @@
 #include "xeen/main_menu.h"
 #include <stddef.h>
 #include <stdint.h>
+#include "host_paths.h" /* Phase 398: host_read_file, host_directory_names, host_dos_path */
 
 /* The original's DOS file access in the game directory: the game data
  * directory (--data-dir, wox.cfg [files] data_dir; Phase 270), read-only, overlaid copy-on-write by an optional writable
@@ -24,16 +25,6 @@ typedef struct {
     const char *cfg_dir;
 } save_directory;
 
-/* Reads the whole file at PATH into a new buffer (owned by the caller) and stores its size in *N;
- * returns NULL on failure. */
-uint8_t *host_read_file(const char *path, size_t *n);
-/* Lists the DOS names (upper case, at most 12 characters) of DIR's files (no directory, device or hidden entry; by the
- * entries' own types, no file probed) into OUT, sorted and each once, at most CAP; returns how many (0 when DIR cannot
- * be read). The original's find-first, attribute 0. */
-unsigned host_directory_names(const char *dir, char (*out)[13], unsigned cap);
-/* The host spelling of DOS name NAME in DIR (upper case, else lower case) into PATH; 0 when DIR has
- * no such file. */
-int host_dos_path(const char *dir, const char *name, char *path, size_t cap);
 /* The save-file read service (U a save_directory): NAME from the save directory when it has it, else
  * from the resource directory. */
 uint8_t *host_save_read(void *u, const char *name, size_t *size);

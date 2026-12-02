@@ -36,7 +36,7 @@ xeen_resource_status xeen_event_text_load(xeen_event_text_resource *out, const x
     xeen_resource_status status;
     xeen_event_status bound;
     xeen_event_text_resource next;
-    int signed_map = map_id < 32768u ? (int)map_id : (int)map_id - 65536;
+    int signed_map = xeen_sign16(map_id);
     if (!out || !assets || !storage) {
         return XR_BAD_INPUT;
     }

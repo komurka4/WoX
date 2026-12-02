@@ -206,10 +206,9 @@ static int speech_open_window40(xeen_game *g, const xeen_ui_request *q, const ch
         }
         (void)xeen_text_frame(p, XEEN_PRESENT_PIXELS, window40);
         g->face_active = 1;
-        text_frame_reset(g);
         framed = 1;
     }
-    xeen_window_open(&g->movement, XEEN_WINDOW_SPEECH);
+    window_open(g, XEEN_WINDOW_SPEECH);
     return framed;
 }
 /*
@@ -247,6 +246,7 @@ static int speech_name(xeen_game *g, const xeen_ui_request *q, int framed)
         }
         speech_text_state(g, "name", framed && font == 1u);
         trace_event_text(0x28, t, 1000);
+        text_entry_trace(0x28, &g->layout, t, 1000);
         rest = xeen_text_layout_run(&g->layout, &g->text_window, p, t, XEEN_TEXT_BUFFER_BYTES, 0);
         if (rest == XEEN_TEXT_LAYOUT_END) {
             break;
@@ -293,6 +293,7 @@ static int speech_draw(xeen_game *g, const xeen_ui_request *q, uint16_t face, ui
         speech_layout_carry(g);
         speech_text_state(g, "confirm", 0);
         trace_event_text(0x28, ds + XEEN_DS_TEXT_BUFFER_2, 1000);
+        text_entry_trace(0x28, &g->layout, ds + XEEN_DS_TEXT_BUFFER_2, 1000);
         (void)xeen_text_layout_run(&g->layout, &g->text_window, p, ds + XEEN_DS_TEXT_BUFFER_2, XEEN_TEXT_BUFFER_BYTES, 0);
         if (xeen_presentation_draw_sprites(g->presentation, draws, 2) != XEEN_OK) {
             return -1;
@@ -364,14 +365,16 @@ static int npc_speech(xeen_game *g, const xeen_ui_request *q)
 }
 /**
  * Shows the Who-will prompt: the pixels under its window (225, 93, 94 x 80) saved, the window framed, the prompt
- * written in it and presented, then the Who-will wait. Returns 0 while a modal or another Who-will is up or the text
+ * written in it (left-justified in the normal font, the frame's reset, in the carried colour and background) and
+ * presented, its end state left as the session's text state (the next text starts from it), then the Who-will wait. Returns 0 while a modal or another Who-will is up or the text
  * font is missing, -1 when the presentation fails. Original: 2F9BA's window 36 (4E38C of the prompt; XUI_CHARACTER).
  */
 static int present_who_will(xeen_game *g, const xeen_ui_request *q)
 {
-    /* 2F9BA's window 36 (225, 93, 94 x 80; 4E38C of the prompt);
-     * its DS was set by the service. An NPC's window 11 may stay open. */
-    static const uint16_t window36[4] = {225, 93, 94, 80};
+    /* 2F9BA's window 36 (4E38C of the prompt), from the edition's window table: the CD's (225, 93, 94 x 80), the
+     * floppy driver's (225, 74, 94 x 80; floppy 322B9's 1871B(24h)); its DS was set by the service. An NPC's window
+     * 11 may stay open. */
+    const uint16_t *window36 = xeen_presentation_window_rect(g->presentation, XEEN_WINDOW_WHO_WILL);
     uint8_t *p = g->presentation->framebuffer;
     xeen_text_layout l;
     if (g->modal.active || g->who_wait) {
@@ -381,11 +384,14 @@ static int present_who_will(xeen_game *g, const xeen_ui_request *q)
         return 0;
     }
     for (unsigned row = 0; row < 80u; ++row) {
-        memcpy(g->who_saved + row * 94u, p + (93u + row) * XEEN_PRESENT_WIDTH + 225u, 94);
+        memcpy(g->who_saved + row * 94u, p + (window36[1] + row) * XEEN_PRESENT_WIDTH + window36[0], 94);
     }
     (void)xeen_text_frame(p, XEEN_PRESENT_PIXELS, window36);
-    xeen_text_layout_init(&l, window36, 8);
+    who_will_entry(g, window36, &l); /* 2FA61 1871B(24h)'s frame: its reset, the colour and background kept */
+    text_entry_trace(36, &l, q->primary, q->primary_size);
     (void)xeen_text_layout_run(&l, &g->text_window, p, q->primary, q->primary_size, 0);
+    g->layout = l; /* 4E38C(24h)'s end state, where the next text starts (owner decision Q-D after Phase 381) */
+    g->layout_ready = 1;
     if (xeen_presentation_update_window(g->presentation, XEEN_WINDOW_WHO_WILL) != XEEN_OK) {
         return -1;
     }
@@ -432,16 +438,16 @@ static int present_treasure(xeen_game *g, const xeen_ui_request *q)
     if (g->treasure.window_owner == TREASURE_WINDOW_EARLY) {
         g->treasure.window_owner = TREASURE_WINDOW_DIALOG;
     } else {
-        if (g->window_saves[10].shown) {
-            panel_under(g, 10, 1);
+        if (g->window_saves[XEEN_WINDOW_RIGHT_COLUMN].shown) {
+            panel_under(g, XEEN_WINDOW_RIGHT_COLUMN, 1);
         }
-        panel_under(g, 10, 0);
+        panel_under(g, XEEN_WINDOW_RIGHT_COLUMN, 0);
         text_frame_reset(g);
         g->treasure.window_owner = TREASURE_WINDOW_DIALOG;
         menu_window_text(g, XEEN_WINDOW_RIGHT_COLUMN, WINDOW_FRAMED, (const char *)q->primary);
     }
     if (xeen_presentation_update_window(g->presentation, window) != XEEN_OK) {
-        panel_under(g, 10, 1);
+        panel_under(g, XEEN_WINDOW_RIGHT_COLUMN, 1);
         g->treasure.window_owner = TREASURE_WINDOW_NONE;
         (void)xeen_modal_finish(&g->modal, &g->movement, XEEN_DS_SEGMENT);
         return -1;
@@ -650,6 +656,7 @@ static int present_npc_page(xeen_game *g, const xeen_ui_request *q)
                 !g->npc_page, (unsigned)g->layout.justify, (unsigned)g->layout.reduced,
                 (unsigned)g->layout.colour, (unsigned)g->layout.background);
     }
+    text_entry_trace(11, &g->layout, ds + XEEN_DS_TEXT_BUFFER_2, 1000);
     if (!npc_page_open_window(g, q, &f)) {
         return 0;
     }
@@ -729,8 +736,8 @@ static int present_event_text(xeen_game *g, const xeen_ui_request *q)
         xeen_presentation_trace_extra("evopen 38");
     }
     trace_event_text(38, g->movement.ds + XEEN_DS_TEXT_BUFFER_2, q->primary_size + 3u);
-    if (xeen_text_window_show(&g->text_window, g->presentation, g->movement.ds + XEEN_DS_TEXT_BUFFER_2,
-                              q->primary_size + 3u) != XEEN_OK) {
+    window38_entry_trace(g, g->movement.ds + XEEN_DS_TEXT_BUFFER_2, q->primary_size + 3u);
+    if (window38_text(g, g->movement.ds + XEEN_DS_TEXT_BUFFER_2, q->primary_size + 3u) != XEEN_OK) {
         return 0;
     }
     if (!g->movement.ds[XEEN_DS_WINDOW_FLAG(XEEN_WINDOW_EVENT_TEXT)] &&

@@ -152,10 +152,10 @@ static void record_sprite(xeen_sprite_cache *c, int slot, int reload, uint8_t so
     e->archive = source;
     e->resource_size = size;
     memcpy(e->name, name, length + 1u);
-    e->frames = (uint16_t)(got >= 2u ? ((unsigned)bytes[0] | (unsigned)bytes[1] << 8) : 0u);
+    e->frames = got >= 2u ? xeen_get_le16(bytes) : 0u;
     memset(e->second, 0, sizeof e->second);
     for (e->table_frames = 0; e->table_frames < 256u && 6u + 4u * e->table_frames <= got; ++e->table_frames) {
-        if (bytes[4u + 4u * e->table_frames] | bytes[5u + 4u * e->table_frames]) {
+        if (xeen_get_le16(bytes + 4u + 4u * e->table_frames)) {
             e->second[e->table_frames >> 3] |= (uint8_t)(1u << (e->table_frames & 7u));
         }
     }
@@ -237,7 +237,7 @@ unsigned xeen_sprite_cells(const xeen_sprite_cache *c, uint16_t handle, uint16_t
     if (!e || frame >= e->table_frames) {
         return 0;
     }
-    return e->second[frame >> 3] >> (frame & 7u) & 1u ? 2u : 1u;
+    return (unsigned)(e->second[frame >> 3] >> (frame & 7u)) & 1u ? 2u : 1u;
 }
 
 void xeen_select_archive(xeen_movement *m, uint16_t n)
@@ -317,6 +317,8 @@ static void enter_world(alloc_ctx *x)
     }
     store_handle(x, XEEN_DS_INN_SPRITES, load_sprite(x, ds_string(m, XEEN_TEXT_INN_SPRITES), 0));
     xeen_sprite_free_from(x->cache, (uint16_t)(xeen_read16(m, XEEN_DS_CHARPOW_SPRITES) + 1u));
+    /* 2A040 takes the count as its argument: above 8 it loads char01.fac.. by position and no dse.fac; otherwise
+     * (here: the party count) the members' faces by roster id. The % 1000u only bounds the native name. */
     count = m->ds[XEEN_DS_PARTY_COUNT];
     for (i = 0; i < count; ++i) {
         unsigned id = count > 8u ? i : m->ds[(uint16_t)(XEEN_DS_PARTY_MEMBERS + i)];
@@ -396,6 +398,8 @@ static int quest_bit(const xeen_movement *m, unsigned bit)
 { /* 2F847 on F01F */
     return xeen_ds_get_bit(m->ds, XEEN_DS_GAME_FLAGS, bit);
 }
+/* The previous song's name area, the 15 bytes from DS PREVIOUS_SONG_NAME up to SONG_NAME (ds_globals.h). */
+#define PREVIOUS_SONG_BYTES (XEEN_DS_SONG_NAME - XEEN_DS_PREVIOUS_SONG_NAME)
 /**
  * Records the map's song name in DS 9766 for the music service; refuses a name that does not fit.
  */
@@ -406,14 +410,14 @@ static void play_music(alloc_ctx *x, map_args *p, const char *song)
     while (old < 16u && m->ds[(uint16_t)(XEEN_DS_SONG_NAME + old)]) {
         ++old;
     }
-    if (old > 14u || n > 15u) {
+    if (old >= PREVIOUS_SONG_BYTES || n > 15u) { /* the previous name with its terminator must fit there */
         x->status = XR_BAD_INPUT;
         return;
     }
     memmove(m->ds + XEEN_DS_PREVIOUS_SONG_NAME, m->ds + XEEN_DS_SONG_NAME, old + 1u);
     memcpy(m->ds + XEEN_DS_SONG_NAME, song, n + 1u);
     if (p->commit && p->music) {
-        p->music(p->music_user, song, 0xcf);
+        p->music(p->music_user, song, 0xcf); /* the map load's push 0CFh (1ABE0, 1ADA7): 4224F tests it nonzero only */
     }
 }
 /* An empty sprite handle (FFFFh): a handle word no file fills (the wall and surface tables, record 28). */
@@ -696,7 +700,7 @@ static void load_monster_sprites(alloc_ctx *x, const map_args *p, unsigned i, ui
     xeen_select_archive(m, (id == 91u && m->ds[XEEN_DS_CLOUDS_INSTALLED])
                                    ? 0u
                                    : xeen_read16(m, XEEN_DS_MAP_MONSTER_ARCHIVE));
-    if ((size_t)id * XEEN_MONSTER_RECORD_BYTES + XEEN_MONSTER_BOUNCE > p->dbn) {
+    if ((size_t)id * XEEN_MONSTER_RECORD_BYTES + XEEN_MONSTER_SPRITE + 1u > p->dbn) {
         x->status = XR_NOT_FOUND;
         return;
     }

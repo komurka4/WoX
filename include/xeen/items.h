@@ -77,15 +77,15 @@ uint32_t xeen_item_cost(const xeen_movement *, uint16_t record, unsigned row, un
                         unsigned skill, unsigned category);
 /* 46E56 without its message: 1 when class `cls` may use the item. */
 int xeen_item_allowed(const xeen_movement *, unsigned cls, unsigned id, unsigned category);
-/* 475F7(record, row, A43F, colour, category): the full description into
- * DS A43F (returned). mae: MAE.xen's bytes, which the DS F65C offsets
- * address (the material and attribute names). */
 /* 3C96E(row, record, category), the Identify details (into
  * 50D4:17ED in the original, DOS memory outside DS): DS:6D2D's eight
  * fields; power: a misc row's spell name (F868[28D6[power]], spells.xen
  * in DOS memory, the caller's); 0 when the text does not fit. */
 int xeen_item_details(const xeen_movement *, uint16_t record, unsigned row, unsigned category,
                       const char *power, char *out, size_t n);
+/* 475F7(record, row, A43F, colour, category): the full description into
+ * DS A43F (returned). mae: MAE.xen's bytes, which the DS F65C offsets
+ * address (the material and attribute names). */
 const char *xeen_item_text(xeen_movement *, uint16_t record, unsigned row, unsigned colour,
                            unsigned category, const uint8_t *mae, size_t mae_size);
 /* An item ROW's (4 bytes) name in COLOUR, as the item lists show it, into OUT:

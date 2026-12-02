@@ -14,7 +14,7 @@
  * failure as well as a legitimate zero selection; failure is recorded in the cinematic. The
  * reason this caller uses that alternate accumulator is unknown.
  */
-unsigned darkside_ending_select(Cinematic *r, unsigned upper, int yes_busy_call);
+unsigned darkside_ending_select(Cinematic *r, unsigned upper, unsigned leftover_al);
 /* Play the dialogue, battle, collapse and score portion of the Darkside ending. Borrows the
  * cinematic, both archives and payload; owns and releases local scene assets. Returns 1 on
  * completion or 0 on load, draw, present, clock or input failure.

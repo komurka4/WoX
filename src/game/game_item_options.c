@@ -234,7 +234,8 @@ xeen_status option_bought(xeen_game *g, int answer)
                 return scroll0_open(g, MESSAGE_PAYMENT, ds_text(g, XEEN_DS_TEXT_BUFFER));
             }
             return identify_show(g);
-        default: /* OPTION_OWNER_DISCARD */
+        case OPTION_OWNER_DISCARD:
+        default:
             item_clear(g, record, cat, i);
             item_sort(g, record, cat);
             if (g->items_mode == 8) {
@@ -363,10 +364,10 @@ static xeen_status option_discard(xeen_game *g)
 {
     unsigned cat = (unsigned)g->items_cat, i = (unsigned)g->option_index;
     const uint8_t *s = item_at(g, g->items_char, cat, i);
-    if (s[2] & XEEN_ITEM_CURSED) {
+    if (s[XEEN_ITEM_ROW_STATE] & XEEN_ITEM_CURSED) {
         return scroll0_open(g, MESSAGE_ITEM_OPTION, ds_text(g, XEEN_TEXT_ITEM_CURSED_DISCARD));
     }
-    if (cat == XEEN_ITEMS_WEAPONS && s[1] == XEEN_WEAPON_XEEN_SLAYER_SWORD) {
+    if (cat == XEEN_ITEMS_WEAPONS && s[XEEN_ITEM_ROW_ID] == XEEN_WEAPON_XEEN_SLAYER_SWORD) {
         return scroll0_open(g, MESSAGE_ITEM_OPTION, ds_text(g, XEEN_TEXT_ITEM_KEEP_XEEN_SLAYER));
     }
     return option_confirm(g, OPTION_OWNER_DISCARD, XEEN_TEXT_OPTION_DISCARD_CONFIRM, 0, 4);
@@ -415,7 +416,8 @@ static xeen_status option_recharge(xeen_game *g)
     unsigned i = (unsigned)g->option_index;
     uint8_t *s = item_at(g, g->items_char, XEEN_ITEMS_MISC, i);
     uint16_t v = 0;
-    if (g->items_cat != XEEN_ITEMS_MISC || s[0] > 9u || s[1] == 0x35u || !s[1]) {
+    if (g->items_cat != XEEN_ITEMS_MISC || s[XEEN_ITEM_ROW_MATERIAL] > 9u || s[XEEN_ITEM_ROW_ID] == 0x35u ||
+        !s[XEEN_ITEM_ROW_ID]) {
         return option_spell_refused(g, XEEN_TEXT_OPTION_NOT_RECHARGEABLE, RECHARGE_STOP_REFUSED_SOUND);
     }
     (void)xeen_entity_rng_range(g->event_random(g->event_random_user, (uint16_t)((4u * i) & 255u)),
@@ -424,10 +426,10 @@ static xeen_status option_recharge(xeen_game *g)
         XEEN_OK) {
         return shop_stop(g, RECHARGE_STOP_DRAW);
     }
-    if ((s[2] & 0xbfu) + v > 63u) {
-        s[2] |= 0x3fu;
+    if ((s[XEEN_ITEM_ROW_STATE] & (255u ^ XEEN_ITEM_CURSED)) + v > XEEN_ITEM_POWER) {
+        s[XEEN_ITEM_ROW_STATE] |= XEEN_ITEM_POWER;
     } else {
-        s[2] = (uint8_t)(s[2] + v);
+        s[XEEN_ITEM_ROW_STATE] = (uint8_t)(s[XEEN_ITEM_ROW_STATE] + v);
     }
     ++g->item_spells;
     return items_end(g, 1);
@@ -727,8 +729,8 @@ xeen_status use_after_power(xeen_game *g)
 }
 /*
  * Runs the chosen option on row OPTION_INDEX by the dialog's mode: the member's own items by ACTION (3BAEE's SI, the
- * keys E, R, U and D: 0 Equip, 1 Remove, 2 Use, 3 and above Discard), the shop's and the spells' modes their own
- * option; an unknown mode stops. Original: 3BAEE's switch (mode 8 shares the own items' case; no native caller
+ * keys E, R, U and D: OPTION_EQUIP, OPTION_REMOVE, OPTION_USE, and OPTION_DISCARD or above Discard), the shop's and
+ * the spells' modes their own option; an unknown mode stops. Original: 3BAEE's switch (mode 8 shares the own items' case; no native caller
  * opens it).
  */
 static xeen_status option_run(xeen_game *g)
@@ -738,12 +740,12 @@ static xeen_status option_run(xeen_game *g)
         case ITEMS_OWN:
         case 8: /* the original's switch: as the own items */
             switch (g->option_action) {
-                case 0:
+                case OPTION_EQUIP:
                     return cat < 3u ? equip_item(g, g->items_char, i, cat)
                                     : items_after_option(g, 0);
-                case 1:
+                case OPTION_REMOVE:
                     return option_remove(g);
-                case 2:
+                case OPTION_USE:
                     return cat == XEEN_ITEMS_MISC ? option_use(g) : items_after_option(g, 0); /* 3BCF7 Use */
                 default:
                     return option_discard(g);

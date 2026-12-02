@@ -90,6 +90,9 @@ typedef struct {
     uint64_t dac_writes;
     uint16_t runtime_windows[2][4]; /* windows28/39: x,y,width,height */
     uint8_t runtime_window_valid[2];
+    /* Phase 378: nonzero for the floppy edition: the window table is the floppy driver's (window_table_floppy.inc;
+     * windows 23 and 36 differ from the CD's), set when a game binds the presentation (xeen_game_bind_presentation). */
+    uint8_t floppy_windows;
     uint64_t fade_requests;
     uint16_t last_fade_step;
     uint8_t last_fade_in;
@@ -214,6 +217,9 @@ void xeen_presentation_restore_rect(xeen_presentation *, uint16_t x, uint16_t y,
 xeen_status xeen_presentation_define_window(xeen_presentation *, uint16_t window, uint16_t x,
                                             uint16_t y, uint16_t height, uint16_t width);
 xeen_status xeen_presentation_update_window(xeen_presentation *, uint16_t window);
+/* WINDOW's rectangle {x, y, w, h} in the edition's window table (window_rect: the floppy driver's for the floppy
+ * edition, Phase 378), or NULL for a window past the table. */
+const uint16_t *xeen_presentation_window_rect(const xeen_presentation *, uint16_t window);
 /* Original 4E33F: enabled, pending FFFF or window*2, decoder0. Pointer sample is supplied
  * before invocation (does not dispatch input). Headless synchronization marks
  * ordered frame completion; wall-clock/retrace pacing belongs to a frontend.

@@ -1,6 +1,7 @@
 #include "xeen/presentation.h"
 #include "xeen/text_window.h"
 #include "xeen/ds_globals.h"
+#include "xeen/byte_order.h"
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -14,6 +15,7 @@ static int rect_fits(uint16_t x, uint16_t y, unsigned w, unsigned h)
            w <= XEEN_PRESENT_WIDTH - x && h <= XEEN_PRESENT_HEIGHT - y;
 }
 #include "window_table.inc"
+#include "window_table_floppy.inc"
 /* The windows of the original's table (0..47). */
 #define WINDOW_COUNT (sizeof window_rects / sizeof window_rects[0])
 /* ON (first -1) caches whether the environment variable NAME is set. */
@@ -66,7 +68,7 @@ void xeen_presentation_trace_extra(const char *format, ...)
     va_end(a);
 }
 /* The DS whose handle words name a traced sprite's handle (98D4, F458,
- * 98CE, 9738, 9734, 97FC, 9806 + 2n), as phase79/draw_trace.py does. */
+ * 98CE, 9738, 9734, 97FC, F456, 973A, 9736, 9806 + 2n for n=0..5), as phase79/draw_trace.py does. */
 static const uint8_t *trace_ds;
 void xeen_presentation_trace_bind(const uint8_t *ds)
 {
@@ -99,7 +101,9 @@ void xeen_presentation_trace_text(uint16_t window, const char *text)
 }
 /**
  * Names sprite handle H for the draw trace: the DS word that holds it (from a fixed list of handle
- * variables) or "hNNNN"; writes into OUT and returns it.
+ * variables, in list order) or "hNNNN". Reads unaligned little-endian words from a full DS;
+ * the first match uses four uppercase hex digits for its DS offset, otherwise a lowercase handle
+ * follows 'h'. snprintf writes at most N bytes including its terminator (none when N is zero).
  */
 static const char *trace_name(uint16_t h, char *out, size_t n)
 {
@@ -107,7 +111,7 @@ static const char *trace_name(uint16_t h, char *out, size_t n)
                                      0x9736, 0x9806, 0x9808, 0x980a, 0x980c, 0x980e, 0x9810};
     size_t i;
     for (i = 0; trace_ds && i < sizeof words / sizeof words[0]; ++i) {
-        if ((uint16_t)(trace_ds[words[i]] | trace_ds[words[i] + 1u] << 8) == h) {
+        if (xeen_get_le16(trace_ds + words[i]) == h) {
             snprintf(out, n, "%04X", words[i]);
             return out;
         }
@@ -171,13 +175,23 @@ static void log_op(xeen_presentation *p, uint16_t kind, uint16_t x, uint16_t y, 
 }
 /**
  * Returns the rectangle of WINDOW: windows 28 and 39 use their runtime rectangle once one is set,
- * the others the original's window table.
+ * the others the original's window table: the floppy driver's for the floppy edition (Phase 378: windows 23, the
+ * control panel, and 36, "Who will", differ from the CD's; window 40 is all zero there), the CD driver's otherwise.
+ * The floppy edition reads window 40 (the CD's speech window) from the floppy table as well, so window_ok refuses
+ * it (owner Q1 after Phase 389, superseding Phase 378's kept CD rectangle): no floppy code passes window 40 to a
+ * window routine, and the native floppy edition never opens it (its only opener, the speech layout, needs F384,
+ * which nothing sets in the floppy edition; Phase 390 report).
  */
 static const uint16_t *window_rect(const xeen_presentation *p, uint16_t window)
 {
-    return (window == 28u || window == 39u) && p->runtime_window_valid[window == 39u]
-                   ? p->runtime_windows[window == 39u]
-                   : window_rects[window];
+    if ((window == 28u || window == 39u) && p->runtime_window_valid[window == 39u]) {
+        return p->runtime_windows[window == 39u];
+    }
+    return p->floppy_windows ? window_rects_floppy[window] : window_rects[window];
+}
+const uint16_t *xeen_presentation_window_rect(const xeen_presentation *p, uint16_t window)
+{
+    return p && window < WINDOW_COUNT ? window_rect(p, window) : NULL;
 }
 /** Returns nonzero when WINDOW exists and its rectangle is non-empty and on screen. */
 static int window_ok(const xeen_presentation *p, uint16_t window)
@@ -736,6 +750,8 @@ xeen_status xeen_presentation_draw_sprites(xeen_presentation *p, const xeen_spri
 }
 xeen_status xeen_presentation_darken(xeen_presentation *p, uint16_t level)
 {
+    /* XEEN_WINDOW_VIEW interior: (8, 8), 216 by 132 pixels. */
+    enum { VIEW_LEFT = 8u, VIEW_TOP = 8u, VIEW_WIDTH = 216u, VIEW_HEIGHT = 132u };
     unsigned row, col;
     if (!p) {
         return XEEN_BAD_INPUT;
@@ -746,12 +762,12 @@ xeen_status xeen_presentation_darken(xeen_presentation *p, uint16_t level)
     if (!p->framebuffer || p->framebuffer_size < XEEN_PRESENT_PIXELS) {
         return XEEN_SERVICE_REQUIRED;
     }
-    for (row = 0; row < 132u; ++row) {
-        uint8_t *line = p->framebuffer + (8u + row) * XEEN_PRESENT_WIDTH + 8u;
+    for (row = 0; row < VIEW_HEIGHT; ++row) {
+        uint8_t *line = p->framebuffer + (VIEW_TOP + row) * XEEN_PRESENT_WIDTH + VIEW_LEFT;
         if (!level) {
-            memset(line, 0, 216u);
+            memset(line, 0, VIEW_WIDTH);
         } else {
-            for (col = 0; col < 216u; ++col) {
+            for (col = 0; col < VIEW_WIDTH; ++col) {
                 line[col] = darken_tables[level - 1u][line[col]];
             }
         }

@@ -22,6 +22,7 @@ typedef enum {
     XEEN_AUDIO_REALTIME,
     XEEN_AUDIO_OFFLINE
 } xeen_audio_mode;
+struct host_cue_sheet; /* src/app/host_cue.h */
 typedef void (*xeen_audio_event_fn)(void *, uint64_t pit, const uint8_t *, size_t);
 typedef struct {
     const xeen_wox_config *config;
@@ -37,6 +38,9 @@ typedef struct {
     /* The directory of the CD rips (xeen02.ogg .. xeen60.ogg;
      * xeen_cd_track_file). NULL or "": CD voice requests fail and are counted. */
     const char *cd_dir;
+    /* Phase 398 (owner-approved, 2026-12-01; decision Q3): the CUE/BIN images' validated discs (CD1, CD2; borrowed for
+     * the engine's life). When both are given, CD voice reads from them and cd_dir is ignored. */
+    const struct host_cue_sheet *cd_discs[2];
     /* The configured digital driver's length trim (prosnd/specsnd
      * 0Ah, blastsnd 0Eh): voices play as that driver plays them (from offset
      * 20h, xeen_voc_driver_samples bytes, one per 68 us). 0: the XEEN.EXE
@@ -58,6 +62,10 @@ typedef struct {
      * 14h) goes to the music driver's init (the SB Pro / SB16 mixer writes). */
     const uint8_t *xeen_cfg;
     size_t xeen_cfg_size;
+    /* Phase 374: the BX register XEEN.DAT hands the music driver's init (the floppy's 1869B: the residue of its start-up
+     * comparison of XEEN.CFG's Clouds-ending mark, xeen_startup_compare_bx). Only the floppy canmus reads it (its BL
+     * in its first volume message's status); 0 for the others' tests. */
+    unsigned music_init_bx;
     /* Phase 290: an SC-55 boot started by the host (NULL: the open boots one itself); borrowed. */
     struct xeen_audio_sc55_boot *sc55_boot;
 } xeen_audio_engine_options;

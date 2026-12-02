@@ -31,6 +31,7 @@ typedef struct {
     uint8_t choice_base[XEEN_PIXELS];
     unsigned choice_slot;
     unsigned choice_upper;
+    unsigned choice_al; /* Phase 385: the AL the random range 29DAC receives (its caller's leftover) */
     int choice_active;
 } Ending;
 
@@ -260,8 +261,10 @@ static int darkside_ending_present_scene(Ending *ending, const char *scene, int 
         }
     }
     snprintf(name, sizeof(name), "darkside-ending-%s-%05u", scene, ending->serial++);
-    return cine_retrace(ending->cinematic) && darkside_ending_choice_catalog(ending, name, text) &&
-           cine_present(ending->cinematic, name, name) && darkside_ending_poll_abort(ending);
+    /* Phase 385: the flip 2A7AE (cine_flip); the diagnostic catalogue (off unless its variable is set)
+     * presents its alternatives before it. */
+    return darkside_ending_choice_catalog(ending, name, text) &&
+           cine_flip(ending->cinematic, name, name) && darkside_ending_poll_abort(ending);
 }
 
 /* Present the scene and wait the requested primary ticks. Borrows and updates the scene record
@@ -296,15 +299,16 @@ static int darkside_ending_select_text(Ending *ending, unsigned entry, unsigned 
 }
 
 /* Select an inclusive index from zero through upper using mutable cinematic selector and time
- * state. The busy-call flag preserves the alternate accumulator path. Returns zero on clock
- * failure as well as a legitimate zero selection; failure is recorded in the cinematic. The
- * reason this caller uses that alternate accumulator is unknown.
+ * state. LEFTOVER_AL is the AL the random range 29DAC passes on: its generator 29DF7 sets only
+ * AH (2Ch) before the DOS time call, so AL is the caller's leftover (Phase 385, observed in
+ * original bytes at 29DFB). Returns zero on clock failure as well as a legitimate zero
+ * selection; failure is recorded in the cinematic.
  */
-unsigned darkside_ending_select(Cinematic *cinematic, unsigned upper, int yes_busy_call)
+unsigned darkside_ending_select(Cinematic *cinematic, unsigned upper, unsigned leftover_al)
 {
     uint16_t time_word_high;
     uint16_t time_word_low;
-    uint16_t accumulator = (uint16_t)(yes_busy_call ? 0x2c01 : 0x2c00);
+    uint16_t accumulator = (uint16_t)(0x2c00 | (leftover_al & 0xffu));
     unsigned selected;
     if (!cine_dos_time(cinematic, accumulator, &time_word_high, &time_word_low)) {
         return 0;
@@ -325,7 +329,7 @@ static unsigned darkside_ending_random_frame(Ending *ending, unsigned upper)
     uint16_t time_word_high;
     uint16_t time_word_low;
     if (ending->cinematic->approximate) {
-        return darkside_ending_select(ending->cinematic, upper, ending->choice_slot == 11);
+        return darkside_ending_select(ending->cinematic, upper, ending->choice_al);
     }
     queen_clock(ending->cinematic->clock_origin,
                 ending->cinematic->now - ending->cinematic->clock_start, &time_word_high,
@@ -373,6 +377,13 @@ static int darkside_ending_play_closeup(Ending *ending, const char *scene, unsig
          */
         ending->choice_active = 1;
         ending->choice_slot = slot;
+        /* Phase 385: 29DAC's leftover AL by call site: Yes (1B29D) after the voice-busy query
+         * 1ED12, which returned 1 (the only case that draws at random); a restoring close-up
+         * (1B3A8, "now return") after the restore 25EF2, whose EMS map 21A75 ends with
+         * int 67h AX=4403h (AL 3) as each frame's sprite draw has mapped other pages (the
+         * reference platform's EMS; the driver's XMS path 220AE is not modelled); the others
+         * (1B47D, 1B777) after the reset 25F5F, whose int 1Ah leaves AL 0. */
+        ending->choice_al = slot == 11 ? 1u : restore ? 3u : 0u;
         ending->choice_upper =
             (ending->cinematic->approximate ? (slot == 11 && !cine_sound_busy(ending->cinematic))
                                             : (!cine_sound_busy(ending->cinematic) && slot == 11))

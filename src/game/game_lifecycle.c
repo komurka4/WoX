@@ -199,6 +199,19 @@ xeen_game *xeen_game_create_saved(const uint8_t *cloud_state, size_t cloud_size,
                                   const uint8_t *dark_cc, size_t dark_cc_size, char *error,
                                   size_t error_size)
 {
+    return xeen_game_create_saved_edition(cloud_state, cloud_size, dark_state, dark_size, cloud_cc, cloud_cc_size,
+                                          dark_cc, dark_cc_size, XEEN_EDITION_CD, error, error_size);
+}
+xeen_edition xeen_game_edition(const xeen_game *g)
+{
+    return g ? g->edition : XEEN_EDITION_CD;
+}
+xeen_game *xeen_game_create_saved_edition(const uint8_t *cloud_state, size_t cloud_size,
+                                          const uint8_t *dark_state, size_t dark_size,
+                                          const uint8_t *cloud_cc, size_t cloud_cc_size,
+                                          const uint8_t *dark_cc, size_t dark_cc_size, xeen_edition edition,
+                                          char *error, size_t error_size)
+{
     xeen_save_snapshot *snapshot = malloc(sizeof *snapshot);
     xeen_game *g;
     unsigned world;
@@ -207,11 +220,11 @@ xeen_game *xeen_game_create_saved(const uint8_t *cloud_state, size_t cloud_size,
     }
     /* 19953 loads the party from archive 1 before selecting header[1Dh]; a Clouds-only installation has only its
      * own state archive. */
-    if (!xeen_save_read(snapshot, dark_state ? dark_state : cloud_state, dark_state ? dark_size : cloud_size, error,
-                        error_size)) {
+    if (!xeen_save_read_edition(snapshot, dark_state ? dark_state : cloud_state, dark_state ? dark_size : cloud_size,
+                                edition, error, error_size)) {
         return saved_failure(snapshot, NULL, NULL, error, error_size);
     }
-    if (snapshot->x > 15 || snapshot->y > 15 || snapshot->direction > 3) {
+    if (snapshot->x > 31 || snapshot->y > 31 || snapshot->direction > 3) {
         return saved_failure(snapshot, NULL, "saved coordinates require unsupported map relocation before entry",
                              error, error_size);
     }
@@ -223,6 +236,7 @@ xeen_game *xeen_game_create_saved(const uint8_t *cloud_state, size_t cloud_size,
     if (!g) {
         return saved_failure(snapshot, NULL, NULL, error, error_size);
     }
+    g->edition = edition;
     if (!xeen_game_load_program_data(g)) {
         return saved_failure(snapshot, g, "program data disagrees with the native startup state", error, error_size);
     }
@@ -294,7 +308,7 @@ static const char *restore_party(xeen_game *g, uint8_t **chr)
         return "original maze.chr or maze.pty is unavailable";
     }
     if (ni.size != sizeof nam || ci.size != XEEN_ROSTER_BYTES ||
-        pi.size != (g->world ? XEEN_DARK_PARTY_BYTES : XEEN_CLOUDS_PARTY_BYTES)) {
+        pi.size != xeen_edition_party_bytes(g->edition, g->world)) {
         return "unsupported original party resource sizes";
     }
     if (!(*chr = malloc(XEEN_ROSTER_BYTES))) {
@@ -309,7 +323,8 @@ static const char *restore_party(xeen_game *g, uint8_t **chr)
         return "maze.nam world flag disagrees with the selected world";
     }
     position = xeen_game_inspect(g).position;
-    if (xeen_party_restore(*chr, cn, pty, pn, g->world, g->movement.ds, sizeof g->movement.ds) != XP_OK) {
+    if (xeen_party_restore_sized(*chr, cn, pty, pn, g->world, xeen_edition_party_bytes(g->edition, 1), g->movement.ds,
+                                 sizeof g->movement.ds) != XP_OK) {
         return "unsupported original party membership or payload";
     }
     place_restored_party(g, nam, position);
@@ -504,6 +519,7 @@ int xeen_game_bind_presentation(xeen_game *g, xeen_presentation *p)
         return 0;
     }
     g->presentation = p;
+    p->floppy_windows = g->edition == XEEN_EDITION_FLOPPY; /* Phase 378: the edition's window table */
     p->effect_rng = effect_rng;
     p->effect_rng_user = g;
     p->mouse_reset = mouse_reset;
@@ -633,6 +649,7 @@ const xeen_native_audio *xeen_game_audio(const xeen_game *g)
 static const uint32_t dialog_polls[] = {
     PANEL_POLL_BOUNDARY, PANEL_SAVED_BOUNDARY, PANEL_DIALOG_POLL_BOUNDARY, PANEL_NAME_POLL_BOUNDARY,
     PANEL_NAME_TICK_BOUNDARY, PANEL_PREFERENCE_BOUNDARY,                      /* the control panel and its dialogs */
+    PROTECTION_WAIT_BOUNDARY,                                                 /* the floppy op 47's "Incorrect!" wait */
     LOCATION_POLL_BOUNDARY, LOCATION_TICK_BOUNDARY,                           /* a location's loop */
     INN_POLL_BOUNDARY, INN_SELECT_BOUNDARY,                                   /* the inn, its member selection */
     CREATE_POLL_BOUNDARY, CREATE_TICK_BOUNDARY,                               /* character creation */
@@ -853,5 +870,16 @@ xeen_game_view xeen_game_inspect(const xeen_game *g)
     v.saves = g->saves;
     v.new_games = g->new_games;
     v.menu_slot = g->menu_selected;
+    v.who_will_member = g->who_will_member;
+    v.location_blessed = g->location_blessed;
+    v.hed_valid = g->hed_valid != 0;
+    if (g->hed_valid) {
+        uint32_t h = 2166136261u;
+        size_t i;
+        for (i = 0; i < sizeof g->hed; ++i) {
+            h = (h ^ g->hed[i]) * 16777619u;
+        }
+        v.hed_digest = h;
+    }
     return v;
 }

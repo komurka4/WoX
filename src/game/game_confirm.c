@@ -26,21 +26,30 @@ static const confirm_layout confirm_layouts[2] = {
         {0x16u, 65, 23, 185, 140, 0x78, 0xb0, 0x85},
 };
 /*
- * Shows the yes/no's window L: the window opened first (before the buttons and the text), the pixels under it kept
- * in the box for the close, then the text through the window writer (every text, plain or in the control language
- * such as Buy's "%s for %lu gold?"; an earlier native drew a plain text in a native box instead) and the buttons.
+ * Shows the yes/no's window L in the original's order: the window opened and framed, the pixels under it kept in the
+ * box for the close; then the two buttons (none for an information box); then the text through the window writer over
+ * them (every text, plain or in the control language such as Buy's "%s for %lu gold?"); then the window's update. The
+ * text is drawn last, so where its lines reach the buttons' row its glyphs lie over the buttons (Phase 378, owner
+ * decision Q1 after Phase 377: both editions; the native drew the text first until then). A window that was closed
+ * (WAS clear: the box's window always is, Phase 379) gets the frame's reset of the justification and the font at its
+ * open (window_open; the colour and the background are kept), so the text starts left-justified in the normal font
+ * whatever the previous text left (Phase 379, owner decision Q2 after Phase 378: both editions; the native carried
+ * them until then; window_open's since Phase 380).
  * Returns 1 when presented; 0 when nothing could be (the window's DS state is put back).
- * Original: 1871B(15h/16h); 2947A..29481's 4E38C; the box for 18765's 4F57B.
+ * Original: 2937A (floppy 29203, the same code): 1871B(15h/16h) and its frame (4F2A1, its tail 4F556..4F56C: cursor
+ * home, C0C = C0D = 0, the inside filled); 293F3..2941D / 2943A..29463's two
+ * 4AC92 (skipped for 16h with 80h: 293EC); 2947A..29481's 4E38C; 50BF6 (29489); the box for 18765's 4F57B.
  */
 static int confirm_window(xeen_game *g, const confirm_layout *l, uint16_t text, const xeen_sprite_draw draws[2])
 {
     xeen_movement *m = &g->movement;
     uint8_t *ds = m->ds;
     unsigned w = l->window, row;
+    int presented;
     uint16_t top = xeen_read16(m, XEEN_DS_WINDOW_DEPTH);
     uint8_t was = ds[XEEN_DS_WINDOW_OPEN + w], slot = ds[(uint16_t)(XEEN_DS_WINDOW_STACK + top + 1u)];
     xeen_text_box *b = &g->confirm_box;
-    xeen_window_open(m, w);
+    window_open(g, w);
     b->x = l->x;
     b->y = l->y;
     b->w = l->w;
@@ -49,13 +58,11 @@ static int confirm_window(xeen_game *g, const confirm_layout *l, uint16_t text, 
         memcpy(b->saved + row * b->w, g->presentation->framebuffer + (b->y + row) * XEEN_PRESENT_WIDTH + b->x, b->w);
     }
     b->active = 1;
-    if (g->confirm_wide) {
-        menu_window_text(g, XEEN_WINDOW_CONFIRM, WINDOW_FRAMED, (const char *)ds + text);
-    } else {
-        confirm_text(g, (const char *)ds + text);
-    }
-    if ((!g->confirm_info && xeen_presentation_draw_sprites(g->presentation, draws, 2) != XEEN_OK) ||
-        xeen_presentation_update_window(g->presentation, (uint16_t)w) != XEEN_OK) {
+    window_frame(g, (uint16_t)w);
+    presented = g->confirm_info || xeen_presentation_draw_sprites(g->presentation, draws, 2) == XEEN_OK;
+    menu_window_text(g, (uint16_t)w, WINDOW_TEXT_ONLY, (const char *)ds + text); /* its layout state either way */
+    presented = presented && xeen_presentation_update_window(g->presentation, (uint16_t)w) == XEEN_OK;
+    if (!presented) {
         /* nothing presented: the window's DS state is put back */
         (void)xeen_text_box_close(b, g->presentation);
         if (!was) {

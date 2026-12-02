@@ -5,6 +5,9 @@ cmake_minimum_required(VERSION 3.16)
 # deps/ (XEEN_AUDIO_DEPS). The comments "Phase NNN" below refer to the project's development history.
 project(xeen_reconstruction VERSION 0.1.0 LANGUAGES C)
 include(GNUInstallDirs)
+# Phase 378 (owner): the floppy-edition CTests read the supplied floppy files (archives, genuine save pair, XEEN.CFG)
+# from the repository's git-ignored floppy/ folder, read-only; absent files make those tests skip, as before.
+set(XEEN_FLOPPY_DIR "${CMAKE_CURRENT_SOURCE_DIR}/floppy")
 
 # Phase 338: the version numbers of wox and setup, each written once in versions.cmake (an edit there re-configures an
 # existing build: CMake tracks included files). Each product gets its own generated header (XEEN_WOX_VERSION in
@@ -86,7 +89,18 @@ endforeach()
 install(TARGETS xeen_movement EXPORT xeen_targets ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR})
 install(FILES include/xeen/movement.h DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/xeen)
 
-add_library(xeen_resources STATIC src/core/resources.c)
+# Original floppy edition rows; build-time input is src/data_floppy only, never an original executable.
+find_package(Python3 COMPONENTS Interpreter REQUIRED)
+set(XEEN_FLOPPY_DATA_INC "${CMAKE_CURRENT_BINARY_DIR}/generated/floppy_data.inc")
+add_custom_command(OUTPUT "${XEEN_FLOPPY_DATA_INC}"
+    COMMAND ${Python3_EXECUTABLE} -B -I "${CMAKE_CURRENT_SOURCE_DIR}/tools/floppy/program_data.py"
+        --data "${CMAKE_CURRENT_SOURCE_DIR}/src/data_floppy" --c "${XEEN_FLOPPY_DATA_INC}"
+    DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/data_floppy/edition.json"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/data_floppy/manifest.json"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tools/floppy/program_data.py"
+    COMMENT "Generating floppy edition data from src/data_floppy" VERBATIM)
+add_library(xeen_resources STATIC src/core/resources.c src/core/edition.c "${XEEN_FLOPPY_DATA_INC}")
+target_include_directories(xeen_resources PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")
 add_library(xeen::resources ALIAS xeen_resources)
 set_target_properties(xeen_resources PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED YES C_EXTENSIONS NO EXPORT_NAME resources)
 target_link_libraries(xeen_resources PUBLIC xeen::movement)
@@ -97,7 +111,7 @@ if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
     target_compile_options(xeen_resources PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion)
 endif()
 install(TARGETS xeen_resources EXPORT xeen_targets ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR})
-install(FILES include/xeen/resources.h DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/xeen)
+install(FILES include/xeen/resources.h include/xeen/edition.h DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/xeen)
 
 add_library(xeen_events STATIC src/events/event_records.c)
 add_library(xeen::events ALIAS xeen_events)
@@ -191,7 +205,7 @@ else()
         DEPENDS ${XEEN_PROGRAM_DATA_JSON} "${CMAKE_CURRENT_SOURCE_DIR}/tools/data/gen_program_data.py"
         COMMENT "Generating the program data from src/data" VERBATIM)
 endif()
-add_library(xeen_game STATIC "${XEEN_PROGRAM_DATA_C}" src/game/game.c src/game/game_views.c src/game/game_voice.c src/game/game_event_ui.c src/game/game_events.c src/game/game_event_dialogue.c src/game/game_event_windows.c src/game/game_exit.c src/game/game_scene.c src/game/game_transition.c src/game/game_lifecycle.c src/game/game_resources.c src/game/game_treasure.c src/game/game_fall.c src/game/game_rest.c src/game/game_input.c src/game/game_modal_poll.c src/game/game_commands.c src/game/game_combat_flow.c src/game/game_shoot.c src/game/game_confirm.c src/game/game_scroll.c src/game/game_navigation.c src/game/game_arena.c src/game/game_bank.c src/game/game_guild.c src/game/game_cast.c src/game/game_cast_attack.c src/game/game_cast_party.c src/game/game_cast_travel.c src/game/game_cast_info.c src/game/game_combat.c src/game/game_cutscene.c src/game/game_cut_guard.c src/game/game_cut_sphinx.c src/game/game_cut_gate.c src/game/game_cut_reaper.c src/game/game_ending.c src/game/game_location.c src/game/game_location_frames.c src/game/game_inn.c src/game/game_creation.c src/game/game_menu.c src/game/game_menu_load.c src/game/game_window_text.c src/game/game_archive.c src/game/game_startup.c src/game/game_pairs.c src/game/game_newgame.c src/game/game_panel.c src/game/game_name_entry.c src/game/game_save.c src/game/game_shop.c src/game/game_item_options.c src/game/game_funds.c src/game/game_view.c src/game/game_details.c src/game/game_quests.c src/game/game_town.c src/game/game_tavern.c src/game/game_event_forms.c src/world/navigation.c src/events/event_dispatch.c src/world/gameplay_tick.c src/characters/party.c src/world/caller.c src/world/post_action.c src/core/timer.c src/graphics/scene.c src/audio/audio.c src/world/entities.c src/world/monster_update.c src/graphics/presentation.c src/graphics/scene_construct.c src/graphics/sprites.c src/world/minimap.c src/ui/interface.c src/world/world_entry.c src/combat/combat.c src/characters/items.c src/addon/addons.c src/addon/identify/known_items.c src/addon/identify/item_text.c src/addon/map_movement/map_pan.c src/addon/training_preview/ladder.c src/addon/damage_numbers/overlay.c src/addon/monster_difficulty/assess.c src/addon/monster_difficulty/overlay.c src/addon/spell_short_description/overlay.c src/addon/mouse_scroll/mouse_scroll.c src/addon/town_icons/overlay.c src/addon/character_details/overlay.c src/addon/character_details/texts.c src/addon/spell_list_sort/spell_list_sort.c src/addon/world_map/world_map.c src/addon/quest_journal/quest_journal.c src/addon/please_wait_skip/please_wait_skip.c src/addon/wizard_eye_plus/wizard_eye_plus.c src/addon/slot_file.c src/bugfix/bugfixes.c src/bugfix/spell_description/spell_description.c src/bugfix/quest_up_down/quest_up_down.c src/characters/town.c src/combat/ranged.c src/combat/projectile.c)
+add_library(xeen_game STATIC "${XEEN_PROGRAM_DATA_C}" src/game/game.c src/game/game_views.c src/game/game_voice.c src/game/game_event_ui.c src/game/game_events.c src/game/game_event_dialogue.c src/game/game_event_windows.c src/game/game_exit.c src/game/game_scene.c src/game/game_transition.c src/game/game_lifecycle.c src/game/game_resources.c src/game/game_treasure.c src/game/game_fall.c src/game/game_rest.c src/game/game_input.c src/game/game_modal_poll.c src/game/game_commands.c src/game/game_combat_flow.c src/game/game_shoot.c src/game/game_confirm.c src/game/game_scroll.c src/game/game_navigation.c src/game/game_arena.c src/game/game_bank.c src/game/game_guild.c src/game/game_cast.c src/game/game_cast_attack.c src/game/game_cast_party.c src/game/game_cast_travel.c src/game/game_cast_info.c src/game/game_combat.c src/game/game_cutscene.c src/game/game_cut_guard.c src/game/game_cut_sphinx.c src/game/game_cut_gate.c src/game/game_cut_reaper.c src/game/game_ending.c src/game/game_location.c src/game/game_location_frames.c src/game/game_inn.c src/game/game_creation.c src/game/game_menu.c src/game/game_menu_load.c src/game/game_window_text.c src/game/game_archive.c src/game/game_startup.c src/game/game_pairs.c src/game/game_newgame.c src/game/game_panel.c src/game/game_name_entry.c src/game/game_protection.c src/game/game_save.c src/game/game_shop.c src/game/game_item_options.c src/game/game_funds.c src/game/game_view.c src/game/game_details.c src/game/game_quests.c src/game/game_town.c src/game/game_tavern.c src/game/game_event_forms.c src/world/navigation.c src/events/event_dispatch.c src/world/gameplay_tick.c src/characters/party.c src/world/caller.c src/world/post_action.c src/core/timer.c src/graphics/scene.c src/audio/audio.c src/world/entities.c src/world/monster_update.c src/graphics/presentation.c src/graphics/scene_construct.c src/graphics/sprites.c src/world/minimap.c src/ui/interface.c src/world/world_entry.c src/combat/combat.c src/characters/items.c src/addon/addons.c src/addon/prevent_duplicate_learning/learning.c src/addon/identify/known_items.c src/addon/identify/item_text.c src/addon/map_movement/map_pan.c src/addon/training_preview/ladder.c src/addon/damage_numbers/overlay.c src/addon/monster_difficulty/assess.c src/addon/monster_difficulty/overlay.c src/addon/spell_short_description/overlay.c src/addon/mouse_scroll/mouse_scroll.c src/addon/town_icons/overlay.c src/addon/broken_gear_icons/overlay.c src/addon/quest_award_notices/quest_award_notices.c src/addon/character_details/overlay.c src/addon/character_details/texts.c src/addon/spell_list_sort/spell_list_sort.c src/addon/world_map/world_map.c src/addon/quest_journal/quest_journal.c src/addon/please_wait_skip/please_wait_skip.c src/addon/protection_skip/protection_skip.c src/addon/wizard_eye_plus/wizard_eye_plus.c src/addon/slot_file.c src/bugfix/bugfixes.c src/bugfix/spell_description/spell_description.c src/bugfix/quest_up_down/quest_up_down.c src/characters/town.c src/combat/ranged.c src/combat/projectile.c)
 add_library(xeen::game ALIAS xeen_game)
 set_target_properties(xeen_game PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED YES C_EXTENSIONS NO EXPORT_NAME game)
 target_link_libraries(xeen_game PUBLIC xeen::event_resources xeen::event_ui xeen::character_record)
@@ -225,7 +239,7 @@ install(FILES include/xeen/input_poll.h include/xeen/world_entry.h DESTINATION $
 # Phase22 authentic paired-save interpretation and startup.
 target_sources(xeen_game PRIVATE src/save/save.c)
 target_sources(xeen_game PRIVATE src/graphics/raster.c)
-add_library(xeen_platform src/platform/platform.c src/platform/boss_screen.c)
+add_library(xeen_platform src/platform/platform.c src/platform/boss_screen.c src/platform/screenshot.c)
 target_link_libraries(xeen_platform PUBLIC xeen::game)
 # Phase161: the window icons. src/icon/make_icons.py converts the owner's
 # icon/wox_icon.bmp (multi-size .ico for the Windows resource, ARGB tables
@@ -266,14 +280,33 @@ else()
         target_link_libraries(xeen_platform PRIVATE ${X11_LIBRARIES})
     endif()
 endif()
+# Phase 398: the disc-image sources (owner-approved host adaptation, 2026-12-01) shared by wox, setup and the audio
+# engine: the ISO 9660 reader and the archives' selection (host_iso.c, Phase 287), the CUE/BIN parser, disc model and
+# set detection (host_cue.c) and the host's path helpers without game code (host_paths.c). No game code.
+add_library(xeen_host_disc STATIC src/app/host_iso.c src/app/host_cue.c src/app/host_paths.c)
+target_include_directories(xeen_host_disc PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include ${CMAKE_CURRENT_SOURCE_DIR}/src
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/app)
+target_link_libraries(xeen_host_disc PUBLIC xeen::resources)
+set_target_properties(xeen_host_disc PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED YES C_EXTENSIONS NO)
+if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+    target_compile_options(xeen_host_disc PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion)
+    # Built for size outside Debug (setup's budget; the code is file reading and validation, the audio path calls only
+    # host_cue_locate per chunk): -O3 inlined the CUE parser to about 10 KB.
+    target_compile_options(xeen_host_disc PRIVATE $<$<NOT:$<CONFIG:Debug>>:-Os>)
+endif()
+if(MINGW)
+    # setup.exe's --gc-sections (Phase 335), without -fdata-sections: MinGW then stores zero-initialised statics
+    # (host_dos_path's 6.6 KB listing) in .data instead of .bss
+    target_compile_options(xeen_host_disc PRIVATE -ffunction-sections)
+endif()
 # The native host: explore.c (lifecycle, passes, feeds, evidence), its command line and its DOS file access.
 # Phase 272: host_log.c is the window session's wox.log and fatal sequence (its stream capture reads each standard
 # stream on its own thread: Win32 threads, elsewhere POSIX threads).
-set(XEEN_HOST_SOURCES src/app/explore_options.c src/app/host_movie.c src/app/host_files.c src/app/host_iso.c src/app/host_evidence.c
+set(XEEN_HOST_SOURCES src/app/explore_options.c src/app/host_movie.c src/app/host_files.c src/app/host_evidence.c
     src/app/host_log.c src/app/stop_diagnostics.c src/app/host_startup.c)
 # Phase 308: the host plays the XEEN.EXE movies (src/app/host_movie.c, the xeen_player library below).
 # Phase 338: xeen_wox_version, the host's version number (--version, wox.log's session start).
-set(XEEN_HOST_LIBS xeen_player xeen_wox_version)
+set(XEEN_HOST_LIBS xeen_player xeen_wox_version xeen_host_disc)
 if(NOT WIN32)
     set(THREADS_PREFER_PTHREAD_FLAG ON)
     find_package(Threads REQUIRED)
@@ -328,7 +361,8 @@ set_target_properties(xeen_wox_config PROPERTIES C_STANDARD 11 C_STANDARD_REQUIR
 # is skipped with a message; wox never needs GTK).
 add_library(xeen_setup_model STATIC src/setup/setup_model.c src/setup/setup_roms.c)
 target_include_directories(xeen_setup_model PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include ${CMAKE_CURRENT_SOURCE_DIR}/src)
-target_link_libraries(xeen_setup_model PUBLIC xeen_wox_config)
+# Phase 363: the game's edition detector (src/core/edition.c, in xeen::resources) for the floppy-only listing.
+target_link_libraries(xeen_setup_model PUBLIC xeen_wox_config xeen::resources xeen_host_disc) # Phase 398
 set_target_properties(xeen_setup_model PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED YES C_EXTENSIONS NO)
 set(XEEN_SETUP_TARGET OFF)
 if(WIN32)
@@ -425,7 +459,8 @@ if(XEEN_AUDIO AND SDL2_INCLUDE_DIR AND SDL2_LIBRARY)
         src/audio/cd_stream.c src/audio/stb_vorbis.c)
     target_include_directories(xeen_audio PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include ${SDL2_INCLUDE_DIR}
         PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
-    target_link_libraries(xeen_audio PUBLIC xeen::game xeen_wox_config xeen_audio_common ${SDL2_LIBRARY} ${CMAKE_DL_LIBS})
+    target_link_libraries(xeen_audio PUBLIC xeen::game xeen_wox_config xeen_audio_common xeen_host_disc ${SDL2_LIBRARY}
+        ${CMAKE_DL_LIBS})
     # Phase 335 (owner request): Windows links SDL2 statically into wox.exe (tools/windows/package.sh): the system
     # libraries the static SDL2 needs (its sdl2.pc Libs.private); only the ones it references are imported.
     if(WIN32 AND SDL2_LIBRARY MATCHES "\\.a$" AND NOT SDL2_LIBRARY MATCHES "\\.dll\\.a$")

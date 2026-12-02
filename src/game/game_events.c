@@ -62,13 +62,14 @@ static int nothing_here_open(xeen_game *g, const uint8_t *ds)
     }
     xeen_presentation_trace_extra("evmark event-nothing");
     xeen_presentation_trace_extra("evopen 38");
-    xeen_window_open(&g->movement, XEEN_WINDOW_EVENT_TEXT);
+    window_open(g, XEEN_WINDOW_EVENT_TEXT);
     trace_event_text(38, text, length + 1u);
     /* The text has no CR: its 0B 010 sets y and 03 c centres the line, so the carried 4E38C cursor does not change
      * the draw; the window-38 renderer takes its CR-headed form. */
     shown[0] = 13;
     memcpy(shown + 1, text, length + 1u);
-    if (xeen_text_window_show(&g->text_window, g->presentation, shown, length + 2u) != XEEN_OK) {
+    window38_entry_trace(g, shown, length + 2u);
+    if (window38_text(g, shown, length + 2u) != XEEN_OK) {
         return 0;
     }
     if (xeen_presentation_update_window(g->presentation, XEEN_WINDOW_EVENT_TEXT) != XEEN_OK) {
@@ -258,7 +259,7 @@ static int treasure_dialog_opening(xeen_game *g, int *stage_items, int *result)
         return 0;
     }
     xeen_window_close(&g->movement, XEEN_WINDOW_RIGHT_COLUMN);
-    xeen_window_open(&g->movement, XEEN_WINDOW_RIGHT_COLUMN);
+    window_open(g, XEEN_WINDOW_RIGHT_COLUMN);
     if (xeen_treasure_packs_full(&g->movement)) {
         g->treasure.dispatch_full = DISPATCH_FULL_TO_OPEN;
         return 0;
@@ -314,7 +315,8 @@ static int treasure_prompt(xeen_game *g, uint8_t *ds)
  * the pending treasure is collected for the Who-will member (a refusal returns 0); the pixels under window 10
  * restored when the dialog took it; the dialogue window closed, the right column shown, the modal finished and its
  * poll restarted. Returns 1, 0 when refused, -1 on a failure. Original: 2F1A4 (2F196's collection, 18765(0Ah)); the
- * external preference selector 2FC12 is never entered on this path (the preference starts at zero, 310D2 resets it).
+ * external preference selector 2FC12 is never entered on this path (the preference starts at zero; every dispatch's
+ * head 310D2 resets it: begin_event, combat_cell_event).
  */
 static int treasure_settle(xeen_game *g, uint8_t *ds)
 {
@@ -771,12 +773,12 @@ static int serve_condition_value(xeen_game *g, const xeen_event_request *r, cons
      * condition - 86, 0), 99 2BEF9(value), 102 3CF5B; the member is a
      * word (FFFFh for BP-C 0), the record wraps in DS like the far
      * pointer's offset. */
-    const uint8_t *ch = ds + (uint16_t)(XEEN_PARTY_RECORDS +
-                                        (uint16_t)(r->second_argument * XEEN_CHARACTER_BYTES));
+    uint16_t record = (uint16_t)(XEEN_PARTY_RECORDS +
+                                 (uint16_t)(r->second_argument * XEEN_CHARACTER_BYTES));
+    const uint8_t *ch = ds + record;
     unsigned cond = r->argument;
     if (n < 65536u ||
-        (uint16_t)(XEEN_PARTY_RECORDS + (uint16_t)(r->second_argument * XEEN_CHARACTER_BYTES)) >
-                65536u - XEEN_CHARACTER_BYTES) {
+        record > 65536u - XEEN_CHARACTER_BYTES) {
         return -1;
     }
     if (cond == 10u) {

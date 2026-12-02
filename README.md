@@ -21,8 +21,11 @@ And that is how this project started.
 
 **WoX** (`wox`) is an unofficial, native C11 reconstruction of **Might and Magic: World of Xeen** — the combined game formed
 by *Might and Magic IV: Clouds of Xeen* and *Might and Magic V: Darkside of Xeen* (DOS, New World Computing, 1993).
-It runs on **Windows** and **Linux** using the game files from your own copy of the original game. No game files are
-included in this repository.
+It runs on **Windows** and **Linux** using the game files from your own copy of the original game: the **CD-ROM
+release** (also as CUE/BIN disc images, or the GOG.com release's disc images) or the **floppy release**. No game files
+are included in this repository.
+
+What changed in each version: [CHANGELOG.md](CHANGELOG.md).
 
 Two programs are built:
 
@@ -55,6 +58,11 @@ session with `--addon NAME` on the command line.
 | `damage_numbers` | Damage (red), healing (green) and misses appear over the portraits and the monsters, in exploration and in combat (`damage_numbers.stack`: one running total per target). |
 | `monster_difficulty` | An icon over each monster in the 3D view shows how dangerous it is for your party. |
 | `please_wait_skip` | The "Please Wait..." box shown while a map loads is skipped. |
+| `broken_gear_icons` | Red sword, armour and pendant icons on a character's portrait show broken weapons, armour or accessories. |
+| `prevent_duplicate_learning` | A skill or spell a character already knows is refused before the fee is paid. |
+| `quest_award_notices` | A short notice slides into the 3D view when a quest is given or completed, or a title is received. |
+| `pointer_overscan` | The mouse cursor can move past the right and bottom screen edges until only its tip shows; clicks act as at the original's edge. |
+| `protection_skip` | Floppy edition only: the manual-word copy protection passes without asking. |
 
 **Bug fixes** correct errors of the original game. They are also off by default, because the original behaviour is
 the reference. Turn them on in `wox.cfg` (`[bugfix]`) or with `--bugfix NAME`:
@@ -109,28 +117,38 @@ What is necessarily different:
   `--bugfix NAME`, or all at once by choosing "Enhanced version" in `setup`'s first run ("Vanilla version" keeps
   the original behaviour).
 
-How well this is verified: during development, each feature was compared with the original program where possible,
-and a full regression run of the development test suite (296 of 296 historical original-versus-native comparison
-steps and 408 of 408 unit tests in each of three build configurations, with no discrepancy found) passed on the
-development tree of 24 November 2026. **Later changes have not received that full regression**, and this public
+How well this is verified: during development, each feature was compared with the original program where possible
+(the floppy edition's, with the original floppy program, including play-throughs to all three endings), and a full
+regression run of the development test suite (302 of 302 historical original-versus-native comparison steps and 424
+of 424 unit tests in each of three build configurations, with no discrepancy found) passed on the development tree of
+29 November 2026. **Later changes have received only the development project's standard checks, not that full
+regression**, and this public
 source tree has only been checked with the smaller public test set described under [Tests](#tests). Not every
 path of the original could be compared: untested situations, remaining differences and bugs are to be expected.
 Please report them (see [Reporting problems](#reporting-problems)).
 
 ## What you need to play
 
-- **Your own legally obtained copy of World of Xeen.** Both the CD-ROM release and the GOG.com release of *Might and
-  Magic 4-5* work. For **building**, use the CD's `GAME\XEEN.DAT`, or, from a GOG.com installation,
-  `WORLD\XEEN.DAT` (not the `XEEN.DAT` in the installation's main folder, which is a different build). The floppy release lacks files the game needs (for example the World of Xeen title animation) and
-  is not supported.
+- **Your own legally obtained copy of World of Xeen.** Three releases work:
+  - the **CD-ROM release**;
+  - the **floppy release** (its own title, menus, texts, saves, copy protection, music drivers, intro and endings);
+  - the **GOG.com release** of *Might and Magic 4-5*: its disc images `GAME1.GOG` / `GAME2.GOG` are the CD edition,
+    and its installation's main folder holds a complete floppy edition.
 - From it: `XEEN.CC` and `DARK.CC` (required), `INTRO.CC` (the intro and ending movies and the music drivers),
-  `XEEN.CFG` (the game's sound configuration; `setup` can create one) and your saves (`XEENnn.WOX`/`DARKnn.WOX`).
-  Instead of the loose files, a disc image named `GAME1.GOG` or `GAME2.GOG` in the data folder is read directly
-  (the GOG release's images; an ISO 9660 or raw mode-1 image of the original CD renamed so also works).
+  `XEEN.CFG` (the game's sound configuration; `setup` can create one) and your saves (CD: `XEENnn.WOX`/`DARKnn.WOX`;
+  floppy: `.SAV`). The game detects the edition from these files; do not mix the two editions' files in one folder.
+- For the CD edition, instead of the loose files, the data folder may hold:
+  - the original CDs' **CUE/BIN images** (the `.cue` and `.bin` files of both CDs; one BIN per disc or one per
+    track): the game data and the CD voice and audio are then read straight from them;
+  - or a disc image named `GAME1.GOG` or `GAME2.GOG` (the GOG release's images; an ISO 9660 or raw mode-1 image of
+    the original CD renamed so also works).
+- To **build** the game: the original CD edition's `XEEN.DAT` (the CD's `GAME\XEEN.DAT`, or `WORLD\XEEN.DAT` from a
+  GOG.com installation), once (see [Building](#building)). The built game plays both editions.
 - To **build** the game: the original `XEEN.DAT` from the same copy, once (see [Building](#building)).
 - Optional: Roland **MT-32** ROMs (`MT32_CONTROL.ROM`, `MT32_PCM.ROM`) and/or **SC-55** ROMs for the Roland music
-  options, and Ogg Vorbis rips of the CD's audio tracks for the CD speech/music. None of these are included; you
-  must obtain them yourself where you are legally allowed to.
+  options, and, unless you use the CUE/BIN images, Ogg Vorbis rips of the CD's audio tracks for the CD speech/music
+  (the floppy edition has no CD audio). None of these are included; you must obtain them yourself where you are
+  legally allowed to.
 
 ### First run
 
@@ -177,7 +195,9 @@ tools/windows/package.sh      # -> build/windows-package/dist/   (MinGW-w64 cros
 ```
 
 The program data in `src/data/` is generated from the original game and is ignored by Git: **do not commit or
-redistribute it**. The game ships `XEEN.DAT` compressed with PKLITE; `tools/data/unpack_xeen_dat.sh` unpacks it with
+redistribute it**. The floppy edition's few differing texts and tables are part of the source
+([`src/data_floppy`](src/data_floppy/README.md)), so the floppy `XEEN.DAT` is not needed for building.
+The game ships `XEEN.DAT` compressed with PKLITE; `tools/data/unpack_xeen_dat.sh` unpacks it with
 [deark](https://github.com/jsummers/deark) (downloaded and built the first time, a build-time tool only) and checks
 that the result is exactly the expected file.
 
@@ -199,29 +219,22 @@ cmake --build build/dev -j
 ctest --test-dir build/dev --output-on-failure
 ```
 
-The public test set (75 tests) consists of headless unit and contract tests: they need the generated program data
+The public test set (79 tests) consists of headless unit and contract tests: they need the generated program data
 but no game files, ROMs, display or sound device. The development project's much larger regression suite compares
 the native code with the original program and needs the original files, so it is not part of this repository.
 
 ## Versions
 
-Each program has its own version number, written once in [`versions.cmake`](versions.cmake) (both are `1.0.0`).
-See [docs/VERSIONING.md](docs/VERSIONING.md).
-
-## Future plans
-
-- Support for CD images in BIN/CUE format.
-- More add-ons: an icon for broken equipment, notes on the map, and protection against buying a spell or skill a
-  character already has.
-- Further refactoring of the code.
+Each program has its own version number, written once in [`versions.cmake`](versions.cmake) (both are `1.1.0`).
+See [docs/VERSIONING.md](docs/VERSIONING.md); the changes of each version are in [CHANGELOG.md](CHANGELOG.md).
 
 ## Known limitations
 
-- Building needs `XEEN.DAT` from the CD-ROM release or the GOG.com release (`WORLD\XEEN.DAT`); other releases have
-  not been checked (see [src/data/README.md](src/data/README.md)).
+- Building needs the CD edition's `XEEN.DAT` from the CD-ROM release or the GOG.com release (`WORLD\XEEN.DAT`), also
+  for the floppy edition; other releases have not been checked (see [src/data/README.md](src/data/README.md)).
 - Windows binaries are cross-compiled and have not been tested from a native Windows build environment.
 - The Roland MT-32 / SC-55 music options need ROM images that are not included.
-- The floppy release is not supported. Other language versions have not been tested.
+- Other language versions have not been tested.
 - macOS is not supported.
 - Where the native engine meets a situation it cannot reproduce faithfully, it stops with a message instead of
   guessing (see "When the game stops" in [docs/CONFIGURATION.md](docs/CONFIGURATION.md)). Please report such stops.
@@ -233,7 +246,8 @@ See [docs/VERSIONING.md](docs/VERSIONING.md).
   `tools/data/unpack_xeen_dat.sh`; if that refuses your file too, your copy is a different release: please report it.
 - **No music** — check the music choice in `setup`, the ROM folders for MT-32/SC-55, and that `INTRO.CC` is present;
   the reason is written to `wox.log` (beside the executable; its second line names the file in use).
-- **"Cannot read ... (possible floppy/CD-ROM version mismatch)"** — use the CD-ROM release's archives.
+- **"Cannot read ... (possible floppy/CD-ROM version mismatch)"** — the data folder mixes files of the CD-ROM and the
+  floppy release: use one release's complete set of files.
 - **Nothing visible from `wox.exe --version`** — redirect the output (see above).
 
 ## Development
@@ -276,7 +290,8 @@ their respective owners and are used here only to describe what this software wo
 The original game, its program, data, texts, graphics, music and other assets remain the property of their
 respective rights holders. They are not included in this repository, and you need your own copy of the game to
 play. Note that the ready-built programs in the release archives contain, compiled in, the program data the engine
-needs from the original `XEEN.DAT` (texts and tables); the game's graphics, sound, maps and other files are never
-included.
+needs from the original `XEEN.DAT` (texts and tables), and that this repository contains the few texts and tables in
+which the floppy release's `XEEN.DAT` differs (`src/data_floppy`); the game's graphics, sound, maps and other files
+are never included.
 The licence above covers only the rights the project's authors hold in their own work; it does not grant any rights
 in the original game. This notice does not settle every legal question about this project.

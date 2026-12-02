@@ -2,6 +2,7 @@
  * static desktop calculator at the game's 320x200, with its own 6-bit
  * palette. No game imagery, no computation: any key dismisses it. */
 #include "xeen/platform.h"
+#include "xeen/presentation.h" /* XEEN_PRESENT_PIXELS */
 #include <string.h>
 enum {
     BG = 1,
@@ -89,7 +90,7 @@ static void draw_text(uint8_t *px, int x, int y, const char *s, int scale, uint8
         }
     }
 }
-void xeen_boss_render(uint8_t pixels[64000], uint8_t palette[768])
+void xeen_boss_render(uint8_t pixels[XEEN_PRESENT_PIXELS], uint8_t palette[768])
 {
     /* Light-theme desktop utility colours (8-bit / 4 -> the 6-bit DAC). */
     static const uint8_t colours[][3] = {{0, 0, 0},       {243, 243, 243}, {249, 249, 249},
@@ -109,7 +110,7 @@ void xeen_boss_render(uint8_t pixels[64000], uint8_t palette[768])
         palette[i * 3 + 1] = (uint8_t)(colours[i][1] / 4u);
         palette[i * 3 + 2] = (uint8_t)(colours[i][2] / 4u);
     }
-    memset(pixels, BG, 64000);
+    memset(pixels, BG, XEEN_PRESENT_PIXELS);
     draw_text(pixels, 8, 6, "\7", 1, TEXT);
     draw_text(pixels, 22, 6, "Standard", 1, TEXT);
     draw_text(pixels, 312 - text_width("0", 5), 20, "0", 5, TEXT);

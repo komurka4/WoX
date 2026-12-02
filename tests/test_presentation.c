@@ -73,5 +73,20 @@ int main(void) {
      xeen_presentation_restore_rect(&q,10,20,30,40);
      CHECK(q.pages[0][20*320+10]==9 && q.pages[1][59*320+39]==9 && q.pages[0][19*320+10]==7 && q.pages[1][20*320+40]==7);
      CHECK(q.displayed_page==0);}
+    /* Phase 390 (owner Q1 after Phase 389): the edition's window table for every window, window 40 included. The CD
+     * keeps its speech window (226, 0) 93 x 100; the floppy table's window 40 is its zero row, so the floppy edition
+     * refuses it (no rectangle, no update); window 23 shows each table is the edition's own (140 / 120 high). */
+    {static uint8_t fb3[64000];xeen_presentation q;uint16_t r[4]={1,1,1,1},d;
+     memset(&q,0,sizeof q);q.framebuffer=fb3;q.framebuffer_size=sizeof fb3;q.enabled=1;
+     q.cursor_pixels=pixels;q.cursor_opacity=mask;q.cursor_size=6;q.cursor_width=3;q.cursor_height=2;q.dirty=0xffff;
+     CHECK(xeen_presentation_window(&q,40,r) && r[0]==226 && r[1]==0 && r[2]==93 && r[3]==100);
+     CHECK(xeen_presentation_window(&q,23,r) && r[0]==80 && r[1]==28 && r[2]==176 && r[3]==140);
+     q.floppy_windows=1;memset(r,0xa5,sizeof r);
+     CHECK(!xeen_presentation_window(&q,40,r) && r[0]==0xa5a5 && r[3]==0xa5a5);
+     CHECK(xeen_presentation_window(&q,23,r) && r[0]==80 && r[1]==28 && r[2]==176 && r[3]==120);
+     d=q.dirty;CHECK(xeen_presentation_update_window(&q,40)!=XEEN_OK && q.dirty==d && q.op_count==0);
+     q.floppy_windows=0;CHECK(xeen_presentation_update_window(&q,40)==XEEN_OK && q.dirty==80 && q.op_count>=1);
+     CHECK(q.ops[0][1]==226 && q.ops[0][2]==0);
+     puts("Phase 390: window 40 is the CD's speech window in the CD edition and absent (the floppy table's zero row) in the floppy edition");}
     return 0;
 }

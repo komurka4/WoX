@@ -121,17 +121,21 @@ int clouds_ending_later(Cinematic *cinematic, CC *archive, uint32_t score, unsig
 
     memcpy(cinematic->background[0], cinematic->pixels, XEEN_PIXELS);
     for (index = 12; index >= 0; index--) {
+        unsigned repeat = 0;
         cine_reset(cinematic);
-        cine_restore(cinematic, 0);
-        if (!cine_draw_at(cinematic, &king, 0, left[index], y[index], (unsigned)index) ||
-            !cine_draw_at(cinematic, &king, 1, right[index], y[index], (unsigned)index)) {
-            goto done;
-        }
-        snprintf(label, sizeof(label), "clouds-ending-later-royal-reveal-%02d", index);
-        if (!cine_retrace(cinematic) || !cine_present(cinematic, label, label) ||
-            !clouds_ending_poll(cinematic) || !cine_wait_ticks(cinematic, 1, 0)) {
-            goto done;
-        }
+        /* Phase 385: 164D2..16537 redraws and flips (2A7AE at 16524) until a tick has passed
+         * (25F6E at 1652F, then back to the restore 164D2, not to the reset 164CD). */
+        do {
+            cine_restore(cinematic, 0);
+            if (!cine_draw_at(cinematic, &king, 0, left[index], y[index], (unsigned)index) ||
+                !cine_draw_at(cinematic, &king, 1, right[index], y[index], (unsigned)index)) {
+                goto done;
+            }
+            snprintf(label, sizeof(label), "clouds-ending-later-royal-reveal-%02d-%u", index, repeat++);
+            if (!cine_flip(cinematic, label, label) || !clouds_ending_poll(cinematic)) {
+                goto done;
+            }
+        } while (cine_elapsed_before(cinematic, 1));
     }
     if (pan_step) {
         *pan_step = (unsigned)step;

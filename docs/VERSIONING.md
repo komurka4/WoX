@@ -4,8 +4,8 @@
 Both are written in one tracked file, [`versions.cmake`](../versions.cmake), and nowhere else:
 
 ```cmake
-set(WOX_VERSION "1.0.0")
-set(SETUP_VERSION "1.0.0")
+set(WOX_VERSION "1.1.0")
+set(SETUP_VERSION "1.1.0")
 ```
 
 ## Changing a version
@@ -31,10 +31,10 @@ spaces or build metadata). No timestamp, git hash or automatic increment is adde
 | Product | Surface | Text |
 |---|---|---|
 | wox | `wox --version` | the version and a newline on stdout, status 0; nothing else runs (no file is read or written; no data, display or audio needed). Windows: a GUI-subsystem program, so read it through a redirection or pipe (`wox.exe --version > v.txt`), see [CONFIGURATION.md](CONFIGURATION.md#messages-woxlog-and-errors-phase-272) |
-| wox | `wox.log` | each window session's first entry `session start: WoX (1.0.0)` |
-| wox | `wox.exe` Properties > Details | FileVersion and ProductVersion `1.0.0`, numeric `1,0,0,0` |
-| setup | the main settings window's title | `WoX - Setup (1.0.0)` (Win32 and GTK; also after Initial setup...) |
-| setup | `setup.exe` Properties > Details | FileVersion and ProductVersion `1.0.0`, numeric `1,0,0,0` |
+| wox | `wox.log` | each window session's first entry `session start: WoX (1.1.0)` |
+| wox | `wox.exe` Properties > Details | FileVersion and ProductVersion `1.1.0`, numeric `1,1,0,0` |
+| setup | the main settings window's title | `WoX - Setup (1.1.0)` (Win32 and GTK; also after Initial setup...) |
+| setup | `setup.exe` Properties > Details | FileVersion and ProductVersion `1.1.0`, numeric `1,1,0,0` |
 
 ## How it is built
 

@@ -206,7 +206,7 @@ xeen_status cast_command(xeen_game *g)
     if (!play_hosted(g)) {
         return game_stop(g, combat ? CAST_STOP_COMBAT_UNPREPARED : CAST_STOP_UNPREPARED);
     }
-    xeen_write16(m, XEEN_DS_INPUT_CODE, 0x43u);
+    xeen_write16(m, XEEN_DS_INPUT_CODE, 'C');
     if (!combat && ds[XEEN_DS_MONSTER_COUNTDOWN]) {
         g->service_boundary = 0;
         status = run_monster_update(g);
@@ -542,19 +542,16 @@ static xeen_status cast_divine_intervention(xeen_game *g)
     uint8_t *ds = m->ds;
     unsigned i;
     uint8_t *caster = ds + xeen_read16(m, XEEN_DS_ACTING_CHARACTER);
-    caster[XEEN_CHARACTER_AGE_BONUS] =
-            (uint8_t)(caster[XEEN_CHARACTER_AGE_BONUS] + 5u > 250u
-                              ? 250u
-                              : caster[XEEN_CHARACTER_AGE_BONUS] + 5u);
+    caster[XEEN_CHARACTER_AGE_BONUS] = cast_age_bonus_add_five(caster[XEEN_CHARACTER_AGE_BONUS]);
     for (i = 0; i < ds[XEEN_DS_PARTY_COUNT]; ++i) {
         uint8_t *ch = ds + XEEN_PARTY_RECORD(i),
                 eradicated = ch[XEEN_CHARACTER_CONDITION(XEEN_CONDITION_ERADICATED)];
-        memset(ch + XEEN_CHARACTER_CONDITIONS, 0, 16);
+        memset(ch + XEEN_CHARACTER_CONDITIONS, 0, XEEN_CONDITION_COUNT);
         ch[XEEN_CHARACTER_CONDITION(XEEN_CONDITION_ERADICATED)] = eradicated;
         if (!eradicated) {
-            XEEN_DAMAGE_NUMBERS(hp_restore(ds, XEEN_PARTY_RECORD(i), xeen_combat_max_hp(m, ch))); /* add-on hook */
-            xeen_write16(m, (uint16_t)(XEEN_PARTY_RECORDS + XEEN_CHARACTER_BYTES * i + XEEN_CHARACTER_HP),
-                         xeen_combat_max_hp(m, ch));
+            uint16_t max_hp = xeen_combat_max_hp(m, ch); /* reads only DS; the hook writes no DS */
+            XEEN_DAMAGE_NUMBERS(hp_restore(ds, XEEN_PARTY_RECORD(i), max_hp)); /* add-on hook */
+            xeen_write16(m, (uint16_t)(XEEN_PARTY_RECORD(i) + XEEN_CHARACTER_HP), max_hp);
         }
     }
     if (sound_effect(g, 20u) != XEEN_OK) {

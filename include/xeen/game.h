@@ -1,5 +1,6 @@
 #ifndef XEEN_GAME_H
 #define XEEN_GAME_H
+#include "xeen/edition.h"
 #include "xeen/addons.h"
 #include "xeen/navigation.h"
 #include "xeen/event_resources.h"
@@ -140,6 +141,12 @@ typedef struct {
     unsigned long saves;
     /* Completed Start a New Game creations (2B4AE..2B583). */
     unsigned long new_games;
+    /* Phase 397 (W0, the outside-DS state audit; evidence only): the session fields that model original state
+     * outside DS, for the floppy legs' comparison (--diagnostic-state's outside-ds record): the treasure
+     * preference (57C9:0008, floppy 46D2:0008), the temple's blessing (57AD:0000, floppy 46B6:0000), and whether the
+     * loaded map's .hed copy (50D4:5F7C, floppy 4FDF:5F5E) has been read, with its FNV-1a digest when it has. */
+    uint8_t who_will_member, location_blessed, hed_valid;
+    uint32_t hed_digest;
 } xeen_game_view;
 xeen_game *xeen_game_create(const uint8_t *, size_t, const uint8_t *, size_t, xeen_game_start,
                             xeen_ui_present_fn, void *, char *, size_t);
@@ -150,6 +157,20 @@ xeen_game *xeen_game_create(const uint8_t *, size_t, const uint8_t *, size_t, xe
  * the ordinary preparation APIs. This is a bounded startup, not full DOS init. */
 xeen_game *xeen_game_create_saved(const uint8_t *, size_t, const uint8_t *, size_t, const uint8_t *,
                                   size_t, const uint8_t *, size_t, char *, size_t);
+/* Phase 362: the same for the archives' EDITION (xeen/edition.h; xeen_game_create_saved is the CD's): the save's
+ * party file has that edition's length, the slot files that edition's names. The edition stays with the game and
+ * every session it hands over (xeen_game_session.edition). */
+xeen_game *xeen_game_create_saved_edition(const uint8_t *, size_t, const uint8_t *, size_t, const uint8_t *,
+                                          size_t, const uint8_t *, size_t, xeen_edition, char *, size_t);
+/* The edition of the game (XEEN_EDITION_CD for NULL). */
+xeen_edition xeen_game_edition(const xeen_game *);
+/* Phase 362: a saved start's program-start play-time base (98B0 = the DOS clock CLOCK, as xeen_game_create_menu's;
+ * original CD 15CF3 -> 19C29, floppy 15D39 -> 19A41), before the session's first command. 0 when refused. */
+int xeen_game_set_play_clock_start(xeen_game *, const xeen_dos_clock *);
+/* Phase 381 (owner decision Q-B after Phase 380): a saved start's key buttons' feedback flag (8C76 = 1, as
+ * xeen_game_create_menu's start-up sets it: original 15D9B..15E0F, which every original start passes through), before
+ * the session's first command; a host adaptation of the direct start, nothing else set. 0 when refused. */
+int xeen_game_set_key_feedback_start(xeen_game *);
 /* Opt in before any command to original lifecycle checking. The default
  * constructor preserves the explicitly bounded exploration contract
  * (fixture placement, no lifecycle).
@@ -318,6 +339,15 @@ int xeen_game_bind_random_carry(xeen_game *, int (*)(void *));
  * of the 15CF3 play-time base 98B0, or NULL). Both CCs are borrowed. */
 xeen_game *xeen_game_create_menu(const uint8_t *, size_t, const uint8_t *, size_t, const uint8_t *,
                                  size_t, const xeen_dos_clock *, char *, size_t);
+/* Phase 377: the same program start for the archives' EDITION (xeen/edition.h): the floppy's program
+ * data rows installed before the start, its XEEN.CFG read in 28 bytes (15D0D). xeen_game_create_menu is the CD's. */
+xeen_game *xeen_game_create_menu_edition(const uint8_t *, size_t, const uint8_t *, size_t, const uint8_t *, size_t,
+                                         const xeen_dos_clock *, xeen_edition, char *, size_t);
+/* Phase 374: the BX register the program start leaves for the music driver's init: the residue of its comparison of
+ * the XEEN.CFG image CONFIG's Clouds-ending mark (offset 0Ah, at most 8 bytes; NULL or a short file: zeros) against
+ * the program data's mark (14DA8; the floppy 14D58 -> 1869B): the mark's byte where the comparison stopped, as stored
+ * at a NUL of CONFIG's, upper case otherwise. Only the floppy canmus reads it (xeen_audio_engine_options). */
+unsigned xeen_startup_compare_bx(const uint8_t *config, size_t size);
 /* The frontend input provider of a program-start menu game (copied). */
 int xeen_game_bind_menu_input(xeen_game *, const xeen_input_provider *);
 /* Bytes their holder owns (malloc'd, freed by the holder) and their size; NULL and 0 while there are none. */
@@ -335,6 +365,10 @@ typedef struct {
     uint8_t slot;
     uint8_t *f42c;
     uint32_t f42c_known;
+    xeen_edition edition; /* Phase 362: the edition of the game that handed it over */
+    /* Phase 399 (owner C1 after Phase 397): the handing-over game's treasure recipient preference (who_will_member).
+     * The original's 57C9:0008 (floppy 46D2:0008) lies outside DS and no Load, menu Load or New Game writes it. */
+    uint8_t who_will_member;
 } xeen_game_session;
 /* Transfers the session out of a game at session_ready (the old game stays
  * stopped at 19E82 and is then destroyed by the host). */

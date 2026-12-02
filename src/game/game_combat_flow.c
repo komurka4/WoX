@@ -29,7 +29,9 @@ enum {
     COMBAT_USE_STOP_RESUME = 0x39249            /* ... after the Use dialog */
 };
 /* Combat's window service: window N opened or closed with its pixels kept and restored (panel_window); a window
- * opened anew also gets its frame and fill drawn. Original: 1871B / 18765 with 4F2A1 / 4F57B; 4F138's fill. */
+ * opened anew also gets its frame and fill drawn. An event's text still shown in window 38 when a fight starts (the
+ * fight began in the scene of an event's wait, e.g. "Nothing here."'s) is closed by the event text window, which
+ * holds the pixels under it. Original: 1871B / 18765 with 4F2A1 / 4F57B; 4F138's fill; 38FCB's 28D80 18765(26h). */
 static void combat_window_service(void *u, unsigned n, int open)
 {
     /* 1871B: a closed window's 4F2A1 saves the pixels under it and draws
@@ -37,6 +39,12 @@ static void combat_window_service(void *u, unsigned n, int open)
     xeen_game *g = u;
     int was_open = g->movement.ds[(uint16_t)(XEEN_DS_WINDOW_OPEN + n)] != 0;
     uint16_t r[4];
+    if (!open && was_open && n == XEEN_WINDOW_EVENT_TEXT && g->text_window.active && g->presentation) {
+        xeen_window_close(&g->movement, n);
+        (void)xeen_text_window_close(&g->text_window, g->presentation, (uint16_t)n);
+        xeen_presentation_trace_extra("restore %u", n); /* Evidence: 4F57B */
+        return;
+    }
     panel_window(g, n, open);
     if (open && !was_open && g->presentation && g->presentation->framebuffer &&
         xeen_presentation_window(g->presentation, (uint16_t)n, r)) {
@@ -113,7 +121,11 @@ static xeen_status combat_cell_event(void *user, xeen_movement *m)
     }
     xeen_presentation_trace_extra("evmark combat-cell-event 1C18A");
     s = xeen_event_dispatch_begin(d, m->ds, sizeof m->ds, g->continuous ? XEEN_DS_SEGMENT : XEEN_ANALYSIS_DS_SEGMENT);
+    if (s == XD_RUNNING) {
+        g->who_will_member = 0; /* 310D2..310DA (floppy 2C41E), as begin_event (Phase 396, owner Q1) */
+    }
     g->combat_cell = 1;
+    d->execution.state.edition = (uint8_t)g->edition; /* Phase 362 */
     if (s == XD_RUNNING) {
         s = xeen_event_dispatch_run(d, g->resident, g->resources.record_bytes, &g->index, m->ds,
                                     sizeof m->ds, 256, xeen_event_resource_service, &g->resources);

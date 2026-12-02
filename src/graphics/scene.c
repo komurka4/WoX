@@ -170,7 +170,7 @@ xeen_caller_result xeen_scene_prepare_render(xeen_movement *m)
     if (outdoor) {
         for (i = XEEN_DS_OUTDOOR_HIDDEN_RECORDS; i != XEEN_DS_OUTDOOR_HIDDEN_RECORDS + 2u * XEEN_OUTDOOR_HIDDEN_RECORDS;
              i = (uint16_t)(i + 2u)) {
-            uint16_t address = (uint16_t)(XEEN_DS_OUTDOOR_VIEW_LIST + XEEN_VIEW_RECORD_FRAME + xeen_read16(m, i) * 12u);
+            uint16_t address = (uint16_t)(XEEN_DS_OUTDOOR_VIEW_LIST + XEEN_VIEW_RECORD_FRAME + xeen_read16(m, i) * XEEN_VIEW_RECORD_BYTES);
             xeen_write16(m, address, XEEN_VIEW_RECORD_UNUSED);
         }
     } else {

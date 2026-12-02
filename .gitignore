@@ -24,6 +24,8 @@ compile_commands.json
 *.exe
 *.WOX
 *.wox
+*.SAV
+*.sav
 XEEN.CFG
 xeen.cfg
 *.ROM
@@ -46,6 +48,7 @@ xeen.cfg
 wox.cfg
 wox.log
 dist/
+/screenshot/
 
 # Python, editors, OS
 __pycache__/

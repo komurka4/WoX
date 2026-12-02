@@ -2,7 +2,10 @@
 #define _POSIX_C_SOURCE 200809L
 #endif
 #include "xeen/platform.h"
+#include "xeen/presentation.h"
 #include "xeen/wox_config.h"
+#include "screenshot.h"
+#include "xeen/addon/pointer_overscan.h"
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
@@ -31,11 +34,17 @@ struct xeen_platform {
     xeen_input_queue queue;
     /* The last presented frame (re-presented on expose/resize). */
     uint8_t pixels[64000], palette[768];
+    xeen_screenshot screenshot; /* host-only Print Screen state; no game or save writes */
     /* The frame as painted, with the original cursor
      * composited at the live pointer when the host asks for it. */
     uint8_t shown[64000], cursor[32 * 32], cursor_mask[32 * 32];
     unsigned cursor_cw, cursor_ch;
     int painted_x, painted_y;
+    /* Add-on pointer_overscan (Phase 403, NOT original; xeen/addon/pointer_overscan.h): while OVERSCAN is on, the
+     * cursor is drawn at DRAWN (the pointer's logical point held in 0..319 / 0..199, set wherever the game's
+     * current_mouse is), never at the game's clamped position; the game reads only current_mouse. */
+    int overscan;
+    unsigned drawn_x, drawn_y;
     int cursor_hidden;             /* The game's mouse is off (CS:16BE 0) */
     unsigned long cursor_repaints; /* Repaints for the pointer alone */
     /* The boss screen (its own image and palette; the
@@ -121,6 +130,7 @@ typedef struct {
 #define LOCK(p)   ((void)(p))
 #define UNLOCK(p) ((void)(p))
 #endif
+static void screenshot_service(xeen_platform *p);
 /**
  * Returns a monotonic time in nanoseconds (QueryPerformanceCounter on Windows, CLOCK_MONOTONIC
  * elsewhere).
@@ -165,6 +175,11 @@ static int x11_character_key(unsigned c, xeen_native_key *key)
 /* The X11 keysyms (keysymdef.h) and Win32 virtual keys (winuser.h) the host maps, by their header names: this unit
  * builds without those headers. */
 enum {
+    X11_XK_Shift_L = 0xffe1,
+    X11_XK_Hyper_R = 0xffee,
+    X11_XK_Num_Lock = 0xff7f,
+    X11_XK_Scroll_Lock = 0xff14,
+    X11_XK_ISO_Level3_Shift = 0xfe03,
     X11_XK_Up = 0xff52,
     X11_XK_Down = 0xff54,
     X11_XK_Left = 0xff51,
@@ -571,7 +586,7 @@ int xeen_platform_key_event_modified(xeen_platform *p, xeen_native_key key, int 
  * fullscreen on a small screen) still the largest that fits. */
 static void geometry(const xeen_platform *p, unsigned *x, unsigned *y, unsigned *w, unsigned *h)
 {
-    unsigned logical = p->aspect ? 240u : 200u, s = p->width / 320u;
+    unsigned logical = p->aspect ? 240u : XEEN_PRESENT_HEIGHT, s = p->width / XEEN_PRESENT_WIDTH;
     if (p->height / logical < s) {
         s = p->height / logical;
     }
@@ -579,14 +594,14 @@ static void geometry(const xeen_platform *p, unsigned *x, unsigned *y, unsigned 
         s = p->scale;
     }
     if (s) {
-        *w = 320u * s;
+        *w = XEEN_PRESENT_WIDTH * s;
         *h = logical * s;
-    } else if (p->width * logical <= p->height * 320u) {
+    } else if (p->width * logical <= p->height * XEEN_PRESENT_WIDTH) {
         *w = p->width ? p->width : 1u;
-        *h = *w * logical / 320u;
+        *h = *w * logical / XEEN_PRESENT_WIDTH;
     } else {
         *h = p->height ? p->height : 1u;
-        *w = *h * 320u / logical;
+        *w = *h * XEEN_PRESENT_WIDTH / logical;
     }
     if (!*w) {
         *w = 1;
@@ -597,12 +612,25 @@ static void geometry(const xeen_platform *p, unsigned *x, unsigned *y, unsigned 
     *x = p->width > *w ? (p->width - *w) / 2u : 0;
     *y = p->height > *h ? (p->height - *h) / 2u : 0;
 }
+/* Where the window draws the cursor's hotspot: the game's position, or with the add-on pointer_overscan on its own
+ * drawn position (Phase 403). For drawing only, never for the game. */
+static void cursor_point(const xeen_platform *p, int *x, int *y)
+{
+    if (p->overscan) {
+        *x = (int)p->drawn_x;
+        *y = (int)p->drawn_y;
+    } else {
+        *x = p->queue.current_mouse.x;
+        *y = p->queue.current_mouse.y;
+    }
+}
 /* The painted frame; with a host cursor, the cursor
- * image drawn where the pointer is now. */
-static void compose(xeen_platform *p)
+ * image drawn where the pointer is now (cursor_point), cut at the screen's right and bottom edges. */
+static void compose_picture(xeen_platform *p)
 {
     unsigned x, y;
-    int px = p->queue.current_mouse.x, py = p->queue.current_mouse.y;
+    int px, py;
+    cursor_point(p, &px, &py);
     p->painted_x = -1;
     p->painted_y = -1;
     if (p->boss) {
@@ -624,6 +652,99 @@ static void compose(xeen_platform *p)
     p->painted_x = px;
     p->painted_y = py;
 }
+/** Composes the game and cursor, then the transient screenshot notice (never the boss screen). */
+static void compose(xeen_platform *p)
+{
+    compose_picture(p);
+    if (!p->boss && p->screenshot.notice_until) {
+        xeen_screenshot_draw(&p->screenshot, p->shown, p->palette, now_ns(p));
+    }
+}
+
+/** Captures one requested frame under the platform lock; disk I/O waits for the game thread. */
+static void screenshot_request(xeen_platform *p)
+{
+    xeen_screenshot_job *job;
+    if (!p->have_frame) {
+        xeen_screenshot_notice(&p->screenshot, "Screenshot failed:\nNo game frame available", now_ns(p));
+        return;
+    }
+    if (p->screenshot.pending) {
+        return; /* one pending request bounds memory and ignores repeated presses before a pump */
+    }
+    job = malloc(sizeof *job);
+    if (!job) {
+        xeen_screenshot_notice(&p->screenshot, "Screenshot failed:\nOut of memory", now_ns(p));
+        return;
+    }
+    int painted_x = p->painted_x, painted_y = p->painted_y;
+    compose_picture(p); /* omits even a previous screenshot notice */
+    memcpy(job->pixels, p->shown, sizeof job->pixels);
+    memcpy(job->palette, p->palette, sizeof job->palette);
+    memcpy(job->title, p->screenshot.title, sizeof job->title);
+    p->painted_x = painted_x;
+    p->painted_y = painted_y;
+    if (!xeen_screenshot_timestamp(job)) {
+        free(job);
+        xeen_screenshot_notice(&p->screenshot, "Screenshot failed:\nCannot read the system clock", now_ns(p));
+        return;
+    }
+    p->screenshot.pending = job;
+}
+
+/** Consumes only Print Screen: Win32 reports its release reliably; X11 takes a fresh press. */
+int xeen_platform_screenshot_key(xeen_platform *p, unsigned code, int win32, int pressed, int repeat)
+{
+    enum { PRINT_WIN32 = 0x2c, PRINT_X11 = 0xff61 };
+    if (!p || code != (win32 ? PRINT_WIN32 : PRINT_X11)) {
+        return 0;
+    }
+    LOCK(p);
+    if (p->boss) {
+        UNLOCK(p);
+        return 0; /* keep the existing boss-screen key semantics */
+    }
+    if (p->swallow) {
+        if (!pressed) {
+            p->swallow = 0;
+            UNLOCK(p);
+            return 1; /* the release of a key that dismissed the calculator is not a screenshot */
+        }
+        if (repeat) {
+            UNLOCK(p);
+            return 1;
+        }
+        p->swallow = 0;
+    }
+    if (win32 ? !pressed : (pressed && !repeat)) {
+        screenshot_request(p);
+    }
+    UNLOCK(p);
+    return 1;
+}
+
+/** Copies the bounded Save/Load title while its owner is on the game thread. */
+void xeen_platform_set_screenshot_title(xeen_platform *p, const char *title, size_t n)
+{
+    if (!p) {
+        return;
+    }
+    LOCK(p);
+    xeen_screenshot_title(p->screenshot.title, title, n);
+    UNLOCK(p);
+}
+
+/** Installs the immutable game font before the window starts accepting screenshots. */
+void xeen_platform_set_screenshot_font(xeen_platform *p, const uint8_t *font, size_t n)
+{
+    if (!p || !font || n != sizeof p->screenshot.font.font) {
+        return;
+    }
+    LOCK(p);
+    memcpy(p->screenshot.font.font, font, n);
+    p->screenshot.font.loaded = 1;
+    UNLOCK(p);
+}
 /* The painted frame's host cursor is not
  * where the pointer is now (a host cursor shown over a presented frame).
  * The window then repaints the last presented frame with the cursor at the
@@ -633,6 +754,7 @@ static void compose(xeen_platform *p)
  * every game timing are unchanged. */
 static int cursor_stale(const xeen_platform *p)
 {
+    int x, y;
     if (p->headless || !p->have_frame || p->boss || !p->cursor_cw ||
         !p->queue.current_mouse.enabled) {
         return 0;
@@ -640,7 +762,8 @@ static int cursor_stale(const xeen_platform *p)
     if (p->cursor_hidden) {
         return p->painted_x != -1;
     }
-    return p->painted_x != p->queue.current_mouse.x || p->painted_y != p->queue.current_mouse.y;
+    cursor_point(p, &x, &y); /* pointer_overscan: a move past the game's range is a move of the drawn cursor */
+    return p->painted_x != x || p->painted_y != y;
 }
 void xeen_platform_set_cursor(xeen_platform *p, const uint8_t *pixels, const uint8_t *opacity,
                               unsigned w, unsigned h)
@@ -725,7 +848,8 @@ static void clamp_sample(const xeen_platform *p, xeen_mouse_sample *s)
 }
 /* A new range also moves the pointer (and the queued presses) into it, as INT 33h functions 7 and 8 do: a position
  * taken under the earlier range (the SC-55 start-up's window has none yet, so x up to 318) would otherwise stay
- * past the screen for the cursor while the pointer is outside the window. */
+ * past the screen for the cursor while the pointer is outside the window. The add-on pointer_overscan's drawn
+ * position is not limited by the cursor's size and stays where it is. */
 void xeen_platform_set_pointer_limits(xeen_platform *p, unsigned cursor_width,
                                       unsigned cursor_height)
 {
@@ -743,14 +867,25 @@ void xeen_platform_set_pointer_limits(xeen_platform *p, unsigned cursor_width,
         UNLOCK(p);
     }
 }
+/* Queues SAMPLE (the game's position, clamped) and, with the add-on pointer_overscan on, keeps the unclamped logical
+ * point (LX, LY) as the drawn position (Phase 403): the cursor's drawing follows it, the game never reads it. */
+static int queue_pointer(xeen_platform *p, xeen_mouse_sample sample, unsigned lx, unsigned ly)
+{
+    if (p->overscan) {
+        p->drawn_x = lx < XEEN_POINTER_OVERSCAN_RIGHT ? lx : XEEN_POINTER_OVERSCAN_RIGHT;
+        p->drawn_y = ly < XEEN_POINTER_OVERSCAN_BOTTOM ? ly : XEEN_POINTER_OVERSCAN_BOTTOM;
+    }
+    return xeen_input_queue_mouse(&p->queue, sample);
+}
 /* The pointer inside the image moves the mouse to the logical
  * point, held in the original INT 33h range (4E0EE..4E10C: x 2..318 - cursor
  * width, y 2..198 - cursor height); a left or right press (button 1 or 2)
  * queues a click there, as the 4E172 callback (mask 0Ah) does. A release
- * and every point outside the image are no event. */
+ * and every point outside the image are no event. With the add-on pointer_overscan, the drawn cursor follows the
+ * unclamped point (queue_pointer); the game's samples stay clamped. */
 int xeen_platform_mouse_event(xeen_platform *p, int wx, int wy, int button, int pressed)
 {
-    unsigned lx, ly;
+    unsigned lx, ly, dx, dy;
     xeen_mouse_sample sample;
     if (p && (button == 1 || button == 2)) {
         if (pressed) {
@@ -765,19 +900,21 @@ int xeen_platform_mouse_event(xeen_platform *p, int wx, int wy, int button, int 
     if (!p || !map_pointer(p, wx, wy, &lx, &ly)) {
         return 0;
     }
+    dx = lx;
+    dy = ly;
     clamp_pointer(p, &lx, &ly);
     sample = (xeen_mouse_sample){(uint16_t)lx, (uint16_t)ly, 0, 1};
     if (!button || !pressed) {
         if (button && !pressed) {
             return 1;
         }
-        return xeen_input_queue_mouse(&p->queue, sample);
+        return queue_pointer(p, sample, dx, dy);
     }
     if (button != 1 && button != 2) {
         return 0;
     }
     sample.click = 1;
-    return xeen_input_queue_mouse(&p->queue, sample);
+    return queue_pointer(p, sample, dx, dy);
 }
 /* See platform.h. */
 void xeen_platform_set_wheel(xeen_platform *p, int on)
@@ -1019,6 +1156,11 @@ static void game_key(xeen_platform *p, const win32_keystroke *k)
 static win32_reply on_key(xeen_platform *p, UINT message, WPARAM w, LPARAM l)
 {
     win32_keystroke k = decode_keystroke(message, w, l);
+    /* A virtual key is 1..254; the explicit conversion is the one the call always made (modulo 2^32, as game_key's
+     * win32_event_key argument), so an unusual WPARAM still compares as before. */
+    if (xeen_platform_screenshot_key(p, (unsigned)k.vk, 1, k.pressed, k.repeat)) {
+        return reply(0);
+    }
     if (message == WM_SYSKEYDOWN && k.vk == VK_RETURN) {
         return alt_enter(p, &k);
     }
@@ -1282,9 +1424,9 @@ static LRESULT CALLBACK window_proc(HWND window, UINT message, WPARAM w, LPARAM 
     UNLOCK(p);
     return r.to_default ? DefWindowProcA(window, message, w, l) : r.value;
 }
-/* An icon from the embedded resource (1 the game, 2 the
- * calculator: xeen_icons.rc, Explorer's too) at the system size, else from
- * the generated ARGB table (the nearest size not smaller). */
+/* An icon from the generated ARGB table: the first size not smaller than requested,
+ * or the last size when all are smaller. Bitmap allocation failures return NULL;
+ * a NULL mask is passed through to CreateIconIndirect, as before. */
 static HICON argb_icon(int which, int size)
 {
     size_t n, i, best = 0;
@@ -1299,11 +1441,9 @@ static HICON argb_icon(int which, int size)
         return NULL;
     }
     for (i = 0; i < n; ++i) {
+        best = i;
         if (im[i].size >= (unsigned)size) {
-            best = i;
             break;
-        } else {
-            best = i;
         }
     }
     memset(&bi, 0, sizeof bi);
@@ -1772,6 +1912,9 @@ void xeen_platform_close(xeen_platform *p)
         XCloseDisplay(p->display);
     }
 #endif
+    if (p->screenshot.pending) {
+        free(p->screenshot.pending);
+    }
     free(p);
 }
 #if defined(XEEN_HAVE_X11) && !defined(_WIN32)
@@ -1863,8 +2006,8 @@ static void x11_fullscreen(xeen_platform *p, int on)
 /* Modifier keysyms (Shift..Hyper, Caps/Num/Scroll Lock, AltGr). */
 static int x11_modifier(unsigned long sym)
 {
-    return (sym >= 0xffe1ul && sym <= 0xffeeul) || sym == 0xff7ful || sym == 0xff14ul ||
-           sym == 0xfe03ul;
+    return (sym >= X11_XK_Shift_L && sym <= X11_XK_Hyper_R) || sym == X11_XK_Num_Lock ||
+           sym == X11_XK_Scroll_Lock || sym == X11_XK_ISO_Level3_Shift;
 }
 /* One X11 key event's game key (xeen_platform_x11_text): the first level's keysym and, with Shift (no Ctrl) on a key
  * that is no letter, the character the layout makes of the keystroke (XLookupString). */
@@ -1961,6 +2104,9 @@ static int x11_key(xeen_platform *p, XKeyEvent *k)
         p->held[code] = 1;
     } else {
         p->held[code] = 0;
+    }
+    if (xeen_platform_screenshot_key(p, (unsigned)XLookupKeysym(k, 0), 0, pressed, repeat)) {
+        return 0;
     }
     if (p->boss) {
         return x11_boss_key(p, k, pressed, repeat);
@@ -2087,6 +2233,7 @@ void xeen_platform_pump(xeen_platform *p)
     }
     boss_menu_quit_resolve(p);
     if (p->headless) {
+        screenshot_service(p);
         return;
     }
 #if defined(_WIN32)
@@ -2113,6 +2260,7 @@ void xeen_platform_pump(xeen_platform *p)
     }
     boss_menu_quit_resolve(p);
 #endif
+    screenshot_service(p);
 }
 /* The initial display mode ([display] fullscreen), as Alt+Enter. */
 void xeen_platform_set_fullscreen(xeen_platform *p, int on)
@@ -2308,6 +2456,34 @@ int xeen_platform_pointer(xeen_platform *p, uint16_t *x, uint16_t *y)
     }
     *x = p->queue.current_mouse.x;
     *y = p->queue.current_mouse.y;
+    UNLOCK(p);
+    return 1;
+}
+/* See platform.h (add-on pointer_overscan, Phase 403). */
+void xeen_platform_set_pointer_overscan(xeen_platform *p, int on)
+{
+    if (p) {
+        LOCK(p);
+        p->overscan = on != 0;
+        p->drawn_x = p->queue.current_mouse.x;
+        p->drawn_y = p->queue.current_mouse.y;
+        UNLOCK(p);
+    }
+}
+int xeen_platform_drawn_pointer(xeen_platform *p, uint16_t *x, uint16_t *y)
+{
+    int cx, cy;
+    if (!p || !x || !y) {
+        return 0;
+    }
+    LOCK(p);
+    if (!p->queue.current_mouse.enabled) {
+        UNLOCK(p);
+        return 0;
+    }
+    cursor_point(p, &cx, &cy);
+    *x = (uint16_t)cx;
+    *y = (uint16_t)cy;
     UNLOCK(p);
     return 1;
 }
@@ -2571,6 +2747,52 @@ int xeen_platform_present(xeen_platform *p, const uint8_t *pixels, const uint8_t
     return 0;
 #endif
 }
+/** Saves a detached request without holding the UI lock, then repaints notices and their expiry. */
+static void screenshot_service(xeen_platform *p)
+{
+    xeen_screenshot_job *job;
+    int redraw;
+    LOCK(p);
+    if (!p->screenshot.pending && !p->screenshot.notice_until && !p->screenshot.changed) {
+        UNLOCK(p);
+        return;
+    }
+    job = p->screenshot.pending;
+    p->screenshot.pending = NULL;
+    UNLOCK(p);
+    if (job) {
+        char message[SHOT_MESSAGE_BYTES];
+        (void)xeen_screenshot_save(job, message, sizeof message);
+        free(job);
+        LOCK(p);
+        xeen_screenshot_notice(&p->screenshot, message, now_ns(p));
+        UNLOCK(p);
+    }
+    LOCK(p);
+    if (p->screenshot.notice_until && now_ns(p) >= p->screenshot.notice_until) {
+        p->screenshot.notice_until = 0;
+        p->screenshot.changed = 1;
+    }
+    redraw = p->screenshot.changed;
+    p->screenshot.changed = 0;
+#if defined(_WIN32)
+    HWND window = p->window;
+    if (redraw) {
+        p->dirty = 1;
+    }
+#endif
+    UNLOCK(p);
+    if (!redraw || p->headless) {
+        return;
+    }
+#if defined(_WIN32)
+    if (window) {
+        InvalidateRect(window, NULL, FALSE);
+    }
+#elif defined(XEEN_HAVE_X11)
+    paint(p);
+#endif
+}
 uint64_t xeen_platform_now_ns(void)
 {
     return native_ns();
@@ -2615,15 +2837,14 @@ int xeen_platform_refresh(xeen_platform *p, const uint8_t *pixels, const uint8_t
         return 1;
     }
     {
-        int same;
+        int same, cx, cy;
         LOCK(p);
+        cursor_point(p, &cx, &cy);
         same = p->have_frame &&
                ((!memcmp(p->pixels, pixels, sizeof p->pixels) &&
                  !memcmp(p->palette, palette, sizeof p->palette) &&
                  (!p->cursor_cw ||
-                  (p->cursor_hidden ? p->painted_x == -1
-                                    : (p->painted_x == p->queue.current_mouse.x &&
-                                       p->painted_y == p->queue.current_mouse.y)))) ||
+                  (p->cursor_hidden ? p->painted_x == -1 : (p->painted_x == cx && p->painted_y == cy)))) ||
                 native_ns() - p->presented_ns < UINT64_C(16000000));
         UNLOCK(p);
         if (same) {
@@ -2650,7 +2871,7 @@ xeen_status xeen_platform_bios(void *u, xeen_timer_registers *r)
         uint64_t now = xeen_platform_clock_ns(p),
                  elapsed = now >= p->origin_ns ? now - p->origin_ns : 0;
         uint64_t ms = elapsed / UINT64_C(1000000);
-        uint64_t ticks = ms * UINT64_C(1193182) / UINT64_C(65536000);
+        uint64_t ticks = ms * (uint64_t)XEEN_PIT_HZ / UINT64_C(65536000); /* 65536 PIT cycles a BIOS tick */
         if (ticks > p->sampled_ticks) {
             xeen_status s = xeen_timer_advance(&p->bios, ticks - p->sampled_ticks);
             if (s != XEEN_OK) {
@@ -2710,8 +2931,8 @@ void xeen_platform_hold(xeen_platform *p, uint64_t pit_cycles, uint64_t bios_tic
     if (p->clock) {
         return; /* a test clock: no real wait */
     }
-    span = pit_cycles / UINT64_C(1193182) * UINT64_C(1000000000) +
-           pit_cycles % UINT64_C(1193182) * UINT64_C(1000000000) / UINT64_C(1193182);
+    span = pit_cycles / (uint64_t)XEEN_PIT_HZ * UINT64_C(1000000000) +
+           pit_cycles % (uint64_t)XEEN_PIT_HZ * UINT64_C(1000000000) / (uint64_t)XEEN_PIT_HZ;
     {
         uint64_t game_start = xeen_platform_clock_ns(p), game_end;
         start = now_ns(p);

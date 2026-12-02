@@ -120,31 +120,31 @@ int xeen_game_scroll_list(const xeen_game *g, uint16_t rect[4])
         case CAST_LIST:
             if (g->lifecycle_boundary == GUILD_POLL_BOUNDARY) {
                 kind = XEEN_SCROLL_CAST_NEW;
-                window = 0x19;
+                window = XEEN_WINDOW_VIEW_DIALOG;
             }
             break;
         case GUILD_POLL:
             if (g->lifecycle_boundary == GUILD_POLL_BOUNDARY) {
                 kind = g->guild_info ? XEEN_SCROLL_SPELL_INFO : XEEN_SCROLL_GUILD_BUY;
-                window = 0x19;
+                window = XEEN_WINDOW_VIEW_DIALOG;
             }
             break;
         case QUESTS_POLL:
             if (g->lifecycle_boundary == QUESTS_POLL_BOUNDARY) {
                 kind = XEEN_SCROLL_QUESTS;
-                window = 0x1e;
+                window = XEEN_WINDOW_LIST;
             }
             break;
         case AWARDS_POLL:
             if (g->lifecycle_boundary == AWARDS_POLL_BOUNDARY) {
                 kind = XEEN_SCROLL_AWARDS;
-                window = 0x1e;
+                window = XEEN_WINDOW_LIST;
             }
             break;
         case INN_POLL:
             if (g->lifecycle_boundary == INN_POLL_BOUNDARY) {
                 kind = XEEN_SCROLL_INN;
-                window = 0x0b;
+                window = XEEN_WINDOW_VIEW;
             }
             break;
         default:

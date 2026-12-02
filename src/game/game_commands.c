@@ -190,11 +190,13 @@ static uint16_t unlock_random(xeen_game *g, uint16_t ax, uint16_t low, uint16_t 
     (void)xeen_entity_rng_range(g->event_random(g->event_random_user, ax), low, high, &v);
     return v;
 }
+/* The cell flag of an open lock: set by a pick (171B9) or by the map; read back as XEEN_DS_CELL_UNLOCKED. */
+#define CELL_FLAG_UNLOCKED 0x80u
 /* Marks the cell at X, Y (flag 80h) and gives its SIDE the new WALL. Original: 2DE91(x, y, flag) and 2DE1D(x, y,
  * side, wall), each through 1C680(x, y, 0, 0) for its F494 (F490, F492), then the cell byte or the wall nibble. */
 static void unlock_write(xeen_game *g, int16_t x, int16_t y, unsigned side, uint16_t wall)
 {
-    (void)xeen_maze_set_cell_flag(&g->movement, x, y, 0x80u);
+    (void)xeen_maze_set_cell_flag(&g->movement, x, y, CELL_FLAG_UNLOCKED);
     (void)xeen_maze_set_wall(&g->movement, x, y, side, wall);
 }
 /*
@@ -243,12 +245,8 @@ xeen_status unlock_roll(xeen_game *g, uint16_t member)
         uint16_t gain = (uint16_t)((uint16_t)(xeen_character_current_level(m->ds + record) *
                                               m->ds[XEEN_DS_MAP_FIELD(DOOR_LOCK)]) *
                                    10u);
-        uint32_t xp = (uint32_t)xeen_read16(m, (uint16_t)(record + XEEN_CHARACTER_EXPERIENCE)) |
-                      ((uint32_t)xeen_read16(m, (uint16_t)(record + XEEN_CHARACTER_EXPERIENCE + 2u))
-                       << 16);
-        xp += gain;
-        xeen_write16(m, (uint16_t)(record + XEEN_CHARACTER_EXPERIENCE), (uint16_t)xp);
-        xeen_write16(m, (uint16_t)(record + XEEN_CHARACTER_EXPERIENCE + 2u), (uint16_t)(xp >> 16));
+        uint16_t experience = (uint16_t)(record + XEEN_CHARACTER_EXPERIENCE);
+        xeen_ds_write32(m, experience, xeen_ds_read32(m, experience) + gain);
         return unlock_open(g);
     }
     return unlock_tail(g);

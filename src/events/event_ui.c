@@ -12,14 +12,14 @@
  */
 static uint8_t action_condition(const uint8_t *character)
 {
-    uint8_t index = 16u;
+    uint8_t index = XEEN_CONDITION_COUNT;
     while (index) {
         --index;
         if (character[XEEN_CHARACTER_CONDITIONS + index]) {
             return index;
         }
     }
-    return 16u;
+    return XEEN_CONDITION_GOOD;
 }
 /**
  * Returns nonzero when two presentation requests are identical (kind, face, mode and both texts).

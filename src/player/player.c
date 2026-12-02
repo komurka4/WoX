@@ -57,7 +57,8 @@ static int clouds_logo_play(Cinematic *cinematic, CC *archive)
      */
     cine_restore(cinematic, 0);
     palette_rgb(cinematic->palette, 0, cinematic->rgb);
-    if (!cine_present(cinematic, "initial-black", "initial-black")) {
+    /* Phase 384: the flip at 14F14 (2A7AE), then the fade 21C39(80h) at 14F1D. */
+    if (!cine_flip(cinematic, "initial-black", "initial-black")) {
         goto done;
     }
     if (cinematic->approximate) {
@@ -89,7 +90,7 @@ static int clouds_logo_play(Cinematic *cinematic, CC *archive)
         }
         snprintf(label, sizeof(label), "%u", frame);
         snprintf(stem, sizeof(stem), "frame%03u", frame);
-        if (!cine_present(cinematic, stem, label) || !cine_poll(cinematic)) {
+        if (!cine_flip(cinematic, stem, label) || !cine_poll(cinematic)) { /* the flip at 14FC1 */
             goto done;
         }
         if (frame == 37) {
@@ -115,7 +116,7 @@ static int clouds_logo_play(Cinematic *cinematic, CC *archive)
      * intervening wrapper does nothing, so a voice may continue across it.
      */
     cine_restore(cinematic, 0);
-    if (!cine_present(cinematic, "transition", "transition")) {
+    if (!cine_flip(cinematic, "transition", "transition")) { /* the flip at 1504E */
         goto done;
     }
     cine_reset(cinematic);
@@ -230,9 +231,14 @@ static int player_start_clock(PlayerRun *run, const xeen_movie_services *s)
 static int player_initialize_selector(PlayerRun *run, const xeen_movie_services *s)
 {
     Cinematic *c = &run->cinematic;
-    /* Startup 14464 sets DS 4188 = 1 after the configuration (not a CFG word). */
-    c->fire_enabled = 1;
-    if (c->approximate || run->start.mode == XEEN_MODE_DARKSIDE) {
+    /* Startup 14464 sets DS 4188 = 1 after the configuration (not a CFG word). Phase 384: the
+     * floppy's init 142FC sets DS 3D72h = 1 only when xeen.cc exists. */
+    c->fire_enabled = c->floppy ? s->xeen != NULL : 1;
+    if (c->floppy) {
+        /* Phase 384: the floppy XEEN.EXE has no CD-ROM layer: no selector 1f164 and no disc; the
+         * generator (28EAA, the CD's 29DAC) starts from its initialized words at the first draw. */
+        c->disc_known = 1;
+    } else if (c->approximate || run->start.mode == XEEN_MODE_DARKSIDE) {
         DiscInfo disc;
         uint16_t high, low;
         if (s->cd_last_track) {
@@ -259,6 +265,17 @@ static int player_initialize_selector(PlayerRun *run, const xeen_movie_services 
                 fprintf(c->events, "selector,1f164,%llu,%u\n", (unsigned long long)c->now, (unsigned)selected);
             }
         }
+    }
+    /* Phase 384: the start-up's mode set (14447 -> 217E0 at 1458B) loads the black DAC through the
+     * DAC loader 21CA0, whose retrace (21CA8) is a clock read, before the music driver programs the
+     * timer. Modelled for the intros (Phase 384), the Darkside and Clouds endings (Phase 385) and the
+     * World ending (Phase 386), by movie. */
+    c->intro_waits = run->start.mode == XEEN_MODE_DARKSIDE || run->start.mode == XEEN_MODE_CLOUDS ||
+                     run->start.mode == XEEN_MODE_CLOUDS_LOGO ||
+                     run->start.mode == XEEN_MODE_DARKSIDE_ENDING ||
+                     run->start.mode == XEEN_MODE_CLOUDS_ENDING || run->start.mode == XEEN_MODE_WORLD_ENDING;
+    if (c->approximate && c->intro_waits && !cine_retrace(c)) {
+        return 0;
     }
     if ((c->approximate || run->start.mode == XEEN_MODE_DARKSIDE_ENDING ||
          run->start.mode == XEEN_MODE_WORLD_ENDING) &&
@@ -292,7 +309,8 @@ static void player_dispatch(PlayerRun *run)
                     c->result = XEEN_FAILED;
                     run->result = clouds_opening(c, &run->archive);
                 } else if (run->result == XEEN_SKIPPED) {
-                    cine_reset(c);
+                    /* Phase 384: 15A9A: cue 0, the song control 50 (1EE18), the closing hands (140F2):
+                     * no timer reset (the Escape's key read has synchronized the clock). */
                     cine_music(c, 0);
                     cine_music_control(c, 50);
                     if (!clouds_closing(c, &run->archive, 0)) {
@@ -305,6 +323,16 @@ static void player_dispatch(PlayerRun *run)
     c->result = run->result;
     if (run->result == XEEN_COMPLETED && c->approximate) {
         cine_stop_voice(c);
+    }
+    /* Phase 384: a movie that returns (completed, or Escape) reaches 14CF7's common cleanup, which
+     * starts with the flip 2A7AE (14CF9): a retrace, then the same page shown. Modelled for the
+     * movies whose waits are the original's (intro_waits: the intros, the Darkside ending); the
+     * abort exits without it (1ec89). */
+    if (c->approximate && (run->result == XEEN_COMPLETED || run->result == XEEN_SKIPPED) &&
+        c->intro_waits &&
+        !cine_flip(c, "cleanup", "cleanup")) {
+        run->result = XEEN_FAILED;
+        c->result = XEEN_FAILED;
     }
     if (run->result == XEEN_COMPLETED &&
         (run->start.mode == XEEN_MODE_DARKSIDE_ENDING || run->start.mode == XEEN_MODE_WORLD_ENDING)) {
@@ -351,10 +379,13 @@ xeen_movie_outcome xeen_movie_play(const char *command, const char *sequence, co
         return movie_refused(report, XEEN_MOVIE_ASSET_FAILURE, "the sequence's archive is unavailable");
     }
     if (cine_open(c, s->dump)) {
-        /* 1ef7f: 29 bytes zero-filled, then read; DS 429B (byte 29) stays 0. */
+        /* 1ef7f: 29 bytes zero-filled, then read; DS 429B (byte 29) stays 0. Phase 384: the
+         * floppy's 142FC: 1Ch bytes zero-filled (DS 3E68h), then 28 read. */
+        size_t cfg_read = s->floppy_edition ? 28u : 29u;
+        c->floppy = s->floppy_edition != 0;
         memset(c->cfg, 0, sizeof c->cfg);
         if (s->xeen_cfg) {
-            memcpy(c->cfg, s->xeen_cfg, s->xeen_cfg_size < 29u ? s->xeen_cfg_size : 29u);
+            memcpy(c->cfg, s->xeen_cfg, s->xeen_cfg_size < cfg_read ? s->xeen_cfg_size : cfg_read);
         }
         c->short_intro = (c->cfg[26] | c->cfg[27] << 8) != 0; /* DS 4298 */
         c->write_cfg = s->write_cfg;
@@ -364,6 +395,10 @@ xeen_movie_outcome xeen_movie_play(const char *command, const char *sequence, co
         c->music_user = s->music_user;
         c->music_selector = s->music_selector;
         c->hash_only = s->hash_only;
+        c->dump_escape_read = s->dump ? s->dump_escape_read : 0;
+        for (unsigned k = 0; k < 3; k++) {
+            c->dump_key_read[k] = s->dump ? s->dump_key_read[k] : 0;
+        }
         c->original_timer_quirks = s->original_timer_quirks;
         if (s->dump && (!s->legacy_timing || run.start.mode == XEEN_MODE_DARKSIDE_ENDING)) {
             if (snprintf(run.path, sizeof run.path, "%s/events.csv", s->dump) < (int)sizeof run.path) {
@@ -396,6 +431,12 @@ xeen_movie_outcome xeen_movie_play(const char *command, const char *sequence, co
         snprintf(report->diagnostic, sizeof report->diagnostic, "evidence stop: %s", c->evidence_stop);
     }
     return o;
+}
+
+const char *xeen_movie_command_sequence(const char *command)
+{
+    XeenStart start;
+    return xeen_resolve_start(command, &start) ? xeen_mode_name(start.mode) : NULL;
 }
 
 const char *xeen_movie_outcome_name(xeen_movie_outcome o)

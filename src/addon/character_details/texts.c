@@ -8,11 +8,12 @@
 #include <stdio.h>
 #include <string.h>
 #include "texts.h"
+#include "xeen/byte_order.h"
 #include "xeen/character_record.h"
 #include "xeen/ds_globals.h"
 
 /** Reads the little-endian word at P. */
-static uint16_t rd16(const uint8_t *p){return (uint16_t)(p[0]|p[1]<<8);}
+static uint16_t rd16(const uint8_t *p){return xeen_get_le16(p);}
 /* A DS far-pointer table's string K (the offset word; the game's segment). */
 static const char *far_text(const xeen_movement *m,uint16_t table,unsigned k)
 {return (const char *)m->ds+rd16(m->ds+(uint16_t)(table+4u*k));}

@@ -120,9 +120,8 @@ void panel_window(xeen_game *g, unsigned n, int open)
     if (open) {
         if (!m->ds[XEEN_DS_WINDOW_OPEN + n]) {
             panel_under(g, n, 0);
-            text_frame_reset(g);
         }
-        xeen_window_open(m, n);
+        window_open(g, n);
     } /* 1871B's 4F2A1 */
     else {
         if (m->ds[XEEN_DS_WINDOW_OPEN + n]) {
@@ -188,20 +187,23 @@ static int panel_text(xeen_game *g)
         panel_far(m, XEEN_DS_PANEL_MUSIC_STATE, XEEN_DS_PANEL_OFF_TEXT);
         xeen_write16(m, XEEN_VIEW_LIST_RECORD(XEEN_DS_PANEL_DRAW_LIST, 1u) + XEEN_VIEW_RECORD_FRAME, 0);
     }
-    if (ds[XEEN_DS_SPEECH_ON]) {
-        panel_far(m, XEEN_DS_PANEL_SPEECH_STATE, XEEN_DS_PANEL_ON_TEXT);
-        xeen_write16(m, XEEN_VIEW_LIST_RECORD(XEEN_DS_PANEL_DRAW_LIST, 7u) + XEEN_VIEW_RECORD_FRAME, 1);
-    } else {
-        panel_far(m, XEEN_DS_PANEL_SPEECH_STATE, XEEN_DS_PANEL_OFF_TEXT);
-        ds[XEEN_DS_TEXT_OFF] = 0;
-        xeen_write16(m, XEEN_VIEW_LIST_RECORD(XEEN_DS_PANEL_DRAW_LIST, 7u) + XEEN_VIEW_RECORD_FRAME, 0);
-    }
-    if (!ds[XEEN_DS_TEXT_OFF]) {
-        panel_far(m, XEEN_DS_PANEL_TEXT_STATE, XEEN_DS_PANEL_ON_TEXT);
-        xeen_write16(m, XEEN_VIEW_LIST_RECORD(XEEN_DS_PANEL_DRAW_LIST, 6u) + XEEN_VIEW_RECORD_FRAME, 1);
-    } else {
-        panel_far(m, XEEN_DS_PANEL_TEXT_STATE, XEEN_DS_PANEL_OFF_TEXT);
-        xeen_write16(m, XEEN_VIEW_LIST_RECORD(XEEN_DS_PANEL_DRAW_LIST, 6u) + XEEN_VIEW_RECORD_FRAME, 0);
+    /* Floppy2957E..29600 handles only sound and music; CD owns the Text/Speech states and frames. */
+    if (g->edition == XEEN_EDITION_CD) {
+        if (ds[XEEN_DS_SPEECH_ON]) {
+            panel_far(m, XEEN_DS_PANEL_SPEECH_STATE, XEEN_DS_PANEL_ON_TEXT);
+            xeen_write16(m, XEEN_VIEW_LIST_RECORD(XEEN_DS_PANEL_DRAW_LIST, 7u) + XEEN_VIEW_RECORD_FRAME, 1);
+        } else {
+            panel_far(m, XEEN_DS_PANEL_SPEECH_STATE, XEEN_DS_PANEL_OFF_TEXT);
+            ds[XEEN_DS_TEXT_OFF] = 0;
+            xeen_write16(m, XEEN_VIEW_LIST_RECORD(XEEN_DS_PANEL_DRAW_LIST, 7u) + XEEN_VIEW_RECORD_FRAME, 0);
+        }
+        if (!ds[XEEN_DS_TEXT_OFF]) {
+            panel_far(m, XEEN_DS_PANEL_TEXT_STATE, XEEN_DS_PANEL_ON_TEXT);
+            xeen_write16(m, XEEN_VIEW_LIST_RECORD(XEEN_DS_PANEL_DRAW_LIST, 6u) + XEEN_VIEW_RECORD_FRAME, 1);
+        } else {
+            panel_far(m, XEEN_DS_PANEL_TEXT_STATE, XEEN_DS_PANEL_OFF_TEXT);
+            xeen_write16(m, XEEN_VIEW_LIST_RECORD(XEEN_DS_PANEL_DRAW_LIST, 6u) + XEEN_VIEW_RECORD_FRAME, 0);
+        }
     }
     n = snprintf(out, sizeof out, ds_text(g, XEEN_TEXT_PANEL_SETTINGS), ds_text(g, xeen_read16(m, XEEN_DS_PANEL_SOUND_STATE)),
                  ds_text(g, xeen_read16(m, XEEN_DS_PANEL_MUSIC_STATE)), ds_text(g, xeen_read16(m, XEEN_DS_PANEL_TEXT_STATE)),
@@ -217,7 +219,7 @@ static int panel_text(xeen_game *g)
     memcpy(ds + XEEN_DS_TEXT_BUFFER, out, (size_t)n + 1u);
     return 1;
 }
-/* The panel's picture: its window's frame (the first time) or the window cleared (later frames), the nine buttons
+/* The panel's picture: its window's frame (the first time) or the window cleared (later frames), the edition's buttons (CD nine, floppy seven)
  * (each a cpanel.icn frame showing its switch's state, at its place in the window), the panel's text, and the
  * cursor home. Original: 4ADB1(2B28, 17h) (the frame word 2B2A + 12k; E at (135, 56) as the 1BCE mouse table has
  * it); the first frame (2989A) has no "\r" text (the native draws the window's frame there), the loop's (298DE)
@@ -300,7 +302,8 @@ xeen_status panel_begin(xeen_game *g)
     xeen_write16(m, XEEN_DS_BUTTON_SPRITES, h);
     ds[XEEN_DS_PORTRAIT_CLICKS] = 0;
     memset(g->panel_debug, 0, sizeof g->panel_debug);
-    for (i = 0; i < 9u; ++i) {
+    /* Floppy29680..29692 initializes seven records; CD297D9 initializes nine. */
+    for (i = 0; i < (g->edition == XEEN_EDITION_FLOPPY ? 7u : 9u); ++i) {
         xeen_write16(m, (uint16_t)(XEEN_DS_PANEL_DRAW_LIST + XEEN_VIEW_RECORD_BYTES * i), h);
     }
     return panel_open(g);
@@ -617,11 +620,16 @@ static int panel_debug_key(xeen_game *g, uint16_t key)
 }
 /* The control panel's keys: T text, P speech, E sound effects, M music, A and L the save lists, S save, Q quit, W Mr
  * Wizard, and G-O-B-R in order the debug line; any other key closes the panel. Original: 2994B..29C26 (the table
- * CS:1B42, indexed by F5FE - 41h). */
+ * CS:1B42, indexed by F5FE - 41h); the floppy's 2976A..29A21 (CS:1A06: T and P close). */
 static xeen_status panel_key(xeen_game *g, uint16_t key)
 {
     xeen_movement *m = &g->movement;
     uint8_t *ds = m->ds;
+    /* Phase 362: the floppy panel has no Text/Speech options: its table (CS:1A06, seg 1806) sends T and P to the
+     * default 29A21, which closes the panel like any other key. */
+    if (g->edition == XEEN_EDITION_FLOPPY && (key == 'T' || key == 'P')) {
+        key = 0;
+    }
     switch (key) {
         case 'T':
             ds[XEEN_DS_TEXT_OFF] ^= 1u;
@@ -789,6 +797,8 @@ xeen_status xeen_game_resume_panel(xeen_game *g, xeen_timer_bios bios, void *use
             return name_entry_poll(g, bios, user);
         case PANEL_NAME_TICK: /* 2890C..2891F */
             return name_entry_tick(g, bios, user);
+        case PANEL_PROTECTION_WAIT: /* floppy 25304..2530E */
+            return protection_wait(g, bios, user);
         case PANEL_PREFERENCE: /* 2B44D..2B46B */
             key = panel_poll(g);
             if (!key) {

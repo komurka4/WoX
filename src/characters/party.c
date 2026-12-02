@@ -4,6 +4,13 @@
 xeen_party_status xeen_party_restore(const uint8_t *roster, size_t roster_size, const uint8_t *party,
                                      size_t party_size, unsigned world, uint8_t *ds, size_t ds_size)
 {
+    return xeen_party_restore_sized(roster, roster_size, party, party_size, world, XEEN_DARK_PARTY_BYTES, ds,
+                                    ds_size);
+}
+xeen_party_status xeen_party_restore_sized(const uint8_t *roster, size_t roster_size, const uint8_t *party,
+                                           size_t party_size, unsigned world, size_t dark_party_size, uint8_t *ds,
+                                           size_t ds_size)
+{
     const uint8_t *members;
     unsigned count;
     if (!roster || !party || !ds || ds_size < 65536u) {
@@ -13,7 +20,7 @@ xeen_party_status xeen_party_restore(const uint8_t *roster, size_t roster_size, 
         return XP_UNSUPPORTED;
     }
     if (roster_size != XEEN_ROSTER_BYTES ||
-        party_size != (world ? XEEN_DARK_PARTY_BYTES : XEEN_CLOUDS_PARTY_BYTES)) {
+        party_size != (world ? dark_party_size : XEEN_CLOUDS_PARTY_BYTES) || party_size > XEEN_DARK_PARTY_BYTES) {
         return XP_SIZE;
     }
     count = party[XEEN_PARTY_FILE_OFFSET(XEEN_DS_PARTY_COUNT)];

@@ -90,7 +90,7 @@ void reload_wait_open(xeen_game *g, xeen_movement *m)
         panel_under(g, XEEN_WINDOW_WAIT, 0);
         g->wait_under = 1;
     }
-    xeen_window_open(m, XEEN_WINDOW_WAIT);
+    window_open_in(g, m, XEEN_WINDOW_WAIT);
     if (!g->presentation) {
         return;
     }
@@ -230,7 +230,7 @@ xeen_status ranged_delivery(xeen_game *g)
     }
     for (; g->ranged_queue_index < XEEN_MONSTER_SHOOTERS; ++g->ranged_queue_index) {
         unsigned id = m->ds[XEEN_DS_MONSTER_SHOOTERS + g->ranged_queue_index];
-        if (id == 255u) {
+        if (id == XEEN_MONSTER_SHOOTER_NONE) {
             continue;
         }
         status = xeen_combat_ranged_action(&g->combat, m, g->monster_database,
@@ -446,7 +446,7 @@ static void dispatch_command_status(xeen_game *g, xeen_dispatch_status s)
 /*
  * A service the dispatcher stopped at that a continuous session's own routine runs, by the dispatcher's boundary,
  * each resuming the interpreter itself: operation 17's location, the treasure dialog with every pack full or with
- * item lines, operation 7's teleport, operation 21's word entry, operation 52's fall, an event's message scroll
+ * item lines, operation 7's teleport, operation 21's word entry, the floppy op 47's check, operation 52's fall, an event's message scroll
  * (operation 20's lock-pick) and operation 12's refused take. Returns 1 when its owner took it.
  * Original: XD_INPUT_OR_SERVICE: 3245F, 2EA68, 3193B, 2E8E5, 3341C, 18F2F(A827, 1), 291FB.
  */
@@ -474,6 +474,9 @@ static int dispatch_service_owner(xeen_game *g)
         return 1;
     case XEEN_EVENT_WORD_ENTRY:
         (void)word_begin(g);
+        return 1;
+    case XEEN_EVENT_PROTECTION: /* the floppy op 47 (2E596's 251BE) */
+        (void)protection_begin(g);
         return 1;
     case XEEN_EVENT_FALL:
         (void)event_fall(g);

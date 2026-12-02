@@ -70,6 +70,7 @@ xeen_status xeen_ranged_distance(xeen_movement *m, int16_t dx, int16_t dy, uint1
 xeen_status xeen_ranged_schedule(xeen_movement *m, uint8_t id, int16_t x, int16_t y,
                                  uint32_t *boundary)
 {
+    /* Original 41CF7..41D01: 5815:(distance-1) selects the tier; distance 1 queues no missile. */
     static const uint8_t shooting[4] = {1, 1, 2, 3};
     unsigned i, j;
     uint16_t distance;
@@ -78,7 +79,7 @@ xeen_status xeen_ranged_schedule(xeen_movement *m, uint8_t id, int16_t x, int16_
         return XEEN_BAD_INPUT;
     }
     *boundary = 0;
-    for (i = 0; i < XEEN_MONSTER_SHOOTERS && m->ds[XEEN_DS_MONSTER_SHOOTERS + i] != 255u; ++i) {
+    for (i = 0; i < XEEN_MONSTER_SHOOTERS && m->ds[XEEN_DS_MONSTER_SHOOTERS + i] != XEEN_MONSTER_SHOOTER_NONE; ++i) {
     }
     if (i == XEEN_MONSTER_SHOOTERS) {
         return XEEN_OK;

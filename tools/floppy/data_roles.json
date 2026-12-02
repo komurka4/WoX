@@ -1,0 +1,7011 @@
+{
+ "format": 1,
+ "native_layout": "CD",
+ "rows": [
+  {
+   "id": "save_4ADE",
+   "mode": "overlay",
+   "cd_offset": "4ADE",
+   "floppy_offset": "4D8E",
+   "cd_size": 11,
+   "floppy_size": 11,
+   "readers": [
+    {
+     "cd": "18075",
+     "floppy": "17E9D",
+     "instructions": 6
+    }
+   ]
+  },
+  {
+   "id": "save_4BBB",
+   "mode": "overlay",
+   "cd_offset": "4BBB",
+   "floppy_offset": "4E73",
+   "cd_size": 11,
+   "floppy_size": 11,
+   "readers": [
+    {
+     "cd": "19659",
+     "floppy": "19440",
+     "instructions": 6
+    }
+   ]
+  },
+  {
+   "id": "save_489A",
+   "mode": "overlay",
+   "cd_offset": "489A",
+   "floppy_offset": "4B49",
+   "cd_size": 11,
+   "floppy_size": 11,
+   "readers": [
+    {
+     "cd": "16A5F",
+     "floppy": "16936",
+     "instructions": 6
+    }
+   ]
+  },
+  {
+   "id": "save_5C22",
+   "mode": "overlay",
+   "cd_offset": "5C22",
+   "floppy_offset": "4B49",
+   "cd_size": 11,
+   "floppy_size": 11,
+   "readers": [
+    {
+     "cd": "29A61",
+     "floppy": "16936",
+     "instructions": 6
+    }
+   ]
+  },
+  {
+   "id": "save_5C4B",
+   "mode": "overlay",
+   "cd_offset": "5C4B",
+   "floppy_offset": "600A",
+   "cd_size": 11,
+   "floppy_size": 11,
+   "readers": [
+    {
+     "cd": "29AA5",
+     "floppy": "298AF",
+     "instructions": 6
+    }
+   ]
+  },
+  {
+   "id": "save_5E12",
+   "mode": "overlay",
+   "cd_offset": "5E12",
+   "floppy_offset": "61D1",
+   "cd_size": 13,
+   "floppy_size": 13,
+   "readers": [
+    {
+     "cd": "2AE22",
+     "floppy": "2AC23",
+     "instructions": 6
+    }
+   ]
+  },
+  {
+   "id": "save_5E37",
+   "mode": "overlay",
+   "cd_offset": "5E37",
+   "floppy_offset": "61F6",
+   "cd_size": 13,
+   "floppy_size": 13,
+   "readers": [
+    {
+     "cd": "2AEB5",
+     "floppy": "2ACB6",
+     "instructions": 6
+    }
+   ]
+  },
+  {
+   "id": "save_4B1C",
+   "mode": "overlay",
+   "cd_offset": "4B1C",
+   "floppy_offset": "4DCC",
+   "cd_size": 78,
+   "floppy_size": 78,
+   "readers": [
+    {
+     "cd": "18524",
+     "floppy": "18347",
+     "instructions": 6
+    }
+   ]
+  },
+  {
+   "id": "panel_settings",
+   "mode": "overlay",
+   "cd_offset": "5A88",
+   "floppy_offset": "5E78",
+   "cd_size": 86,
+   "floppy_size": 70,
+   "readers": [
+    {
+     "cd": "297C9",
+     "floppy": "295F1",
+     "instructions": 3
+    }
+   ]
+  },
+  {
+   "id": "panel_title",
+   "mode": "overlay",
+   "cd_offset": "5AE9",
+   "floppy_offset": "5EC9",
+   "cd_size": 211,
+   "floppy_size": 178,
+   "readers": [
+    {
+     "cd": "2988B",
+     "floppy": "296AA",
+     "instructions": 3
+    }
+   ]
+  },
+  {
+   "id": "cast_on_whom",
+   "mode": "overlay",
+   "cd_offset": "6878",
+   "floppy_offset": "6C56",
+   "cd_size": 15,
+   "floppy_size": 14,
+   "readers": [
+    {
+     "cd": "39A2E",
+     "floppy": "39489",
+     "instructions": 3
+    }
+   ]
+  },
+  {
+   "id": "who_will_format",
+   "mode": "external",
+   "cd_offset": "623F",
+   "floppy_offset": "66F0",
+   "cd_size": 34,
+   "floppy_size": 40,
+   "readers": [
+    {
+     "cd": "2FA26",
+     "floppy": "32326",
+     "instructions": 16
+    }
+   ]
+  },
+  {
+   "id": "panel_button_x",
+   "mode": "overlay",
+   "cd_offset": "1BCE",
+   "floppy_offset": "1BCE",
+   "cd_size": 20,
+   "floppy_size": 16,
+   "readers": [
+    {
+     "cd": "2980F",
+     "floppy": "29634",
+     "instructions": 1
+    }
+   ],
+   "basis": "Original control-panel installs the six hit-test arrays (CD297D9 / floppy29601); seven floppy buttons vs nine CD. Each member keeps the native CD slot; unused CD tail preserved."
+  },
+  {
+   "id": "panel_button_y",
+   "mode": "overlay",
+   "cd_offset": "1BE2",
+   "floppy_offset": "1BDE",
+   "cd_size": 9,
+   "floppy_size": 7,
+   "readers": [
+    {
+     "cd": "29819",
+     "floppy": "2963E",
+     "instructions": 1
+    }
+   ],
+   "basis": "Original control-panel installs the six hit-test arrays (CD297D9 / floppy29601); seven floppy buttons vs nine CD. Each member keeps the native CD slot; unused CD tail preserved."
+  },
+  {
+   "id": "panel_button_width",
+   "mode": "overlay",
+   "cd_offset": "1BEB",
+   "floppy_offset": "1BE5",
+   "cd_size": 9,
+   "floppy_size": 7,
+   "readers": [
+    {
+     "cd": "29823",
+     "floppy": "29648",
+     "instructions": 1
+    }
+   ],
+   "basis": "Original control-panel installs the six hit-test arrays (CD297D9 / floppy29601); seven floppy buttons vs nine CD. Each member keeps the native CD slot; unused CD tail preserved."
+  },
+  {
+   "id": "panel_button_height",
+   "mode": "overlay",
+   "cd_offset": "1BF4",
+   "floppy_offset": "1BEC",
+   "cd_size": 9,
+   "floppy_size": 7,
+   "readers": [
+    {
+     "cd": "2982D",
+     "floppy": "29652",
+     "instructions": 1
+    }
+   ],
+   "basis": "Original control-panel installs the six hit-test arrays (CD297D9 / floppy29601); seven floppy buttons vs nine CD. Each member keeps the native CD slot; unused CD tail preserved."
+  },
+  {
+   "id": "panel_button_key",
+   "mode": "overlay",
+   "cd_offset": "1BFD",
+   "floppy_offset": "1BF3",
+   "cd_size": 9,
+   "floppy_size": 7,
+   "readers": [
+    {
+     "cd": "29837",
+     "floppy": "2965C",
+     "instructions": 1
+    }
+   ],
+   "basis": "Original control-panel installs the six hit-test arrays (CD297D9 / floppy29601); seven floppy buttons vs nine CD. Each member keeps the native CD slot; unused CD tail preserved."
+  },
+  {
+   "id": "panel_button_enabled",
+   "mode": "overlay",
+   "cd_offset": "1C06",
+   "floppy_offset": "1BFA",
+   "cd_size": 9,
+   "floppy_size": 7,
+   "readers": [
+    {
+     "cd": "29841",
+     "floppy": "29666",
+     "instructions": 1
+    }
+   ],
+   "basis": "Original control-panel installs the six hit-test arrays (CD297D9 / floppy29601); seven floppy buttons vs nine CD. Each member keeps the native CD slot; unused CD tail preserved."
+  },
+  {
+   "id": "panel_draw_list",
+   "mode": "overlay",
+   "cd_offset": "2B28",
+   "floppy_offset": "2B1A",
+   "cd_size": 120,
+   "floppy_size": 96,
+   "readers": [
+    {
+     "cd": "2989C",
+     "floppy": "296BB",
+     "instructions": 3
+    }
+   ],
+   "basis": "CD297D9 sets nine handles; floppy29680..29692 sets seven. 12-byte records and one zero terminator; preserve unused CD tail."
+  },
+  {
+   "id": "title_sheet_4817",
+   "mode": "overlay",
+   "cd_offset": "4817",
+   "floppy_offset": "4ADD",
+   "cd_size": 11,
+   "floppy_size": 10,
+   "readers": [
+    {
+     "cd": "1665E",
+     "floppy": "16596",
+     "instructions": 6
+    }
+   ]
+  },
+  {
+   "id": "PROMPT",
+   "mode": "protection",
+   "floppy_offset": "53B0",
+   "floppy_size": 237,
+   "floppy_reader": "2525B",
+   "basis": "2525B push word [5396] (the far pointer DS:5396 -> DS:53B0)"
+  },
+  {
+   "id": "INCORRECT_LINE",
+   "mode": "protection",
+   "floppy_offset": "54B0",
+   "floppy_size": 12,
+   "floppy_reader": "252DE",
+   "basis": "252DE push 54B0"
+  },
+  {
+   "id": "INCORRECT",
+   "mode": "protection",
+   "floppy_offset": "54BC",
+   "floppy_size": 23,
+   "floppy_reader": "252EC",
+   "basis": "252EC push 54BC"
+  },
+  {
+   "id": "TABLE_DARKSIDE",
+   "mode": "protection",
+   "floppy_offset": "549D",
+   "floppy_size": 10,
+   "floppy_reader": "251E0",
+   "basis": "251E0 mov ax, 549D (DS:94 nonzero)"
+  },
+  {
+   "id": "TABLE_CLOUDS",
+   "mode": "protection",
+   "floppy_offset": "54A7",
+   "floppy_size": 9,
+   "floppy_reader": "251E7",
+   "basis": "251E7 mov ax, 54A7"
+  },
+  {
+   "id": "CREDITS_BACKGROUND",
+   "mode": "text",
+   "floppy_offset": "48A1",
+   "floppy_size": 9,
+   "floppy_reader": "164E9",
+   "basis": "164E9 push 48A1: the floppy credits page's background, 1871B (raw load) at 164EC (Phase 377)"
+  },
+  {
+   "id": "CREDITS",
+   "mode": "text",
+   "floppy_offset": "48AA",
+   "floppy_size": 551,
+   "floppy_reader": "164F7",
+   "basis": "164F7 push 48AA: the floppy credits page, 4D4CE (text) window 0 at 164FA (Phase 377; the CD's pages are credits.bin's)"
+  }
+ ],
+ "audit_rows": [
+  {
+   "id": "metal_to_hit",
+   "cd_offset": "20FE",
+   "floppy_offset": "20F0",
+   "cd_base": "20D9",
+   "floppy_base": "20CB",
+   "index_origin": 37,
+   "size": 22,
+   "reader": {
+    "cd": "389CC",
+    "floppy": "3842A",
+    "instructions": 8
+   },
+   "basis": "by item material 37..58 (25h..3Ah) at 20D9 + material: the weapon's to-hit bonus; original reader: ['389CC [bx+20D9], material 25h..3Ah (389A0/389BB) (3891F)']"
+  },
+  {
+   "id": "metal_damage",
+   "cd_offset": "2114",
+   "floppy_offset": "2106",
+   "cd_base": "20EF",
+   "floppy_base": "20E1",
+   "index_origin": 37,
+   "size": 22,
+   "reader": {
+    "cd": "389EC",
+    "floppy": "3844A",
+    "instructions": 8
+   },
+   "basis": "by item material 37..58 at 20EF + material: the weapon's damage bonus; original reader: ['389EC [bx+20EF] (3891F)', '3CB3F/3CB5A (3C96E)']"
+  },
+  {
+   "id": "metal_armor_class",
+   "cd_offset": "212A",
+   "floppy_offset": "211C",
+   "cd_base": "2105",
+   "floppy_base": "20F7",
+   "index_origin": 37,
+   "size": 22,
+   "reader": {
+    "cd": "2BCA4",
+    "floppy": "2BAA7",
+    "instructions": 8
+   },
+   "basis": "by item material 37..58 at 2105 + material: added to armor class (2BAFA stat 9, armor); original reader: ['2BCA4 [bx+2105], material 25h..3Ah (2BC8B/2BC93) (2BAFA)', '3CDB8 (3C96E)']"
+  },
+  {
+   "id": "attribute_material_bonus",
+   "cd_offset": "2156",
+   "floppy_offset": "2148",
+   "cd_base": "211B",
+   "floppy_base": "210D",
+   "index_origin": 59,
+   "size": 72,
+   "reader": {
+    "cd": "2BB8E",
+    "floppy": "2B991",
+    "instructions": 8
+   },
+   "basis": "by item material 59..130 at 211B + material: the bonus to the material's attribute category (2BAFA) and x100 in the price; original reader: ['2BB8E/2BC0E/2BD27 [bx+211B] (2BAFA)', '3CC22/3CD3C/3CE6F (3C96E)', '46FBD']"
+  },
+  {
+   "id": "race_sp_bonus",
+   "cd_offset": "2990",
+   "floppy_offset": "2982",
+   "cd_base": "298F",
+   "floppy_base": "2981",
+   "index_origin": 1,
+   "size": 10,
+   "reader": {
+    "cd": "46500",
+    "floppy": "45F49",
+    "instructions": 8
+   },
+   "basis": "spell point bonus per level by race 0..4 and casting stat (Intellect, Personality): 298F[2 x race + stat], stat 1..2 (maximum spell points 46470; Phase 329); original reader: ['46500 [bx+298F]']"
+  },
+  {
+   "id": "outdoor_hidden_records",
+   "cd_offset": "4C38",
+   "floppy_offset": "4EF0",
+   "cd_base": "4C38",
+   "floppy_base": "4EF0",
+   "index_origin": 0,
+   "size": 88,
+   "reader": {
+    "cd": "1B71B",
+    "floppy": "1B4F9",
+    "instructions": 8
+   },
+   "basis": "the outdoor view records (record 1166h + 12 x entry) whose frame each outdoor scene sets to FFFFh first; original reader: ['1B71B mov di, 4C38 (the walk to 4C90, 1B727 [bx+1168])']"
+  },
+  {
+   "id": "outdoor_monster_records",
+   "cd_offset": "5076",
+   "floppy_offset": "532E",
+   "cd_base": "5076",
+   "floppy_base": "532E",
+   "index_origin": 0,
+   "size": 52,
+   "reader": {
+    "cd": "2186C",
+    "floppy": "21660",
+    "instructions": 8
+   },
+   "basis": "the outdoor monster view records in the order 21865 walks them (record 1166h + 12 x entry; the list pointer [bp-10h] from 5076, 26 entries to [bp-0Eh] = 34h); original reader: ['2186C mov [bp-10h], 5076 (the walk: 21874, 21889, .. 21959 [bx])']"
+  },
+  {
+   "id": "town_portal_darkside_maps",
+   "cd_offset": "67CE",
+   "floppy_offset": "6B88",
+   "cd_base": "67C3",
+   "floppy_base": "6B7D",
+   "index_origin": 11,
+   "size": 5,
+   "reader": {
+    "cd": "3B0D2",
+    "floppy": "3AB22",
+    "instructions": 8
+   },
+   "basis": "Town Portal destination maps on Darkside: 19E82(67C3[FB00*10 + n]) with n = 1..5 reads the bytes after town_portal_maps (the outdoor areas outside the towns); Clouds reads 67C4..67C8; original reader: ['3B0D2 [bx+67C3] (dynamic: travel-portal-castleview)']"
+  },
+  {
+   "id": "rtl_stack_length",
+   "cd_offset": "893E",
+   "floppy_offset": "8C7A",
+   "cd_base": "893E",
+   "floppy_base": "8C7A",
+   "index_origin": 0,
+   "size": 2,
+   "reader": {
+    "cd": "10062",
+    "floppy": "10062",
+    "instructions": 8
+   },
+   "basis": "Borland's stack length word (4096): the startup reads it through ES = 481Dh (DGROUP, set at 1005D), raises it to 200h if smaller (10070) and sizes the stack segment from it; original reader: ['10062 mov di, es:[893E] (ES = 481Dh at 1005D)', '10070 mov es:[893E], di']"
+  },
+  {
+   "id": "metal_price_factor",
+   "cd_offset": "2140",
+   "floppy_offset": "2132",
+   "cd_base": "211B",
+   "floppy_base": "210D",
+   "index_origin": 37,
+   "size": 22,
+   "reader": {
+    "cd": "470DA",
+    "floppy": "46B23",
+    "instructions": 8
+   },
+   "basis": "Original price reader: item material25h..3Ah indexes base211B /210D; three repeated price branches share this same table base (source metadata tools/data/meta/tables.json metal_price_factor). No byte/position match."
+  }
+ ],
+ "context_rows_note": "Phase 365: tables whose readers sit in repeated rendering templates or next to CD mov-zero / floppy xor-zero instructions, established by tools/floppy/context_map.py (routine anchors, skeleton alignment, byte-identical index bounds, complete reference sets, derived extents), re-verified against both originals on every census run. Classification only: no overlay row, no native data change. Phase 366: four far-pointer tables (element kind far_pointer: offset word +0, segment word +2), the inn draw list (view_record, member by member) and the fifth init record's code pointer, with transfer sites, calls, jump and segment tables as index evidence; slot_texts are the texts their DGROUP slots pair; unmapped_audit keeps the search evidence of the targets that stay UNMAPPED.",
+ "context_rows": [
+  {
+   "id": "terrain_frame_pairs",
+   "cd_offset": "094E",
+   "floppy_offset": "094E",
+   "size": 20,
+   "cd_base": "094E",
+   "floppy_base": "094E",
+   "element": {
+    "width": 1,
+    "signed": false,
+    "count": 20,
+    "stride": 1
+   },
+   "index": {
+    "min": 0,
+    "max": 1
+   },
+   "routines": [
+    {
+     "cd": "22034",
+     "floppy": "21E28"
+    },
+    {
+     "cd": "246CD",
+     "floppy": "244CB"
+    }
+   ],
+   "readers": [
+    {
+     "cd": "2207C",
+     "floppy": "21E70"
+    },
+    {
+     "cd": "2208E",
+     "floppy": "21E82"
+    },
+    {
+     "cd": "220EF",
+     "floppy": "21EE3"
+    },
+    {
+     "cd": "22101",
+     "floppy": "21EF5"
+    },
+    {
+     "cd": "22162",
+     "floppy": "21F56"
+    },
+    {
+     "cd": "22174",
+     "floppy": "21F68"
+    },
+    {
+     "cd": "221DA",
+     "floppy": "21FCE"
+    },
+    {
+     "cd": "221F1",
+     "floppy": "21FE5"
+    },
+    {
+     "cd": "22257",
+     "floppy": "2204B"
+    },
+    {
+     "cd": "2226E",
+     "floppy": "22062"
+    },
+    {
+     "cd": "222D4",
+     "floppy": "220C8"
+    },
+    {
+     "cd": "222EB",
+     "floppy": "220DF"
+    },
+    {
+     "cd": "2239C",
+     "floppy": "22190"
+    },
+    {
+     "cd": "223AE",
+     "floppy": "221A2"
+    },
+    {
+     "cd": "2240F",
+     "floppy": "22203"
+    },
+    {
+     "cd": "22421",
+     "floppy": "22215"
+    },
+    {
+     "cd": "22482",
+     "floppy": "22276"
+    },
+    {
+     "cd": "22494",
+     "floppy": "22288"
+    },
+    {
+     "cd": "224FA",
+     "floppy": "222EE"
+    },
+    {
+     "cd": "22511",
+     "floppy": "22305"
+    },
+    {
+     "cd": "22577",
+     "floppy": "2236B"
+    },
+    {
+     "cd": "2258E",
+     "floppy": "22382"
+    },
+    {
+     "cd": "225F4",
+     "floppy": "223E8"
+    },
+    {
+     "cd": "2260B",
+     "floppy": "223FF"
+    },
+    {
+     "cd": "226BC",
+     "floppy": "224B0"
+    },
+    {
+     "cd": "226CE",
+     "floppy": "224C2"
+    },
+    {
+     "cd": "2272F",
+     "floppy": "22523"
+    },
+    {
+     "cd": "22741",
+     "floppy": "22535"
+    },
+    {
+     "cd": "227A7",
+     "floppy": "2259B"
+    },
+    {
+     "cd": "227BE",
+     "floppy": "225B2"
+    },
+    {
+     "cd": "22824",
+     "floppy": "22618"
+    },
+    {
+     "cd": "2283B",
+     "floppy": "2262F"
+    },
+    {
+     "cd": "228EC",
+     "floppy": "226E0"
+    },
+    {
+     "cd": "228FE",
+     "floppy": "226F2"
+    },
+    {
+     "cd": "22964",
+     "floppy": "22758"
+    },
+    {
+     "cd": "2297B",
+     "floppy": "2276F"
+    },
+    {
+     "cd": "22A2C",
+     "floppy": "22820"
+    },
+    {
+     "cd": "22A3E",
+     "floppy": "22832"
+    },
+    {
+     "cd": "22AA4",
+     "floppy": "22898"
+    },
+    {
+     "cd": "22ABB",
+     "floppy": "228AF"
+    },
+    {
+     "cd": "24711",
+     "floppy": "2450F"
+    },
+    {
+     "cd": "24723",
+     "floppy": "24521"
+    },
+    {
+     "cd": "24780",
+     "floppy": "2457E"
+    },
+    {
+     "cd": "24792",
+     "floppy": "24590"
+    },
+    {
+     "cd": "247EF",
+     "floppy": "245ED"
+    },
+    {
+     "cd": "24801",
+     "floppy": "245FF"
+    },
+    {
+     "cd": "24863",
+     "floppy": "24661"
+    },
+    {
+     "cd": "2487A",
+     "floppy": "24678"
+    },
+    {
+     "cd": "248DC",
+     "floppy": "246DA"
+    },
+    {
+     "cd": "248F3",
+     "floppy": "246F1"
+    },
+    {
+     "cd": "24955",
+     "floppy": "24753"
+    },
+    {
+     "cd": "2496C",
+     "floppy": "2476A"
+    },
+    {
+     "cd": "24A15",
+     "floppy": "24813"
+    },
+    {
+     "cd": "24A27",
+     "floppy": "24825"
+    },
+    {
+     "cd": "24A84",
+     "floppy": "24882"
+    },
+    {
+     "cd": "24A96",
+     "floppy": "24894"
+    },
+    {
+     "cd": "24AF3",
+     "floppy": "248F1"
+    },
+    {
+     "cd": "24B05",
+     "floppy": "24903"
+    },
+    {
+     "cd": "24B67",
+     "floppy": "24965"
+    },
+    {
+     "cd": "24B7E",
+     "floppy": "2497C"
+    },
+    {
+     "cd": "24BE0",
+     "floppy": "249DE"
+    },
+    {
+     "cd": "24BF7",
+     "floppy": "249F5"
+    },
+    {
+     "cd": "24C59",
+     "floppy": "24A57"
+    },
+    {
+     "cd": "24C70",
+     "floppy": "24A6E"
+    },
+    {
+     "cd": "24D19",
+     "floppy": "24B17"
+    },
+    {
+     "cd": "24D2B",
+     "floppy": "24B29"
+    },
+    {
+     "cd": "24D88",
+     "floppy": "24B86"
+    },
+    {
+     "cd": "24D9A",
+     "floppy": "24B98"
+    },
+    {
+     "cd": "24DFC",
+     "floppy": "24BFA"
+    },
+    {
+     "cd": "24E13",
+     "floppy": "24C11"
+    },
+    {
+     "cd": "24E75",
+     "floppy": "24C73"
+    },
+    {
+     "cd": "24E8C",
+     "floppy": "24C8A"
+    },
+    {
+     "cd": "24F35",
+     "floppy": "24D33"
+    },
+    {
+     "cd": "24F47",
+     "floppy": "24D45"
+    },
+    {
+     "cd": "24FA9",
+     "floppy": "24DA7"
+    },
+    {
+     "cd": "24FC0",
+     "floppy": "24DBE"
+    },
+    {
+     "cd": "25069",
+     "floppy": "24E67"
+    },
+    {
+     "cd": "2507B",
+     "floppy": "24E79"
+    },
+    {
+     "cd": "250DD",
+     "floppy": "24EDB"
+    },
+    {
+     "cd": "250F4",
+     "floppy": "24EF2"
+    }
+   ],
+   "bounds": [
+    {
+     "cd": "22073",
+     "floppy": "21E67",
+     "role": "special surface: index 0 when F5E2 is zero"
+    },
+    {
+     "cd": "22077",
+     "floppy": "21E6B",
+     "role": "special surface: index 1"
+    },
+    {
+     "cd": "24708",
+     "floppy": "24506",
+     "role": "outdoor: index 0 when F5E2 is zero"
+    },
+    {
+     "cd": "2470C",
+     "floppy": "2450A",
+     "role": "outdoor: index 1"
+    },
+    {
+     "cd": "22087",
+     "floppy": "21E7B",
+     "role": "index = the step parity byte",
+     "ds": {
+      "cd": "F5DF",
+      "floppy": "F8E5"
+     }
+    },
+    {
+     "cd": "1795E",
+     "floppy": "177D5",
+     "role": "step parity initial value 0",
+     "own_routine": true
+    }
+   ],
+   "variables": [
+    {
+     "cd": "F5DF",
+     "floppy": "F8E5",
+     "width": 1,
+     "role": "step parity (XEEN_DS_STEP_PARITY), the terrain pair index",
+     "writers": [
+      {
+       "cd": "1733D",
+       "floppy": "171B4",
+       "role": "xor 1"
+      },
+      {
+       "cd": "17370",
+       "floppy": "171E7",
+       "role": "xor 1"
+      },
+      {
+       "cd": "17626",
+       "floppy": "1749D",
+       "role": "xor 1"
+      },
+      {
+       "cd": "17659",
+       "floppy": "174D0",
+       "role": "xor 1"
+      },
+      {
+       "cd": "17966",
+       "floppy": "177DD",
+       "role": "init from AL (mov al,0 at 1795E/177D5)"
+      },
+      {
+       "cd": "17D93",
+       "floppy": "17C0A",
+       "role": "xor 1"
+      },
+      {
+       "cd": "17DBD",
+       "floppy": "17C34",
+       "role": "xor 1"
+      }
+     ]
+    }
+   ],
+   "non_readers": [],
+   "direct_writes": [],
+   "extent_basis": "index-established: ten byte pairs, readers at +0..+18 step 2, index 0/1 (F5E2 != 0, or the step parity: initialized 0 and only `xor 1` writers in both images)",
+   "limits": [
+    "Step parity also lies in BSS and is cleared by the loader; block copies (save/load) not traced."
+   ],
+   "mutability": "no direct-displacement write in either image (linear decode); no pointer-walk write in the declared routines; runtime writes observed on the connected routes are reported separately"
+  },
+  {
+   "id": "monster_effect_flags",
+   "cd_offset": "49DA",
+   "floppy_offset": "4C8A",
+   "size": 240,
+   "cd_base": "49CA",
+   "floppy_base": "4C7A",
+   "element": {
+    "width": 2,
+    "signed": false,
+    "count": 112,
+    "stride": 2
+   },
+   "index": {
+    "min": 16,
+    "max": 238
+   },
+   "routines": [
+    {
+     "cd": "1ED46",
+     "cd_first": "1ED4D",
+     "floppy": "1EB17"
+    },
+    {
+     "cd": "2126C",
+     "floppy": "21060"
+    }
+   ],
+   "readers": [
+    {
+     "cd": "1EEBC",
+     "floppy": "1EC86"
+    },
+    {
+     "cd": "1EF2A",
+     "floppy": "1ECF4"
+    },
+    {
+     "cd": "1EF94",
+     "floppy": "1ED5E"
+    },
+    {
+     "cd": "1F04B",
+     "floppy": "1EE15"
+    },
+    {
+     "cd": "1F0B9",
+     "floppy": "1EE83"
+    },
+    {
+     "cd": "1F123",
+     "floppy": "1EEED"
+    },
+    {
+     "cd": "1F208",
+     "floppy": "1EFD5"
+    },
+    {
+     "cd": "1F2ED",
+     "floppy": "1F0BD"
+    },
+    {
+     "cd": "1F3B0",
+     "floppy": "1F180"
+    },
+    {
+     "cd": "1F41E",
+     "floppy": "1F1EE"
+    },
+    {
+     "cd": "1F488",
+     "floppy": "1F258"
+    },
+    {
+     "cd": "1F583",
+     "floppy": "1F353"
+    },
+    {
+     "cd": "1F5ED",
+     "floppy": "1F3BD"
+    },
+    {
+     "cd": "1F6E8",
+     "floppy": "1F4B8"
+    },
+    {
+     "cd": "1F752",
+     "floppy": "1F522"
+    },
+    {
+     "cd": "1F821",
+     "floppy": "1F5F1"
+    },
+    {
+     "cd": "1F88F",
+     "floppy": "1F65F"
+    },
+    {
+     "cd": "1F8F9",
+     "floppy": "1F6C9"
+    },
+    {
+     "cd": "1FA00",
+     "floppy": "1F7D0"
+    },
+    {
+     "cd": "1FA6E",
+     "floppy": "1F83E"
+    },
+    {
+     "cd": "1FAD8",
+     "floppy": "1F8A8"
+    },
+    {
+     "cd": "1FBE2",
+     "floppy": "1F9B5"
+    },
+    {
+     "cd": "1FCE9",
+     "floppy": "1FABC"
+    },
+    {
+     "cd": "1FD57",
+     "floppy": "1FB2A"
+    },
+    {
+     "cd": "1FDC1",
+     "floppy": "1FB94"
+    },
+    {
+     "cd": "1FECB",
+     "floppy": "1FCA1"
+    },
+    {
+     "cd": "218D8",
+     "floppy": "216CC"
+    }
+   ],
+   "bounds": [
+    {
+     "cd": "1EEB0",
+     "floppy": "1EC7A",
+     "role": "effect x 16 (shl bx,4)"
+    },
+    {
+     "cd": "1EEB8",
+     "floppy": "1EC82",
+     "role": "step x 2 (shl ax,1)"
+    },
+    {
+     "cd": "1EEA6",
+     "floppy": "1EC70",
+     "role": "effect 0 skipped (cmp [bx],0)"
+    },
+    {
+     "cd": "1B251",
+     "floppy": "1B02C",
+     "role": "blink timer modulo 3",
+     "own_routine": true
+    },
+    {
+     "cd": "1B26B",
+     "floppy": "1B046",
+     "role": "blink timer reload 2",
+     "own_routine": true
+    },
+    {
+     "cd": "1B278",
+     "floppy": "1B053",
+     "role": "step timer modulo 8",
+     "own_routine": true
+    },
+    {
+     "cd": "1B2B2",
+     "floppy": "1B08D",
+     "role": "effect restored from the monster row +31h",
+     "own_routine": true
+    }
+   ],
+   "variables": [],
+   "non_readers": [
+    {
+     "cd": "17092",
+     "floppy": "16F09",
+     "role": "push of the text at 49CD (CD) / 4C7C (floppy) overlapping effect row 0, which the reader never indexes"
+    }
+   ],
+   "direct_writes": [],
+   "extent_basis": "index-established for effects 1..14 (224 bytes from 49DA/4C8A): bx = 16 x effect + 2 x step; step 0..7 by the identical timer code (mod 3 / reload 2 / mod 8 / install draw 0..7); effect from the monster database +31h (identical archives, maximum 14 in both) or the combat spell-effect table",
+   "limits": [
+    "Effect 15 row (16 bytes at 4ABA CD / 4D6A floppy) is compared as the CD partition only: no enumerated writer produces 15.",
+    "Combat spell-effect table (CD 57FD inside monster_step_wall) and the install draw 0..7 are cited from the CD model, not re-aligned here."
+   ],
+   "mutability": "no direct-displacement write in either image (linear decode); no pointer-walk write in the declared routines; runtime writes observed on the connected routes are reported separately",
+   "established_size": 224
+  },
+  {
+   "id": "map_cache_link",
+   "cd_offset": "4C0C",
+   "floppy_offset": "4EC4",
+   "size": 9,
+   "cd_base": "4C0C",
+   "floppy_base": "4EC4",
+   "element": {
+    "width": 1,
+    "signed": false,
+    "count": 9,
+    "stride": 1
+   },
+   "index": {
+    "min": 0,
+    "max": 8
+   },
+   "routines": [
+    {
+     "cd": "19E82",
+     "floppy": "19C57"
+    }
+   ],
+   "readers": [
+    {
+     "cd": "1A613",
+     "floppy": "1A3ED"
+    }
+   ],
+   "bounds": [
+    {
+     "cd": "1A0CE",
+     "floppy": "19EA8",
+     "role": "i = 0 (xor ax,ax)"
+    },
+    {
+     "cd": "1A0D0",
+     "floppy": "19EAA",
+     "role": "i stored at [bp-4]"
+    },
+    {
+     "cd": "1A653",
+     "floppy": "1A42D",
+     "role": "i += 1"
+    },
+    {
+     "cd": "1A656",
+     "floppy": "1A430",
+     "role": "loop while i < 9"
+    },
+    {
+     "cd": "1A65A",
+     "floppy": "1A434",
+     "role": "jge exit"
+    }
+   ],
+   "variables": [],
+   "non_readers": [],
+   "direct_writes": [],
+   "extent_basis": "index-established: the link of slot i, bytes by map-cache slot i = 0..8 (loop [bp-4] from 0 while < 9, identical bytes)",
+   "limits": [
+    "Values index further tables (links 0..3); their consumers are outside this table."
+   ],
+   "mutability": "no direct-displacement write in either image (linear decode); no pointer-walk write in the declared routines; runtime writes observed on the connected routes are reported separately"
+  },
+  {
+   "id": "map_cache_other_slot",
+   "cd_offset": "4C15",
+   "floppy_offset": "4ECD",
+   "size": 9,
+   "cd_base": "4C15",
+   "floppy_base": "4ECD",
+   "element": {
+    "width": 1,
+    "signed": false,
+    "count": 9,
+    "stride": 1
+   },
+   "index": {
+    "min": 0,
+    "max": 8
+   },
+   "routines": [
+    {
+     "cd": "19E82",
+     "floppy": "19C57"
+    }
+   ],
+   "readers": [
+    {
+     "cd": "1A62C",
+     "floppy": "1A406"
+    }
+   ],
+   "bounds": [
+    {
+     "cd": "1A0CE",
+     "floppy": "19EA8",
+     "role": "i = 0 (xor ax,ax)"
+    },
+    {
+     "cd": "1A0D0",
+     "floppy": "19EAA",
+     "role": "i stored at [bp-4]"
+    },
+    {
+     "cd": "1A653",
+     "floppy": "1A42D",
+     "role": "i += 1"
+    },
+    {
+     "cd": "1A656",
+     "floppy": "1A430",
+     "role": "loop while i < 9"
+    },
+    {
+     "cd": "1A65A",
+     "floppy": "1A434",
+     "role": "jge exit"
+    }
+   ],
+   "variables": [],
+   "non_readers": [],
+   "direct_writes": [],
+   "extent_basis": "index-established: the other slot, bytes by map-cache slot i = 0..8 (loop [bp-4] from 0 while < 9, identical bytes)",
+   "limits": [
+    "Values index further tables (links 0..3); their consumers are outside this table."
+   ],
+   "mutability": "no direct-displacement write in either image (linear decode); no pointer-walk write in the declared routines; runtime writes observed on the connected routes are reported separately"
+  },
+  {
+   "id": "map_cache_other_link",
+   "cd_offset": "4C1E",
+   "floppy_offset": "4ED6",
+   "size": 9,
+   "cd_base": "4C1E",
+   "floppy_base": "4ED6",
+   "element": {
+    "width": 1,
+    "signed": false,
+    "count": 9,
+    "stride": 1
+   },
+   "index": {
+    "min": 0,
+    "max": 8
+   },
+   "routines": [
+    {
+     "cd": "19E82",
+     "floppy": "19C57"
+    }
+   ],
+   "readers": [
+    {
+     "cd": "1A637",
+     "floppy": "1A411"
+    }
+   ],
+   "bounds": [
+    {
+     "cd": "1A0CE",
+     "floppy": "19EA8",
+     "role": "i = 0 (xor ax,ax)"
+    },
+    {
+     "cd": "1A0D0",
+     "floppy": "19EAA",
+     "role": "i stored at [bp-4]"
+    },
+    {
+     "cd": "1A653",
+     "floppy": "1A42D",
+     "role": "i += 1"
+    },
+    {
+     "cd": "1A656",
+     "floppy": "1A430",
+     "role": "loop while i < 9"
+    },
+    {
+     "cd": "1A65A",
+     "floppy": "1A434",
+     "role": "jge exit"
+    }
+   ],
+   "variables": [],
+   "non_readers": [
+    {
+     "cd": "14C43",
+     "role": "mov ax,4C25: near code offset 14C25 (a procedure entry in CS 0) passed as a callback; floppy 14C2B passes 4C0D (its aligned entry 14C0D)"
+    },
+    {
+     "cd": "14C67",
+     "role": "as 14C43 (floppy 14C4F)"
+    }
+   ],
+   "direct_writes": [],
+   "extent_basis": "index-established: the other link, bytes by map-cache slot i = 0..8 (loop [bp-4] from 0 while < 9, identical bytes)",
+   "limits": [
+    "Values index further tables (links 0..3); their consumers are outside this table."
+   ],
+   "mutability": "no direct-displacement write in either image (linear decode); no pointer-walk write in the declared routines; runtime writes observed on the connected routes are reported separately"
+  },
+  {
+   "id": "object_poses",
+   "cd_offset": "4C27",
+   "floppy_offset": "4EDF",
+   "size": 16,
+   "cd_base": "4C27",
+   "floppy_base": "4EDF",
+   "element": {
+    "width": 1,
+    "signed": false,
+    "count": 16,
+    "stride": 1
+   },
+   "index": {
+    "min": 0,
+    "max": 15
+   },
+   "routines": [
+    {
+     "cd": "1B503",
+     "floppy": "1B2DE"
+    }
+   ],
+   "readers": [
+    {
+     "cd": "1B648",
+     "floppy": "1B426"
+    },
+    {
+     "cd": "1B678",
+     "floppy": "1B456"
+    },
+    {
+     "cd": "1B6A8",
+     "floppy": "1B486"
+    },
+    {
+     "cd": "1B6D6",
+     "floppy": "1B4B4"
+    }
+   ],
+   "bounds": [
+    {
+     "cd": "1B640",
+     "floppy": "1B41E",
+     "role": "object facing x 4 (shl ax,2)"
+    },
+    {
+     "cd": "1B643",
+     "floppy": "1B421",
+     "role": "+ party facing [bp-10h]"
+    },
+    {
+     "cd": "1B599",
+     "floppy": "1B374",
+     "role": "party facing byte",
+     "ds": {
+      "cd": "ED96",
+      "floppy": "F09E"
+     }
+    }
+   ],
+   "variables": [],
+   "non_readers": [],
+   "direct_writes": [],
+   "extent_basis": "index-established for the enumerated sources: 4 x object facing + party facing, object facing 0..3 in every initial .mob of both editions, party facing 0..3 by its immediate writers and `and 3`",
+   "limits": [
+    "Party facing register-sourced writers (events, saves) are not traced; floppy has one more immediate writer (360CA mov 1).",
+    "Object facing comes from map resources (census of initial state templates), not code."
+   ],
+   "mutability": "no direct-displacement write in either image (linear decode); no pointer-walk write in the declared routines; runtime writes observed on the connected routes are reported separately"
+  },
+  {
+   "id": "hit_effect_records",
+   "cd_offset": "4D5C",
+   "floppy_offset": "5014",
+   "size": 6,
+   "cd_base": "4D5C",
+   "floppy_base": "5014",
+   "element": {
+    "width": 2,
+    "signed": false,
+    "count": 3,
+    "stride": 2
+   },
+   "index": {
+    "min": 0,
+    "max": 4
+   },
+   "routines": [
+    {
+     "cd": "1B503",
+     "floppy": "1B2DE"
+    }
+   ],
+   "readers": [
+    {
+     "cd": "1BBEB",
+     "floppy": "1B9C9"
+    }
+   ],
+   "bounds": [
+    {
+     "cd": "1BBE6",
+     "floppy": "1B9C4",
+     "role": "slot counter 2i = 0"
+    },
+    {
+     "cd": "1BDC4",
+     "floppy": "1BBA2",
+     "role": "walk += 2 (di)"
+    },
+    {
+     "cd": "1BDCC",
+     "floppy": "1BBAA",
+     "role": "loop while 2i != 6"
+    }
+   ],
+   "variables": [],
+   "non_readers": [],
+   "direct_writes": [],
+   "extent_basis": "index-established: indoor hit slots 0..2, words walked by DI from the base (+2 per slot, loop 2i < 6)",
+   "limits": [],
+   "mutability": "no direct-displacement write in either image (linear decode); no pointer-walk write in the declared routines; runtime writes observed on the connected routes are reported separately"
+  },
+  {
+   "id": "outdoor_hit_effect_records",
+   "cd_offset": "4D76",
+   "floppy_offset": "502E",
+   "size": 6,
+   "cd_base": "4D76",
+   "floppy_base": "502E",
+   "element": {
+    "width": 2,
+    "signed": false,
+    "count": 3,
+    "stride": 2
+   },
+   "index": {
+    "min": 0,
+    "max": 4
+   },
+   "routines": [
+    {
+     "cd": "1B503",
+     "floppy": "1B2DE"
+    }
+   ],
+   "readers": [
+    {
+     "cd": "1B7E1",
+     "floppy": "1B5BF"
+    }
+   ],
+   "bounds": [
+    {
+     "cd": "1B7DC",
+     "floppy": "1B5BA",
+     "role": "slot counter 2i = 0"
+    },
+    {
+     "cd": "1B99B",
+     "floppy": "1B779",
+     "role": "walk += 2 (di)"
+    },
+    {
+     "cd": "1B9A3",
+     "floppy": "1B781",
+     "role": "loop while 2i != 6"
+    }
+   ],
+   "variables": [],
+   "non_readers": [],
+   "direct_writes": [],
+   "extent_basis": "index-established: outdoor hit slots 0..2, words walked by DI from the base (+2 per slot, loop 2i < 6)",
+   "limits": [],
+   "mutability": "no direct-displacement write in either image (linear decode); no pointer-walk write in the declared routines; runtime writes observed on the connected routes are reported separately"
+  },
+  {
+   "id": "hit_effect_x",
+   "cd_offset": "4D62",
+   "floppy_offset": "501A",
+   "size": 12,
+   "cd_base": "4D62",
+   "floppy_base": "501A",
+   "element": {
+    "width": 2,
+    "signed": false,
+    "count": 6,
+    "stride": 2
+   },
+   "index": {
+    "min": 0,
+    "max": 10
+   },
+   "routines": [
+    {
+     "cd": "1B503",
+     "floppy": "1B2DE"
+    }
+   ],
+   "readers": [
+    {
+     "cd": "1B848",
+     "floppy": "1B626"
+    },
+    {
+     "cd": "1B900",
+     "floppy": "1B6DE"
+    },
+    {
+     "cd": "1BC71",
+     "floppy": "1BA4F"
+    },
+    {
+     "cd": "1BD29",
+     "floppy": "1BB07"
+    }
+   ],
+   "bounds": [
+    {
+     "cd": "1B7E4",
+     "floppy": "1B5C2",
+     "role": "4i = 0 (outdoor)"
+    },
+    {
+     "cd": "1B99E",
+     "floppy": "1B77C",
+     "role": "4i += 4"
+    },
+    {
+     "cd": "1B9A3",
+     "floppy": "1B781",
+     "role": "loop 2i != 6"
+    },
+    {
+     "cd": "1B82A",
+     "floppy": "1B608",
+     "role": "choice 1"
+    },
+    {
+     "cd": "1B82F",
+     "floppy": "1B60D",
+     "role": "choice 0"
+    },
+    {
+     "cd": "1B844",
+     "floppy": "1B622",
+     "role": "choice x 2"
+    },
+    {
+     "cd": "1BBEE",
+     "floppy": "1B9CC",
+     "role": "4i = 0 (indoor)"
+    },
+    {
+     "cd": "1BDC7",
+     "floppy": "1BBA5",
+     "role": "4i += 4"
+    },
+    {
+     "cd": "1BDCC",
+     "floppy": "1BBAA",
+     "role": "loop 2i != 6"
+    },
+    {
+     "cd": "1BC53",
+     "floppy": "1BA31",
+     "role": "choice 1"
+    },
+    {
+     "cd": "1BC58",
+     "floppy": "1BA36",
+     "role": "choice 0"
+    },
+    {
+     "cd": "1BC6D",
+     "floppy": "1BA4B",
+     "role": "choice x 2"
+    }
+   ],
+   "variables": [],
+   "non_readers": [],
+   "direct_writes": [],
+   "extent_basis": "index-established: words by 4 x slot (0..2) + 2 x choice (0/1)",
+   "limits": [],
+   "mutability": "no direct-displacement write in either image (linear decode); no pointer-walk write in the declared routines; runtime writes observed on the connected routes are reported separately"
+  },
+  {
+   "id": "hit_element_x_offset",
+   "cd_offset": "4D6E",
+   "floppy_offset": "5026",
+   "size": 6,
+   "cd_base": "4D6E",
+   "floppy_base": "5026",
+   "element": {
+    "width": 2,
+    "signed": false,
+    "count": 3,
+    "stride": 2
+   },
+   "index": {
+    "min": 0,
+    "max": 4
+   },
+   "routines": [
+    {
+     "cd": "1B503",
+     "floppy": "1B2DE"
+    }
+   ],
+   "readers": [
+    {
+     "cd": "1B907",
+     "floppy": "1B6E5"
+    },
+    {
+     "cd": "1BD30",
+     "floppy": "1BB0E"
+    }
+   ],
+   "bounds": [
+    {
+     "cd": "1B7DC",
+     "floppy": "1B5BA",
+     "role": "2i = 0 (outdoor)"
+    },
+    {
+     "cd": "1B997",
+     "floppy": "1B775",
+     "role": "2i += 2"
+    },
+    {
+     "cd": "1B9A3",
+     "floppy": "1B781",
+     "role": "loop 2i != 6"
+    },
+    {
+     "cd": "1BBE6",
+     "floppy": "1B9C4",
+     "role": "2i = 0 (indoor)"
+    },
+    {
+     "cd": "1BDC0",
+     "floppy": "1BB9E",
+     "role": "2i += 2"
+    },
+    {
+     "cd": "1BDCC",
+     "floppy": "1BBAA",
+     "role": "loop 2i != 6"
+    }
+   ],
+   "variables": [],
+   "non_readers": [],
+   "direct_writes": [],
+   "extent_basis": "index-established: words by 2 x slot (0..2)",
+   "limits": [],
+   "mutability": "no direct-displacement write in either image (linear decode); no pointer-walk write in the declared routines; runtime writes observed on the connected routes are reported separately"
+  },
+  {
+   "id": "object_view_x",
+   "cd_offset": "4FE6",
+   "floppy_offset": "529E",
+   "size": 48,
+   "cd_base": "4FE6",
+   "floppy_base": "529E",
+   "element": {
+    "width": 2,
+    "signed": false,
+    "count": 24,
+    "stride": 2
+   },
+   "index": {
+    "min": 0,
+    "max": 24
+   },
+   "routines": [
+    {
+     "cd": "20011",
+     "floppy": "1FDE7"
+    }
+   ],
+   "readers": [
+    {
+     "cd": "20144",
+     "floppy": "1FF1A"
+    },
+    {
+     "cd": "201C5",
+     "floppy": "1FF9B"
+    },
+    {
+     "cd": "20275",
+     "floppy": "2004E"
+    },
+    {
+     "cd": "20325",
+     "floppy": "20101"
+    },
+    {
+     "cd": "203A6",
+     "floppy": "20182"
+    },
+    {
+     "cd": "2045F",
+     "floppy": "2023E"
+    },
+    {
+     "cd": "20518",
+     "floppy": "202FA"
+    },
+    {
+     "cd": "2059F",
+     "floppy": "20381"
+    },
+    {
+     "cd": "20661",
+     "floppy": "20446"
+    },
+    {
+     "cd": "20729",
+     "floppy": "20511"
+    },
+    {
+     "cd": "207EB",
+     "floppy": "205D6"
+    },
+    {
+     "cd": "208B3",
+     "floppy": "206A1"
+    }
+   ],
+   "bounds": [
+    {
+     "cd": "200E0",
+     "floppy": "1FEB6",
+     "role": "row 1 (Darkside sprite 2Fh)"
+    },
+    {
+     "cd": "200E5",
+     "floppy": "1FEBB",
+     "role": "row 0"
+    },
+    {
+     "cd": "200F5",
+     "floppy": "1FECB",
+     "role": "row 1 (Clouds sprite 71h)"
+    },
+    {
+     "cd": "200FA",
+     "floppy": "1FED0",
+     "role": "row 0"
+    },
+    {
+     "cd": "2013B",
+     "floppy": "1FF11",
+     "role": "row x 18h"
+    },
+    {
+     "cd": "2013E",
+     "floppy": "1FF14",
+     "role": "imul"
+    }
+   ],
+   "variables": [],
+   "non_readers": [],
+   "direct_writes": [],
+   "extent_basis": "index-established: two rows (bx = 18h x (sprite is 2Fh/71h)) of twelve view positions, readers at +0..+22 step 2",
+   "limits": [],
+   "mutability": "no direct-displacement write in either image (linear decode); no pointer-walk write in the declared routines; runtime writes observed on the connected routes are reported separately"
+  },
+  {
+   "id": "object_view_y",
+   "cd_offset": "5016",
+   "floppy_offset": "52CE",
+   "size": 48,
+   "cd_base": "5016",
+   "floppy_base": "52CE",
+   "element": {
+    "width": 2,
+    "signed": false,
+    "count": 24,
+    "stride": 2
+   },
+   "index": {
+    "min": 0,
+    "max": 24
+   },
+   "routines": [
+    {
+     "cd": "20011",
+     "floppy": "1FDE7"
+    },
+    {
+     "cd": "219E4",
+     "floppy": "217D8",
+     "callers": [
+      "17A13",
+      "1B9B1"
+     ]
+    }
+   ],
+   "readers": [
+    {
+     "cd": "2014D",
+     "floppy": "1FF23"
+    },
+    {
+     "cd": "201CE",
+     "floppy": "1FFA4"
+    },
+    {
+     "cd": "2027E",
+     "floppy": "20057"
+    },
+    {
+     "cd": "2032E",
+     "floppy": "2010A"
+    },
+    {
+     "cd": "203AF",
+     "floppy": "2018B"
+    },
+    {
+     "cd": "20468",
+     "floppy": "20247"
+    },
+    {
+     "cd": "20521",
+     "floppy": "20303"
+    },
+    {
+     "cd": "205A8",
+     "floppy": "2038A"
+    },
+    {
+     "cd": "2066A",
+     "floppy": "2044F"
+    },
+    {
+     "cd": "20732",
+     "floppy": "2051A"
+    },
+    {
+     "cd": "207F4",
+     "floppy": "205DF"
+    },
+    {
+     "cd": "208BC",
+     "floppy": "206AA"
+    },
+    {
+     "cd": "21AE8",
+     "floppy": "218DC"
+    },
+    {
+     "cd": "21B63",
+     "floppy": "21957"
+    },
+    {
+     "cd": "21BD8",
+     "floppy": "219CC"
+    },
+    {
+     "cd": "21C4D",
+     "floppy": "21A41"
+    },
+    {
+     "cd": "21CC2",
+     "floppy": "21AB6"
+    },
+    {
+     "cd": "21D37",
+     "floppy": "21B2B"
+    },
+    {
+     "cd": "21DAC",
+     "floppy": "21BA0"
+    },
+    {
+     "cd": "21E21",
+     "floppy": "21C15"
+    },
+    {
+     "cd": "21E96",
+     "floppy": "21C8A"
+    },
+    {
+     "cd": "21F0B",
+     "floppy": "21CFF"
+    },
+    {
+     "cd": "21F80",
+     "floppy": "21D74"
+    },
+    {
+     "cd": "21FF5",
+     "floppy": "21DE9"
+    }
+   ],
+   "bounds": [
+    {
+     "cd": "200E0",
+     "floppy": "1FEB6",
+     "role": "row 1 (Darkside sprite 2Fh)"
+    },
+    {
+     "cd": "200E5",
+     "floppy": "1FEBB",
+     "role": "row 0"
+    },
+    {
+     "cd": "200F5",
+     "floppy": "1FECB",
+     "role": "row 1 (Clouds sprite 71h)"
+    },
+    {
+     "cd": "200FA",
+     "floppy": "1FED0",
+     "role": "row 0"
+    },
+    {
+     "cd": "2013B",
+     "floppy": "1FF11",
+     "role": "row x 18h"
+    },
+    {
+     "cd": "2013E",
+     "floppy": "1FF14",
+     "role": "imul"
+    },
+    {
+     "cd": "21A7B",
+     "floppy": "2186F",
+     "role": "outdoor row 1 (2Fh)"
+    },
+    {
+     "cd": "21A80",
+     "floppy": "21874",
+     "role": "row 0"
+    },
+    {
+     "cd": "21A90",
+     "floppy": "21884",
+     "role": "outdoor row 1 (71h)"
+    },
+    {
+     "cd": "21A95",
+     "floppy": "21889",
+     "role": "row 0"
+    },
+    {
+     "cd": "21AD6",
+     "floppy": "218CA",
+     "role": "row x 18h"
+    },
+    {
+     "cd": "21AD9",
+     "floppy": "218CD",
+     "role": "imul"
+    }
+   ],
+   "variables": [],
+   "non_readers": [
+    {
+     "cd": "1D7A5",
+     "role": "linear-decode artefact: bytes 68 33 50 inside a code-segment word table (33xx words), not reached by the static descent census"
+    }
+   ],
+   "direct_writes": [],
+   "extent_basis": "index-established: two rows (bx = 18h x (sprite is 2Fh/71h)) of twelve view positions, readers at +0..+22 step 2",
+   "limits": [],
+   "mutability": "no direct-displacement write in either image (linear decode); no pointer-walk write in the declared routines; runtime writes observed on the connected routes are reported separately"
+  },
+  {
+   "id": "outdoor_object_view_x",
+   "cd_offset": "5046",
+   "floppy_offset": "52FE",
+   "size": 48,
+   "cd_base": "5046",
+   "floppy_base": "52FE",
+   "element": {
+    "width": 2,
+    "signed": false,
+    "count": 24,
+    "stride": 2
+   },
+   "index": {
+    "min": 0,
+    "max": 24
+   },
+   "routines": [
+    {
+     "cd": "219E4",
+     "floppy": "217D8",
+     "callers": [
+      "17A13",
+      "1B9B1"
+     ]
+    }
+   ],
+   "readers": [
+    {
+     "cd": "21ADF",
+     "floppy": "218D3"
+    },
+    {
+     "cd": "21B5A",
+     "floppy": "2194E"
+    },
+    {
+     "cd": "21BCF",
+     "floppy": "219C3"
+    },
+    {
+     "cd": "21C44",
+     "floppy": "21A38"
+    },
+    {
+     "cd": "21CB9",
+     "floppy": "21AAD"
+    },
+    {
+     "cd": "21D2E",
+     "floppy": "21B22"
+    },
+    {
+     "cd": "21DA3",
+     "floppy": "21B97"
+    },
+    {
+     "cd": "21E18",
+     "floppy": "21C0C"
+    },
+    {
+     "cd": "21E8D",
+     "floppy": "21C81"
+    },
+    {
+     "cd": "21F02",
+     "floppy": "21CF6"
+    },
+    {
+     "cd": "21F77",
+     "floppy": "21D6B"
+    },
+    {
+     "cd": "21FEC",
+     "floppy": "21DE0"
+    }
+   ],
+   "bounds": [
+    {
+     "cd": "21A7B",
+     "floppy": "2186F",
+     "role": "outdoor row 1 (2Fh)"
+    },
+    {
+     "cd": "21A80",
+     "floppy": "21874",
+     "role": "row 0"
+    },
+    {
+     "cd": "21A90",
+     "floppy": "21884",
+     "role": "outdoor row 1 (71h)"
+    },
+    {
+     "cd": "21A95",
+     "floppy": "21889",
+     "role": "row 0"
+    },
+    {
+     "cd": "21AD6",
+     "floppy": "218CA",
+     "role": "row x 18h"
+    },
+    {
+     "cd": "21AD9",
+     "floppy": "218CD",
+     "role": "imul"
+    }
+   ],
+   "variables": [],
+   "non_readers": [],
+   "direct_writes": [],
+   "extent_basis": "index-established: two rows (bx = 18h x (sprite is 2Fh/71h)) of twelve view positions, readers at +0..+22 step 2",
+   "limits": [],
+   "mutability": "no direct-displacement write in either image (linear decode); no pointer-walk write in the declared routines; runtime writes observed on the connected routes are reported separately"
+  },
+  {
+   "id": "p27B6",
+   "cd_offset": "27B6",
+   "floppy_offset": "27A8",
+   "size": 8,
+   "cd_base": "27B2",
+   "floppy_base": "27A4",
+   "element": {
+    "width": 2,
+    "signed": false,
+    "kind": "far_pointer",
+    "count": 2,
+    "stride": 4
+   },
+   "index": {
+    "min": 4,
+    "max": 8
+   },
+   "routines": [
+    {
+     "cd": "39B7F",
+     "floppy": "395DA"
+    }
+   ],
+   "readers": [
+    {
+     "cd": "39BBA",
+     "floppy": "39615"
+    },
+    {
+     "cd": "39BB6",
+     "floppy": "39611"
+    }
+   ],
+   "bounds": [
+    {
+     "cd": "39BB0",
+     "floppy": "3960B",
+     "role": "bx = the reason parameter [bp+8]"
+    },
+    {
+     "cd": "39BB3",
+     "floppy": "3960E",
+     "role": "x 4 (shl bx,2)"
+    },
+    {
+     "cd": "39C57",
+     "floppy": "396B2",
+     "role": "cost check 39C16: reason 1 (mov ax,1)",
+     "own_routine": true
+    },
+    {
+     "cd": "39C6D",
+     "floppy": "396C8",
+     "role": "cost check 39C16: reason 2 (mov ax,2)",
+     "own_routine": true
+    },
+    {
+     "cd": "39C85",
+     "floppy": "396E0",
+     "role": "cost check 39C16: 0 = can pay (xor ax,ax)",
+     "own_routine": true
+    },
+    {
+     "cd": "3DBC3",
+     "floppy": "3D612",
+     "role": "the check result kept in dx",
+     "own_routine": true
+    },
+    {
+     "cd": "3DBC5",
+     "floppy": "3D614",
+     "role": "result tested",
+     "own_routine": true
+    },
+    {
+     "cd": "3DBC7",
+     "floppy": "3D616",
+     "role": "result 0 does not refuse",
+     "own_routine": true
+    },
+    {
+     "cd": "3E083",
+     "floppy": "3DAD2",
+     "role": "je to the push of the reason",
+     "own_routine": true
+    },
+    {
+     "cd": "3E088",
+     "floppy": "3DAD7",
+     "role": "push dx: the reason as [bp+8]",
+     "own_routine": true
+    },
+    {
+     "cd": "3E0A0",
+     "floppy": "3DAEF",
+     "role": "push ax: the spell as [bp+6]",
+     "own_routine": true
+    }
+   ],
+   "variables": [],
+   "non_readers": [],
+   "direct_writes": [],
+   "extent_basis": "index-established: far pointers by 4 x the refusal reason at the virtual base 27B2/27A4; reasons {1, 2} are the cost check 39C16's only nonzero returns (0 skips the refusal), carried in dx to the only call of 39B7F",
+   "limits": [
+    "The reason chosen depends on the caster's points/gems and the spell costs (data), not traced."
+   ],
+   "mutability": "no direct-displacement write in either image (linear decode); no pointer-walk write in the declared routines; runtime writes observed on the connected routes are reported separately",
+   "calls": [
+    {
+     "cd": "3DBBB",
+     "floppy": "3D60A",
+     "target_cd": "39C16",
+     "target_floppy": "39671",
+     "role": "the cost check producing the reason"
+    }
+   ],
+   "transfer_sites": [
+    {
+     "cd": "39B7F",
+     "floppy": "395DA",
+     "sites": [
+      {
+       "cd": "3E0A1",
+       "floppy": "3DAF0"
+      }
+     ],
+     "role": "the only call of the refusal"
+    },
+    {
+     "cd": "3E07F",
+     "floppy": "3DACE",
+     "sites": [
+      {
+       "cd": "3DBC9",
+       "floppy": "3D618"
+      }
+     ],
+     "role": "the refusal branch (dx unchanged)"
+    },
+    {
+     "cd": "3E088",
+     "floppy": "3DAD7",
+     "sites": [
+      {
+       "cd": "3E083",
+       "floppy": "3DAD2"
+      }
+     ],
+     "role": "the reason push"
+    }
+   ]
+  },
+  {
+   "id": "p283E",
+   "cd_offset": "283E",
+   "floppy_offset": "2830",
+   "size": 28,
+   "cd_base": "283E",
+   "floppy_base": "2830",
+   "element": {
+    "width": 2,
+    "signed": false,
+    "kind": "far_pointer",
+    "count": 7,
+    "stride": 4
+   },
+   "index": {
+    "min": 0,
+    "max": 24
+   },
+   "routines": [
+    {
+     "cd": "3BAEE",
+     "floppy": "3B53D"
+    }
+   ],
+   "readers": [
+    {
+     "cd": "3BBBA",
+     "floppy": "3B609"
+    },
+    {
+     "cd": "3BBB6",
+     "floppy": "3B605"
+    }
+   ],
+   "bounds": [
+    {
+     "cd": "3BBB0",
+     "floppy": "3B5FF",
+     "role": "bx = the action parameter [bp+0Ah]"
+    },
+    {
+     "cd": "3BBB3",
+     "floppy": "3B602",
+     "role": "x 4 (shl bx,2)"
+    },
+    {
+     "cd": "45B87",
+     "floppy": "455D0",
+     "role": "action 0 (xor si,si)",
+     "own_routine": true
+    },
+    {
+     "cd": "45CB4",
+     "floppy": "456FD",
+     "role": "action 4",
+     "own_routine": true
+    },
+    {
+     "cd": "45CD1",
+     "floppy": "4571A",
+     "role": "action 5",
+     "own_routine": true
+    },
+    {
+     "cd": "45CD6",
+     "floppy": "4571F",
+     "role": "action 1",
+     "own_routine": true
+    },
+    {
+     "cd": "45CE4",
+     "floppy": "4572D",
+     "role": "action 6",
+     "own_routine": true
+    },
+    {
+     "cd": "45CFB",
+     "floppy": "45744",
+     "role": "action 2",
+     "own_routine": true
+    },
+    {
+     "cd": "45D09",
+     "floppy": "45752",
+     "role": "action 3 (falls into 45D0C)",
+     "own_routine": true
+    },
+    {
+     "cd": "45D15",
+     "floppy": "4575E",
+     "role": "push si: the action as [bp+0Ah]",
+     "own_routine": true
+    }
+   ],
+   "variables": [],
+   "non_readers": [],
+   "direct_writes": [],
+   "extent_basis": "index-established: far pointers by 4 x the item action at 283E/2830; the action is si of the item dialog 44F92, one of seven constant writers 0..6 each directly before the only branches into 45D0C (push si, the only call of 3BAEE at 45D1C); the key jump table targets are checked",
+   "limits": [
+    "Which action a key selects is the dialog state (data); only the value set 0..6 is established."
+   ],
+   "mutability": "no direct-displacement write in either image (linear decode); no pointer-walk write in the declared routines; runtime writes observed on the connected routes are reported separately",
+   "transfer_sites": [
+    {
+     "cd": "3BAEE",
+     "floppy": "3B53D",
+     "sites": [
+      {
+       "cd": "45D1C",
+       "floppy": "45765"
+      }
+     ],
+     "role": "the only call of the action prompt"
+    },
+    {
+     "cd": "45D0C",
+     "floppy": "45755",
+     "sites": [
+      {
+       "cd": "45B89",
+       "floppy": "455D2"
+      },
+      {
+       "cd": "45CB7",
+       "floppy": "45700"
+      },
+      {
+       "cd": "45CD4",
+       "floppy": "4571D"
+      },
+      {
+       "cd": "45CD9",
+       "floppy": "45722"
+      },
+      {
+       "cd": "45CE7",
+       "floppy": "45730"
+      },
+      {
+       "cd": "45CFE",
+       "floppy": "45747"
+      }
+     ],
+     "role": "each right after an si writer"
+    },
+    {
+     "cd": "45B89",
+     "floppy": "455D2",
+     "sites": [],
+     "role": "no branch between writer 0 and its jump"
+    },
+    {
+     "cd": "45CB7",
+     "floppy": "45700",
+     "sites": [],
+     "role": "no branch between writer 4 and its jump"
+    },
+    {
+     "cd": "45CD4",
+     "floppy": "4571D",
+     "sites": [],
+     "role": "no branch between writer 5 and its jump"
+    },
+    {
+     "cd": "45CD9",
+     "floppy": "45722",
+     "sites": [],
+     "role": "no branch between writer 1 and its jump"
+    },
+    {
+     "cd": "45CE7",
+     "floppy": "45730",
+     "sites": [],
+     "role": "no branch between writer 6 and its jump"
+    },
+    {
+     "cd": "45CFE",
+     "floppy": "45747",
+     "sites": [],
+     "role": "no branch between writer 2 and its jump"
+    }
+   ],
+   "jump_tables": [
+    {
+     "cd": "45B82",
+     "floppy": "455CB",
+     "count": 10,
+     "role": "the item dialog keys 1..10 (bx = key - 1)",
+     "targets": [
+      [
+       "45B87",
+       "455D0"
+      ],
+      [
+       "45B8C",
+       "455D5"
+      ],
+      [
+       "45B95",
+       "455DE"
+      ],
+      [
+       "45B95",
+       "455DE"
+      ],
+      [
+       "45B95",
+       "455DE"
+      ],
+      [
+       "45B95",
+       "455DE"
+      ],
+      [
+       "45B95",
+       "455DE"
+      ],
+      [
+       "45B95",
+       "455DE"
+      ],
+      [
+       "45B92",
+       "455DB"
+      ],
+      [
+       "45B8F",
+       "455D8"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "p2892",
+   "cd_offset": "2892",
+   "floppy_offset": "2884",
+   "size": 28,
+   "cd_base": "2896",
+   "floppy_base": "2888",
+   "element": {
+    "width": 2,
+    "signed": false,
+    "kind": "far_pointer",
+    "count": 6,
+    "stride": 4
+   },
+   "index": {
+    "min": 0,
+    "max": 20
+   },
+   "routines": [
+    {
+     "cd": "3C96E",
+     "floppy": "3C3BE",
+     "cd_first": "3C96F"
+    }
+   ],
+   "readers": [
+    {
+     "cd": "3CBF7",
+     "floppy": "3C646"
+    },
+    {
+     "cd": "3CBF3",
+     "floppy": "3C642"
+    },
+    {
+     "cd": "3CD11",
+     "floppy": "3C760"
+    },
+    {
+     "cd": "3CD0D",
+     "floppy": "3C75C"
+    },
+    {
+     "cd": "3CE44",
+     "floppy": "3C893"
+    },
+    {
+     "cd": "3CE40",
+     "floppy": "3C88F"
+    }
+   ],
+   "bounds": [
+    {
+     "cd": "3CBED",
+     "floppy": "3C63C",
+     "role": "category (cwde)"
+    },
+    {
+     "cd": "3CBEE",
+     "floppy": "3C63D",
+     "role": "x 4"
+    },
+    {
+     "cd": "3CBF1",
+     "floppy": "3C640",
+     "role": "bx"
+    },
+    {
+     "cd": "3CBB5",
+     "floppy": "3C604",
+     "role": "material below 24h"
+    },
+    {
+     "cd": "3CBDF",
+     "floppy": "3C62E",
+     "role": "the same material byte"
+    },
+    {
+     "cd": "3CBE6",
+     "floppy": "3C635",
+     "role": "pushed to 2A26D"
+    },
+    {
+     "cd": "2A271",
+     "floppy": "2A072",
+     "role": "2A26D: index 0 (xor si,si)",
+     "own_routine": true
+    },
+    {
+     "cd": "2A27B",
+     "floppy": "2A07C",
+     "role": "table offset 0",
+     "own_routine": true
+    },
+    {
+     "cd": "2A28E",
+     "floppy": "2A08F",
+     "role": "table byte >= material ends",
+     "own_routine": true
+    },
+    {
+     "cd": "2A291",
+     "floppy": "2A092",
+     "role": "jl: next",
+     "own_routine": true
+    },
+    {
+     "cd": "2A293",
+     "floppy": "2A094",
+     "role": "returns the index",
+     "own_routine": true
+    },
+    {
+     "cd": "2A297",
+     "floppy": "2A098",
+     "role": "inc si",
+     "own_routine": true
+    },
+    {
+     "cd": "3CCCB",
+     "floppy": "3C71A",
+     "role": "resistance loop: category 0"
+    },
+    {
+     "cd": "3CCFB",
+     "floppy": "3C74A",
+     "role": "inc"
+    },
+    {
+     "cd": "3CCFE",
+     "floppy": "3C74D",
+     "role": "while < 5"
+    },
+    {
+     "cd": "3CD02",
+     "floppy": "3C751",
+     "role": "jl"
+    },
+    {
+     "cd": "3CD04",
+     "floppy": "3C753",
+     "role": "category byte"
+    },
+    {
+     "cd": "3CD07",
+     "floppy": "3C756",
+     "role": "cwde"
+    },
+    {
+     "cd": "3CD08",
+     "floppy": "3C757",
+     "role": "x 4"
+    },
+    {
+     "cd": "3CD0B",
+     "floppy": "3C75A",
+     "role": "bx"
+    },
+    {
+     "cd": "3CDFE",
+     "floppy": "3C84D",
+     "role": "second loop: category 0"
+    },
+    {
+     "cd": "3CE2E",
+     "floppy": "3C87D",
+     "role": "inc"
+    },
+    {
+     "cd": "3CE31",
+     "floppy": "3C880",
+     "role": "while < 5"
+    },
+    {
+     "cd": "3CE35",
+     "floppy": "3C884",
+     "role": "jl"
+    },
+    {
+     "cd": "3CE37",
+     "floppy": "3C886",
+     "role": "category byte"
+    },
+    {
+     "cd": "3CE3A",
+     "floppy": "3C889",
+     "role": "cwde"
+    },
+    {
+     "cd": "3CE3B",
+     "floppy": "3C88A",
+     "role": "x 4"
+    },
+    {
+     "cd": "3CE3E",
+     "floppy": "3C88D",
+     "role": "bx"
+    }
+   ],
+   "variables": [],
+   "non_readers": [],
+   "direct_writes": [],
+   "extent_basis": "established 2896..28AD (24 of 28 bytes): far pointers by 4 x the element category at the virtual base 2896/2888; categories 0..5: two loops [bp-1] = 0.. while < 5, and 2A26D's first index whose far-table byte >= the material (table 08 0F 14 19 21 24 in both, material < 24h at 3CBB5)",
+   "limits": [
+    "Slot 0 (2892/2884, a pointer to the pooled empty string) has no reader in either image (category -1 is never produced): compared by CD partition only."
+   ],
+   "mutability": "no direct-displacement write in either image (linear decode); no pointer-walk write in the declared routines; runtime writes observed on the connected routes are reported separately",
+   "established_offset": "2896",
+   "established_size": 24,
+   "calls": [
+    {
+     "cd": "3CBE7",
+     "floppy": "3C636",
+     "target_cd": "2A26D",
+     "target_floppy": "2A06E",
+     "role": "the weapon element category"
+    }
+   ],
+   "segment_tables": [
+    {
+     "cd": "2A278",
+     "floppy": "2A079",
+     "hex": "080f14192124",
+     "role": "element category limits (entry 5 = 24h, the material limit)"
+    }
+   ],
+   "transfer_sites": [
+    {
+     "cd": "3CD04",
+     "floppy": "3C753",
+     "sites": [
+      {
+       "cd": "3CCF9",
+       "floppy": "3C748"
+      }
+     ],
+     "role": "loop exit (category < 5)"
+    },
+    {
+     "cd": "3CCCF",
+     "floppy": "3C71E",
+     "sites": [
+      {
+       "cd": "3CD02",
+       "floppy": "3C751"
+      }
+     ],
+     "role": "loop head"
+    },
+    {
+     "cd": "3CE37",
+     "floppy": "3C886",
+     "sites": [
+      {
+       "cd": "3CE2C",
+       "floppy": "3C87B"
+      }
+     ],
+     "role": "loop exit (category < 5)"
+    },
+    {
+     "cd": "3CE02",
+     "floppy": "3C851",
+     "sites": [
+      {
+       "cd": "3CE35",
+       "floppy": "3C884"
+      }
+     ],
+     "role": "loop head"
+    }
+   ]
+  },
+  {
+   "id": "p62D4",
+   "cd_offset": "62D4",
+   "floppy_offset": "640A",
+   "size": 12,
+   "cd_base": "62D4",
+   "floppy_base": "640A",
+   "element": {
+    "width": 2,
+    "signed": false,
+    "kind": "far_pointer",
+    "count": 3,
+    "stride": 4
+   },
+   "index": {
+    "min": 0,
+    "max": 0
+   },
+   "routines": [
+    {
+     "cd": "310B4",
+     "floppy": "2C400"
+    }
+   ],
+   "readers": [
+    {
+     "cd": "334A9",
+     "floppy": "2E70B"
+    },
+    {
+     "cd": "334A6",
+     "floppy": "2E708"
+    },
+    {
+     "cd": "334D2",
+     "floppy": "2E78F"
+    },
+    {
+     "cd": "334CF",
+     "floppy": "2E78C"
+    },
+    {
+     "cd": "33514",
+     "floppy": "2E82B"
+    },
+    {
+     "cd": "33511",
+     "floppy": "2E828"
+    }
+   ],
+   "bounds": [],
+   "variables": [],
+   "non_readers": [],
+   "direct_writes": [],
+   "extent_basis": "reader-established: each of the three slots read directly (offset to dx, segment to ax) by the event interpreter's ending operations (310B4); no index",
+   "limits": [],
+   "mutability": "no direct-displacement write in either image (linear decode); no pointer-walk write in the declared routines; runtime writes observed on the connected routes are reported separately"
+  },
+  {
+   "id": "inn_draw_list",
+   "cd_offset": "2C18",
+   "floppy_offset": "2BF2",
+   "size": 60,
+   "cd_base": "2C18",
+   "floppy_base": "2BF2",
+   "element": {
+    "width": 12,
+    "signed": false,
+    "count": 5,
+    "stride": 12,
+    "kind": "view_record"
+   },
+   "index": {
+    "min": 0,
+    "max": 48
+   },
+   "routines": [
+    {
+     "cd": "43C37",
+     "floppy": "4369A"
+    },
+    {
+     "cd": "4377A",
+     "floppy": "431E1",
+     "cd_first": "4377E"
+    }
+   ],
+   "readers": [
+    {
+     "cd": "43FB2",
+     "floppy": "43A0D"
+    },
+    {
+     "cd": "4412E",
+     "floppy": "43B80"
+    }
+   ],
+   "bounds": [
+    {
+     "cd": "43FB1",
+     "floppy": "43A0C",
+     "role": "push ds (the list is a DGROUP far pointer)"
+    },
+    {
+     "cd": "4412D",
+     "floppy": "43B7F",
+     "role": "push ds"
+    },
+    {
+     "cd": "4ADCF",
+     "floppy": "49F11",
+     "role": "walker 4ADB1: lds si, the list",
+     "own_routine": true
+    },
+    {
+     "cd": "4ADD2",
+     "floppy": "49F14",
+     "role": "+0 handle",
+     "own_routine": true
+    },
+    {
+     "cd": "4ADD4",
+     "floppy": "49F16",
+     "role": "handle tested",
+     "own_routine": true
+    },
+    {
+     "cd": "4ADD6",
+     "floppy": "49F18",
+     "role": "handle 0 ends the list",
+     "own_routine": true
+    },
+    {
+     "cd": "4ADD8",
+     "floppy": "49F1A",
+     "role": "negative handle skips",
+     "own_routine": true
+    },
+    {
+     "cd": "4ADDD",
+     "floppy": "49F1F",
+     "role": "+2 frame FFFFh skips",
+     "own_routine": true
+    },
+    {
+     "cd": "4ADE2",
+     "floppy": "49F24",
+     "role": "+8 scale FFFFh skips",
+     "own_routine": true
+    },
+    {
+     "cd": "4AE1B",
+     "floppy": "49F5D",
+     "role": "+6 y",
+     "own_routine": true
+    },
+    {
+     "cd": "4AE23",
+     "floppy": "49F65",
+     "role": "+4 x",
+     "own_routine": true
+    },
+    {
+     "cd": "4AE2B",
+     "floppy": "49F6D",
+     "role": "+8 scale",
+     "own_routine": true
+    },
+    {
+     "cd": "4AE53",
+     "floppy": "49F95",
+     "role": "+0Ah flags",
+     "own_routine": true
+    },
+    {
+     "cd": "4AE5B",
+     "floppy": "49F9D",
+     "role": "+2 frame",
+     "own_routine": true
+    },
+    {
+     "cd": "4AE7C",
+     "floppy": "49FBE",
+     "role": "+0Ah flags",
+     "own_routine": true
+    },
+    {
+     "cd": "4AE7F",
+     "floppy": "49FC1",
+     "role": "+6 y",
+     "own_routine": true
+    },
+    {
+     "cd": "4AE87",
+     "floppy": "49FC9",
+     "role": "+4 x",
+     "own_routine": true
+    },
+    {
+     "cd": "4AE8F",
+     "floppy": "49FD1",
+     "role": "+8 scale",
+     "own_routine": true
+    },
+    {
+     "cd": "4AEAC",
+     "floppy": "49FEE",
+     "role": "next record +0Ch",
+     "own_routine": true
+    },
+    {
+     "cd": "4AEB0",
+     "floppy": "49FF2",
+     "role": "loop",
+     "own_routine": true
+    }
+   ],
+   "variables": [],
+   "non_readers": [
+    {
+     "cd": "1D88A",
+     "role": "linear-decode artefact: bytes 31 26 31 2C inside a code-segment word table (31xxh words), not reached by the static descent census"
+    },
+    {
+     "floppy": "48C6B",
+     "role": "linear-decode artefact: data words 012Ch/00B4h (300/180) in code segment 375C"
+    }
+   ],
+   "direct_writes": [
+    "433B8",
+    "433BD",
+    "433E2",
+    "433E7",
+    "4340C",
+    "43411",
+    "43436",
+    "4343B",
+    "43955",
+    "4395A",
+    "4397F",
+    "43984",
+    "439A9",
+    "439AE",
+    "439D3",
+    "439D8"
+   ],
+   "extent_basis": "record-established: four 12-byte view records and the zero-handle terminator (record 4 handle 0, never written) walked by 4ADB1 (handle 0 ends at 4ADD6, stride 0Ch at 4AEAC); members +0..+0Ah read there; the walker is byte-identical in both images",
+   "limits": [
+    "The terminator is data (4ADB1 walks until a zero handle); the window number and draw order are the caller's (43C37), not compared here."
+   ],
+   "mutability": "handles (+0) of records 0..3 written by 4377A (the sprite handle or FFFFh) in both images; no other direct write; runtime writes observed on the connected routes are reported separately",
+   "calls": [],
+   "writers": [
+    {
+     "cd": "43955",
+     "floppy": "433B8",
+     "role": "record 0 handle: the sprite handle (ax)",
+     "own_routine": false
+    },
+    {
+     "cd": "4395A",
+     "floppy": "433BD",
+     "role": "record 0 handle: none (FFFFh)",
+     "own_routine": false
+    },
+    {
+     "cd": "4397F",
+     "floppy": "433E2",
+     "role": "record 1 handle: the sprite handle (ax)",
+     "own_routine": false
+    },
+    {
+     "cd": "43984",
+     "floppy": "433E7",
+     "role": "record 1 handle: none (FFFFh)",
+     "own_routine": false
+    },
+    {
+     "cd": "439A9",
+     "floppy": "4340C",
+     "role": "record 2 handle: the sprite handle (ax)",
+     "own_routine": false
+    },
+    {
+     "cd": "439AE",
+     "floppy": "43411",
+     "role": "record 2 handle: none (FFFFh)",
+     "own_routine": false
+    },
+    {
+     "cd": "439D3",
+     "floppy": "43436",
+     "role": "record 3 handle: the sprite handle (ax)",
+     "own_routine": false
+    },
+    {
+     "cd": "439D8",
+     "floppy": "4343B",
+     "role": "record 3 handle: none (FFFFh)",
+     "own_routine": false
+    }
+   ],
+   "members": [
+    {
+     "name": "handle",
+     "offset": 0,
+     "width": 2,
+     "readers": [
+      "4ADD2",
+      "4ADD4",
+      "4ADD6",
+      "4ADD8"
+     ]
+    },
+    {
+     "name": "frame",
+     "offset": 2,
+     "width": 2,
+     "readers": [
+      "4ADDD",
+      "4AE5B"
+     ]
+    },
+    {
+     "name": "x",
+     "offset": 4,
+     "width": 2,
+     "readers": [
+      "4AE23",
+      "4AE87"
+     ]
+    },
+    {
+     "name": "y",
+     "offset": 6,
+     "width": 2,
+     "readers": [
+      "4AE1B",
+      "4AE7F"
+     ]
+    },
+    {
+     "name": "scale",
+     "offset": 8,
+     "width": 2,
+     "readers": [
+      "4ADE2",
+      "4AE2B",
+      "4AE8F"
+     ]
+    },
+    {
+     "name": "flags",
+     "offset": 10,
+     "width": 2,
+     "readers": [
+      "4AE53",
+      "4AE7C"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "p8C48",
+   "cd_offset": "8C48",
+   "floppy_offset": "8F84",
+   "size": 4,
+   "cd_base": "8C2E",
+   "floppy_base": "8F6A",
+   "element": {
+    "width": 4,
+    "signed": false,
+    "count": 1,
+    "stride": 4,
+    "kind": "far_pointer"
+   },
+   "index": {
+    "min": 26,
+    "max": 26
+   },
+   "routines": [
+    {
+     "cd": "10000",
+     "floppy": "10000"
+    }
+   ],
+   "readers": [
+    {
+     "cd": "1012F",
+     "floppy": "1012F"
+    }
+   ],
+   "bounds": [
+    {
+     "cd": "10132",
+     "floppy": "10132",
+     "role": "di = the record end (table offset 1Eh: five records)",
+     "ds": {
+      "cd": "8C4C",
+      "floppy": "8F88",
+      "kind": "imm"
+     },
+     "relative": true
+    },
+    {
+     "cd": "1012A",
+     "floppy": "1012A",
+     "role": "es = DGROUP (cs:[291h])"
+    },
+    {
+     "cd": "101F4",
+     "floppy": "101F4",
+     "role": "walker 101ED: stop at di",
+     "own_routine": true
+    },
+    {
+     "cd": "101F8",
+     "floppy": "101F8",
+     "role": "type FFh: done",
+     "own_routine": true
+    },
+    {
+     "cd": "101FE",
+     "floppy": "101FE",
+     "role": "+1 priority",
+     "own_routine": true
+    },
+    {
+     "cd": "1020C",
+     "floppy": "1020C",
+     "role": "next record +6",
+     "own_routine": true
+    },
+    {
+     "cd": "10217",
+     "floppy": "10217",
+     "role": "+0 type 0 near / 1 far",
+     "own_routine": true
+    },
+    {
+     "cd": "1021B",
+     "floppy": "1021B",
+     "role": "marked done (FFh)",
+     "own_routine": true
+    },
+    {
+     "cd": "10222",
+     "floppy": "10222",
+     "role": "far call es:[bx+2]",
+     "own_routine": true
+    },
+    {
+     "cd": "10229",
+     "floppy": "10229",
+     "role": "near call es:[bx+2]",
+     "own_routine": true
+    }
+   ],
+   "variables": [],
+   "non_readers": [],
+   "direct_writes": [],
+   "extent_basis": "record-established: the fifth of five 6-byte init records walked by 101ED from si (8C2E/8F6A) to di (8C4C/8F88, the same table offset 1Eh); +2 is the function pointer, called far (lcall es:[bx+2]) for type 1",
+   "limits": [
+    "The record type (+0, 1 = far) and priority (+1) bytes lie in the opaque bytes region 8C2E (out of scope); they are reported, not classified."
+   ],
+   "mutability": "no direct-displacement write in either image (linear decode); no pointer-walk write in the declared routines; runtime writes observed on the connected routes are reported separately"
+  }
+ ],
+ "slot_texts": [
+  {
+   "id": "t4038",
+   "table": "p283E",
+   "slot": 0,
+   "cd_offset": "4038",
+   "floppy_offset": "4072",
+   "cd_size": 6,
+   "floppy_size": 6,
+   "classification": "IDENTICAL"
+  },
+  {
+   "id": "t4045",
+   "table": "p283E",
+   "slot": 2,
+   "cd_offset": "4045",
+   "floppy_offset": "407F",
+   "cd_size": 4,
+   "floppy_size": 4,
+   "classification": "IDENTICAL"
+  },
+  {
+   "id": "t4049",
+   "table": "p283E",
+   "slot": 3,
+   "cd_offset": "4049",
+   "floppy_offset": "4083",
+   "cd_size": 8,
+   "floppy_size": 8,
+   "classification": "IDENTICAL"
+  },
+  {
+   "id": "t4051",
+   "table": "p283E",
+   "slot": 4,
+   "cd_offset": "4051",
+   "floppy_offset": "408B",
+   "cd_size": 8,
+   "floppy_size": 8,
+   "classification": "IDENTICAL"
+  },
+  {
+   "id": "t4059",
+   "table": "p283E",
+   "slot": 5,
+   "cd_offset": "4059",
+   "floppy_offset": "4093",
+   "cd_size": 9,
+   "floppy_size": 9,
+   "classification": "IDENTICAL"
+  },
+  {
+   "id": "t40D9",
+   "table": "p2892",
+   "slot": 4,
+   "cd_offset": "40D9",
+   "floppy_offset": "4113",
+   "cd_size": 12,
+   "floppy_size": 12,
+   "classification": "IDENTICAL"
+  },
+  {
+   "id": "t62E0",
+   "table": "p62D4",
+   "slot": 0,
+   "cd_offset": "62E0",
+   "floppy_offset": "6416",
+   "cd_size": 9,
+   "floppy_size": 9,
+   "classification": "IDENTICAL"
+  },
+  {
+   "id": "t62E9",
+   "table": "p62D4",
+   "slot": 1,
+   "cd_offset": "62E9",
+   "floppy_offset": "641F",
+   "cd_size": 9,
+   "floppy_size": 9,
+   "classification": "IDENTICAL"
+  },
+  {
+   "id": "t62F2",
+   "table": "p62D4",
+   "slot": 2,
+   "cd_offset": "62F2",
+   "floppy_offset": "6428",
+   "cd_size": 8,
+   "floppy_size": 8,
+   "classification": "IDENTICAL"
+  }
+ ],
+ "unmapped_audit": [
+  {
+   "id": "p2984",
+   "cd_refs": [
+    "47C49",
+    "47C4D"
+   ],
+   "cd_routines": [
+    "47C1F"
+   ],
+   "texts": [
+    "t419D"
+   ],
+   "reason": "read only by the CD start-up routine 47C1F (xeen.cfg open), which has no unique anchor window; no floppy reader of a far-pointer slot with this role was found (the floppy opens xeen.cfg by a direct push 41D7 in 15CC0, a different code shape: resemblance only, not admitted)"
+  },
+  {
+   "id": "p298C",
+   "cd_refs": [
+    "47E9A",
+    "47E9E"
+   ],
+   "cd_routines": [
+    "47C1F"
+   ],
+   "texts": [],
+   "non_readers": [
+    {
+     "cd": "46500",
+     "role": "race_sp_bonus read at its virtual base 298F (Phase 364 pair 46500/45F49)"
+    }
+   ],
+   "reason": "read only by the CD start-up routine 47C1F (dark.cc presence test), no unique anchor window; its text t4195 is already IDENTICAL through p2980"
+  },
+  {
+   "id": "p29A0",
+   "cd_refs": [],
+   "cd_routines": [],
+   "texts": [
+    "t41AE"
+   ],
+   "reason": "no CD instruction references 29A0..29A3 (static census, linear decode, any operand or segment); the neighbouring p29A4 readers index by {0,1}/nonzero callers, no index -1 established"
+  },
+  {
+   "id": "p84E6",
+   "cd_refs": [
+    "47F17",
+    "47F1B",
+    "47FB9",
+    "47FBD",
+    "48117",
+    "4811B"
+   ],
+   "cd_routines": [
+    "47C1F",
+    "47F7F"
+   ],
+   "floppy_absent_texts": [
+    "t84EE",
+    "t854B"
+   ],
+   "texts": [
+    "t84EE",
+    "t854B"
+   ],
+   "reason": "read only by the CD start-up 47C1F and disc swap 47F7F (no unique anchor windows; see t8531 and t857A for their callers' floppy situation); neither slot text (\\\\game, the CD-ROM disk prompt) occurs in the floppy initialized DS. Not a CD-ONLY claim: UNMAPPED by owner decision after Phase 371 (\"Keep the group E texts UNMAPPED\")"
+  },
+  {
+   "id": "t7BC9",
+   "cd_refs": [
+    "43F66"
+   ],
+   "cd_routines": [],
+   "texts": [
+    "t7BC9"
+   ],
+   "unaligned_readers": [
+    {
+     "cd": "43F66",
+     "routine": "43C37",
+     "cd_block": [
+      "43F65",
+      "43F66",
+      "43F69",
+      "43F6E",
+      "43F71"
+     ],
+     "floppy_block": [
+      "439CD",
+      "439CE"
+     ],
+     "floppy_helper": "42C94",
+     "helper_callers": [
+      "439CE"
+     ]
+    }
+   ],
+   "reason": "the CD reader 43F66 (push ds; push 7BC9h; lcall 188F6; add sp,4; lcall 26306) lies in a replace block of the aligned inn routine 43C37: the floppy has push cs; call 42C94, a near helper with exactly one caller whose body pushes ds:7E50h. That is a different code shape (an outlined helper), not an aligned reader; the CD has four separate back.raw texts. No mapping by the helper, its text or equal bytes."
+  },
+  {
+   "id": "t5228",
+   "cd_refs": [
+    "26909",
+    "26953"
+   ],
+   "cd_routines": [
+    "268E4",
+    "2692E"
+   ],
+   "texts": [
+    "t5228"
+   ],
+   "reason": "read by the twin number formatters 268E4 (above 9999 -> \"%uk\") and 2692E (above 999); neither has a unique anchor window. 268E4 has no CD caller (static census prologue pass); 2692E's two callers disagree on the floppy target: 2768C (27198) -> floppy 26817 (the 9999 twin), 3A358 -> floppy 26861 (the 999 twin). An edition code difference at 2768C, not established as a routine pairing: no mapping"
+  },
+  {
+   "id": "t6290",
+   "cd_refs": [
+    "30151"
+   ],
+   "cd_routines": [],
+   "texts": [
+    "t6290"
+   ],
+   "floppy_absent_texts": [
+    "t6290"
+   ],
+   "unaligned_readers": [
+    {
+     "cd": "30151",
+     "routine": "3000D",
+     "cd_block": [
+      "30142",
+      "30145",
+      "3014A",
+      "3014D",
+      "30150",
+      "30151",
+      "30154",
+      "30155",
+      "30158",
+      "3015D",
+      "30160",
+      "30163",
+      "30166",
+      "3016B",
+      "3016E",
+      "30173",
+      "30175",
+      "3017A",
+      "3017C",
+      "3017E",
+      "30182",
+      "30186",
+      "3018A",
+      "3018E",
+      "30191",
+      "30194",
+      "30199",
+      "3019B",
+      "3019D",
+      "3019E",
+      "301A1",
+      "301A6",
+      "301A9"
+     ],
+     "floppy_block": [
+      "32997",
+      "32999"
+     ]
+    }
+   ],
+   "reason": "read only by the CD speech layout (F384) branch of 3000D, a replace block (33 CD / 2 floppy instructions); the bytes occur nowhere in the floppy initialized DS. Not a CD-ONLY claim (no dispatcher-grade evidence): UNMAPPED"
+  },
+  {
+   "id": "bytes4BC8",
+   "cd_refs": [
+    "19B6C",
+    "19B7B"
+   ],
+   "cd_routines": [],
+   "texts": [
+    "bytes4BC8"
+   ],
+   "unestablished_readers": [
+    {
+     "cd": "19B6C",
+     "kind": "immediate",
+     "pairing": "push-ds"
+    },
+    {
+     "cd": "19B7B",
+     "kind": "immediate",
+     "pairing": "push-ds"
+    }
+   ],
+   "reason": "both readers (19B0E, aligned) push the string \"12\" at +1; the region's first byte (a NUL at +0) is read by no string, so the region is not established (string coverage refused): UNMAPPED"
+  },
+  {
+   "id": "bytes4C02",
+   "cd_refs": [],
+   "cd_routines": [],
+   "texts": [
+    "bytes4C02"
+   ],
+   "non_readers": [
+    {
+     "edition": "cd",
+     "pc": "12166",
+     "class": "dos-function",
+     "role": "unrouted start-up code: mov ax, 4C02h; int 21h (the DOS exit, code 2); 4C02h equals the region offset by value only"
+    },
+    {
+     "edition": "cd",
+     "pc": "4FDD6",
+     "class": "dos-function",
+     "role": "the key read 4FD76 (Ctrl+Alt+Del): mov ax, 4C02h; int 21h (the DOS exit, code 2); 4C02h equals the region offset by value only"
+    },
+    {
+     "edition": "cd",
+     "pc": "5063A",
+     "class": "dos-function",
+     "role": "4AB9A: mov ax, 4C02h; int 21h (the DOS exit, code 2); 4C02h equals the region offset by value only"
+    }
+   ],
+   "reason": "no reader: every reference is a DOS function constant (mov ax, 4C02h directly before int 21h): UNMAPPED"
+  },
+  {
+   "id": "bytes27A6",
+   "cd_refs": [
+    "39BB6",
+    "39BBA"
+   ],
+   "cd_routines": [],
+   "texts": [
+    "bytes27A6"
+   ],
+   "unestablished_readers": [
+    {
+     "cd": "39BB6",
+     "kind": "mem-indexed"
+    },
+    {
+     "cd": "39BBA",
+     "kind": "mem-indexed"
+    }
+   ],
+   "reason": "39B7F (aligned) reads the words [bx+27B2h] and [bx+27B4h] with BX = its argument [bp+8] * 4: the base is +0Ch into the region and the index range comes from the callers, so bytes 0..0Bh have no reader and the table is not established: UNMAPPED"
+  },
+  {
+   "id": "t4711",
+   "cd_refs": [
+    "15F35"
+   ],
+   "cd_routines": [],
+   "texts": [
+    "t4711"
+   ],
+   "switch_absent_readers": [
+    {
+     "cd": "15F35"
+    }
+   ],
+   "reason": "tapmus is pushed only by the CD music-driver switch's case 8 (15EC9: cmp bx, 8 -> nine cases; the driver number [8D3C] - 1); the floppy switch (15EC4: cmp bx, 7 -> eight cases) sends 8 to its default, nullmus. Positional alignment pairs 15F35 with the floppy default case (refused). The floppy pool has no tapmus. Not a CD-ONLY claim: UNMAPPED"
+  },
+  {
+   "id": "t47F6",
+   "cd_refs": [
+    "164C8"
+   ],
+   "cd_routines": [],
+   "texts": [
+    "t47F6"
+   ],
+   "unaligned_readers": [
+    {
+     "cd": "164C8",
+     "routine": "164A2",
+     "cd_block": [
+      "164BA",
+      "164BD",
+      "164BF",
+      "164C2",
+      "164C7",
+      "164C8",
+      "164CB",
+      "164D0",
+      "164D3",
+      "164D7",
+      "164DC"
+     ],
+     "floppy_block": []
+    }
+   ],
+   "non_readers": [
+    {
+     "edition": "cd",
+     "pc": "34113",
+     "class": "segment-relocation",
+     "role": "mov r16, imm16 with a relocated immediate: a CD segment paragraph (47F7h..480Ah, below DGROUP 481Dh) loaded into ES or pushed as a far-pointer segment, equal to an offset in the text by value only"
+    },
+    {
+     "edition": "cd",
+     "pc": "34141",
+     "class": "segment-relocation",
+     "role": "mov r16, imm16 with a relocated immediate: a CD segment paragraph (47F7h..480Ah, below DGROUP 481Dh) loaded into ES or pushed as a far-pointer segment, equal to an offset in the text by value only"
+    },
+    {
+     "edition": "cd",
+     "pc": "342E8",
+     "class": "segment-relocation",
+     "role": "mov r16, imm16 with a relocated immediate: a CD segment paragraph (47F7h..480Ah, below DGROUP 481Dh) loaded into ES or pushed as a far-pointer segment, equal to an offset in the text by value only"
+    },
+    {
+     "edition": "cd",
+     "pc": "34316",
+     "class": "segment-relocation",
+     "role": "mov r16, imm16 with a relocated immediate: a CD segment paragraph (47F7h..480Ah, below DGROUP 481Dh) loaded into ES or pushed as a far-pointer segment, equal to an offset in the text by value only"
+    },
+    {
+     "edition": "cd",
+     "pc": "36931",
+     "class": "segment-relocation",
+     "role": "mov r16, imm16 with a relocated immediate: a CD segment paragraph (47F7h..480Ah, below DGROUP 481Dh) loaded into ES or pushed as a far-pointer segment, equal to an offset in the text by value only"
+    },
+    {
+     "edition": "cd",
+     "pc": "369FE",
+     "class": "segment-relocation",
+     "role": "mov r16, imm16 with a relocated immediate: a CD segment paragraph (47F7h..480Ah, below DGROUP 481Dh) loaded into ES or pushed as a far-pointer segment, equal to an offset in the text by value only"
+    },
+    {
+     "edition": "cd",
+     "pc": "36A33",
+     "class": "segment-relocation",
+     "role": "mov r16, imm16 with a relocated immediate: a CD segment paragraph (47F7h..480Ah, below DGROUP 481Dh) loaded into ES or pushed as a far-pointer segment, equal to an offset in the text by value only"
+    },
+    {
+     "edition": "cd",
+     "pc": "36CBC",
+     "class": "segment-relocation",
+     "role": "mov r16, imm16 with a relocated immediate: a CD segment paragraph (47F7h..480Ah, below DGROUP 481Dh) loaded into ES or pushed as a far-pointer segment, equal to an offset in the text by value only"
+    }
+   ],
+   "reason": "marb.raw is loaded by a CD delete block of 164A2 (9A1C saved, set to 11h, 07FF:0906); the floppy routine loads its marb.raw elsewhere (a reordered routine, 4 anchors): UNMAPPED"
+  },
+  {
+   "id": "t47FF",
+   "cd_refs": [
+    "164DE"
+   ],
+   "cd_routines": [],
+   "texts": [
+    "t47FF"
+   ],
+   "displaced_readers": [
+    {
+     "cd": "164DE",
+     "floppy_positional": "164E9"
+    }
+   ],
+   "floppy_absent_texts": [
+    "t47FF"
+   ],
+   "non_readers": [
+    {
+     "edition": "cd",
+     "pc": "3B4DD",
+     "class": "segment-relocation",
+     "role": "mov r16, imm16 with a relocated immediate: a CD segment paragraph (47F7h..480Ah, below DGROUP 481Dh) loaded into ES or pushed as a far-pointer segment, equal to an offset in the text by value only"
+    },
+    {
+     "edition": "cd",
+     "pc": "3B4F7",
+     "class": "segment-relocation",
+     "role": "mov r16, imm16 with a relocated immediate: a CD segment paragraph (47F7h..480Ah, below DGROUP 481Dh) loaded into ES or pushed as a far-pointer segment, equal to an offset in the text by value only"
+    },
+    {
+     "edition": "cd",
+     "pc": "3D01D",
+     "class": "segment-relocation",
+     "role": "mov r16, imm16 with a relocated immediate: a CD segment paragraph (47F7h..480Ah, below DGROUP 481Dh) loaded into ES or pushed as a far-pointer segment, equal to an offset in the text by value only"
+    },
+    {
+     "edition": "cd",
+     "pc": "3D2A1",
+     "class": "segment-relocation",
+     "role": "mov r16, imm16 with a relocated immediate: a CD segment paragraph (47F7h..480Ah, below DGROUP 481Dh) loaded into ES or pushed as a far-pointer segment, equal to an offset in the text by value only"
+    },
+    {
+     "edition": "cd",
+     "pc": "3ED4D",
+     "class": "segment-relocation",
+     "role": "mov r16, imm16 with a relocated immediate: a CD segment paragraph (47F7h..480Ah, below DGROUP 481Dh) loaded into ES or pushed as a far-pointer segment, equal to an offset in the text by value only"
+    },
+    {
+     "edition": "cd",
+     "pc": "3FCA3",
+     "class": "segment-relocation",
+     "role": "mov r16, imm16 with a relocated immediate: a CD segment paragraph (47F7h..480Ah, below DGROUP 481Dh) loaded into ES or pushed as a far-pointer segment, equal to an offset in the text by value only"
+    },
+    {
+     "edition": "cd",
+     "pc": "3FCDA",
+     "class": "segment-relocation",
+     "role": "mov r16, imm16 with a relocated immediate: a CD segment paragraph (47F7h..480Ah, below DGROUP 481Dh) loaded into ES or pushed as a far-pointer segment, equal to an offset in the text by value only"
+    },
+    {
+     "edition": "cd",
+     "pc": "3FDF3",
+     "class": "segment-relocation",
+     "role": "mov r16, imm16 with a relocated immediate: a CD segment paragraph (47F7h..480Ah, below DGROUP 481Dh) loaded into ES or pushed as a far-pointer segment, equal to an offset in the text by value only"
+    },
+    {
+     "edition": "cd",
+     "pc": "3FE26",
+     "class": "segment-relocation",
+     "role": "mov r16, imm16 with a relocated immediate: a CD segment paragraph (47F7h..480Ah, below DGROUP 481Dh) loaded into ES or pushed as a far-pointer segment, equal to an offset in the text by value only"
+    },
+    {
+     "edition": "cd",
+     "pc": "50851",
+     "class": "dos-function",
+     "role": "507F0: mov ax, 4800h; int 21h (the DOS memory allocation); 4800h falls inside credits.bin by value only"
+    }
+   ],
+   "reason": "164A2 (4 anchors) pairs the credits.bin push 164DE with the floppy marb.raw push 164E9 (refused); credits.bin occurs nowhere in the floppy DS: the floppy pushes an inline credits text (DS 48AA, 164F7, a replace block) where the CD loads credits.bin. Not a CD-ONLY claim: UNMAPPED"
+  },
+  {
+   "id": "t4ACA",
+   "cd_refs": [
+    "179DA"
+   ],
+   "cd_routines": [],
+   "texts": [
+    "t4ACA"
+   ],
+   "unaligned_readers": [
+    {
+     "cd": "179DA",
+     "routine": "1791F",
+     "cd_block": [
+      "179D2",
+      "179D7",
+      "179D9",
+      "179DA",
+      "179DD",
+      "179E2",
+      "179E5",
+      "179E6",
+      "179E9",
+      "179EE"
+     ],
+     "floppy_block": []
+    }
+   ],
+   "reason": "back.raw is loaded by a CD delete block of 1791F (with mm4.pal); the floppy loads its back.raw and mm4.pal from an insert block elsewhere (177FB): UNMAPPED"
+  },
+  {
+   "id": "t4AD3",
+   "cd_refs": [
+    "179E6"
+   ],
+   "cd_routines": [],
+   "texts": [
+    "t4AD3"
+   ],
+   "unaligned_readers": [
+    {
+     "cd": "179E6",
+     "routine": "1791F",
+     "cd_block": [
+      "179D2",
+      "179D7",
+      "179D9",
+      "179DA",
+      "179DD",
+      "179E2",
+      "179E5",
+      "179E6",
+      "179E9",
+      "179EE"
+     ],
+     "floppy_block": []
+    }
+   ],
+   "reason": "mm4.pal: the same CD delete block of 1791F as back.raw: UNMAPPED"
+  },
+  {
+   "id": "t89C2",
+   "cd_refs": [],
+   "cd_routines": [],
+   "texts": [
+    "t89C2"
+   ],
+   "non_readers": [
+    {
+     "edition": "cd",
+     "pc": "11FEC",
+     "class": "linear-artefact",
+     "role": "the runtime's unlinked-floating-point message writer (11FEC/11FF1: mov dx, offset; int 21h AH 40h to handle 2), reached by no static descent path (linear decode only): \"print\" (+0)"
+    },
+    {
+     "edition": "cd",
+     "pc": "11FF1",
+     "class": "linear-artefact",
+     "role": "the runtime's unlinked-floating-point message writer (11FEC/11FF1: mov dx, offset; int 21h AH 40h to handle 2), reached by no static descent path (linear decode only): \"scanf\" (+5)"
+    },
+    {
+     "edition": "cd",
+     "pc": "12001",
+     "class": "linear-artefact",
+     "role": "the runtime's unlinked-floating-point message writer (11FEC/11FF1: mov dx, offset; int 21h AH 40h to handle 2), reached by no static descent path (linear decode only): the message tail (+0Ah)"
+    }
+   ],
+   "reason": "its only references are in unrouted runtime code (linear decode only); DS at them is not established by a pairing form: UNMAPPED"
+  },
+  {
+   "id": "bytes8C2E",
+   "cd_refs": [
+    "1012F"
+   ],
+   "cd_routines": [],
+   "texts": [
+    "bytes8C2E"
+   ],
+   "unestablished_readers": [
+    {
+     "cd": "1012F",
+     "kind": "immediate-unpaired"
+    }
+   ],
+   "reason": "records 1-4 and the type/priority of record 5 of the start-up's init table: five 6-byte records walked by 101ED from si = 8C2Eh (1012F) to di = 8C4Ch (10132), stride 6 (1020C): +0 the type (101F8 FFh = done; 10217 0 = near, 1 = far; 1021B writes FFh), +1 the priority (101FE), +2 the code pointer (10229 near call for type 0, 10222 far call for type 1; record 5's is p8C48, Phase 366). Both editions: types 0, 0, 0, 0, 1 and priorities 02h, 10h, 10h, 10h, 1Eh equal; records 1-4's near pointers differ only as code addresses (CD 1512h/1F0Dh/2EDDh/3022h, floppy 14FAh/1EF5h/2EC5h/300Ah: each CD target's equal-block counterpart is the floppy target, in routines 114FD/11E82/12D6F/13006 with 52/62/211/41 anchors; Phase 372). Not classifiable under the existing census rules: the region ends inside record 5 (26 bytes, not a whole number of 6-byte elements), records 1-4's +4..+5 words (0000h in both) are read by no instruction (the near call reads +2..+3), and 1012F is mov si, 8C2Eh with ES = cs:[291h] (no DGROUP pairing form). No native consumer: UNMAPPED"
+  },
+  {
+   "id": "t84F4",
+   "cd_refs": [
+    "47C69"
+   ],
+   "cd_routines": [
+    "47C1F"
+   ],
+   "texts": [
+    "t84F4"
+   ],
+   "reason": "read only by the CD start-up 47C1F (no unique anchor window). Its only caller 15CEB, aligned from 15CDB's floppy entry 15C8B (the target of 15CDB's one caller 1014C), pairs with a floppy far call to 13EA7 with the text XEENCOMMAND (13EA7 has the skeleton of the CD runtime routine 13EBF); the floppy then runs 47C1F's xeen.cfg head inline (15CC8..15D0C, 22 of 25 instructions skeleton-equal to 47C33..47C7B). No floppy 16-instruction window has 47C1F's skeleton, but that search misses the inlined head (Phase 371). Its bytes occur in the floppy DS at 46DE, read by the inlined head (15CFA). Not a CD-ONLY claim: UNMAPPED by owner decision after Phase 371 (\"Keep the group E texts UNMAPPED\")"
+  },
+  {
+   "id": "bytes852B",
+   "cd_refs": [
+    "47DF8"
+   ],
+   "cd_routines": [
+    "47C1F"
+   ],
+   "texts": [
+    "bytes852B"
+   ],
+   "floppy_absent_texts": [
+    "bytes852B"
+   ],
+   "reason": "read only by the CD start-up 47C1F (no unique anchor window). Its only caller 15CEB, aligned from 15CDB's floppy entry 15C8B (the target of 15CDB's one caller 1014C), pairs with a floppy far call to 13EA7 with the text XEENCOMMAND (13EA7 has the skeleton of the CD runtime routine 13EBF); the floppy then runs 47C1F's xeen.cfg head inline (15CC8..15D0C, 22 of 25 instructions skeleton-equal to 47C33..47C7B). No floppy 16-instruction window has 47C1F's skeleton, but that search misses the inlined head (Phase 371). Its bytes occur nowhere in the floppy initialized DS. Not a CD-ONLY claim: UNMAPPED by owner decision after Phase 371 (\"Keep the group E texts UNMAPPED\")"
+  },
+  {
+   "id": "t8531",
+   "cd_refs": [
+    "47E13"
+   ],
+   "cd_routines": [
+    "47C1F"
+   ],
+   "texts": [
+    "t8531"
+   ],
+   "floppy_absent_texts": [
+    "t8531"
+   ],
+   "reason": "read only by the CD start-up 47C1F (no unique anchor window). Its only caller 15CEB, aligned from 15CDB's floppy entry 15C8B (the target of 15CDB's one caller 1014C), pairs with a floppy far call to 13EA7 with the text XEENCOMMAND (13EA7 has the skeleton of the CD runtime routine 13EBF); the floppy then runs 47C1F's xeen.cfg head inline (15CC8..15D0C, 22 of 25 instructions skeleton-equal to 47C33..47C7B). No floppy 16-instruction window has 47C1F's skeleton, but that search misses the inlined head (Phase 371). Its bytes occur nowhere in the floppy initialized DS. Not a CD-ONLY claim: UNMAPPED by owner decision after Phase 371 (\"Keep the group E texts UNMAPPED\")"
+  },
+  {
+   "id": "t853F",
+   "cd_refs": [
+    "47E4F"
+   ],
+   "cd_routines": [
+    "47C1F"
+   ],
+   "texts": [
+    "t853F"
+   ],
+   "reason": "read only by the CD start-up 47C1F (no unique anchor window). Its only caller 15CEB, aligned from 15CDB's floppy entry 15C8B (the target of 15CDB's one caller 1014C), pairs with a floppy far call to 13EA7 with the text XEENCOMMAND (13EA7 has the skeleton of the CD runtime routine 13EBF); the floppy then runs 47C1F's xeen.cfg head inline (15CC8..15D0C, 22 of 25 instructions skeleton-equal to 47C33..47C7B). No floppy 16-instruction window has 47C1F's skeleton, but that search misses the inlined head (Phase 371). Not a CD-ONLY claim: UNMAPPED by owner decision after Phase 371 (\"Keep the group E texts UNMAPPED\")"
+  },
+  {
+   "id": "t8542",
+   "cd_refs": [
+    "47ED9"
+   ],
+   "cd_routines": [
+    "47C1F"
+   ],
+   "texts": [
+    "t8542"
+   ],
+   "reason": "read only by the CD start-up 47C1F (no unique anchor window). Its only caller 15CEB, aligned from 15CDB's floppy entry 15C8B (the target of 15CDB's one caller 1014C), pairs with a floppy far call to 13EA7 with the text XEENCOMMAND (13EA7 has the skeleton of the CD runtime routine 13EBF); the floppy then runs 47C1F's xeen.cfg head inline (15CC8..15D0C, 22 of 25 instructions skeleton-equal to 47C33..47C7B). No floppy 16-instruction window has 47C1F's skeleton, but that search misses the inlined head (Phase 371). Not a CD-ONLY claim: UNMAPPED by owner decision after Phase 371 (\"Keep the group E texts UNMAPPED\")"
+  },
+  {
+   "id": "t857A",
+   "cd_refs": [
+    "47FB6"
+   ],
+   "cd_routines": [
+    "47F7F"
+   ],
+   "texts": [
+    "t857A"
+   ],
+   "floppy_absent_texts": [
+    "t857A"
+   ],
+   "reason": "read only by the CD disc swap 47F7F (no unique anchor window). Its callers are not shown absent in the floppy: 19D3C lies in 19CC3, whose callers 1B0B2 and 29C5B are in non-equal blocks; 47B8E lies in 47B7D, whose callers sit in anchorless wrappers (188BB, 188F6, 18931) and in 18975, whose window alignment starts in the previous floppy routine (Phase 371). Its bytes occur nowhere in the floppy initialized DS. Not a CD-ONLY claim: UNMAPPED by owner decision after Phase 371 (\"Keep the group E texts UNMAPPED\")"
+  }
+ ],
+ "immediate_texts": [
+  {
+   "id": "t7E5D",
+   "cd_offset": "7E5D",
+   "floppy_offset": "823B",
+   "cd_size": 6,
+   "floppy_size": 6,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "4500D",
+     "floppy": "44A56",
+     "routine": "44F92",
+     "pairing": "mov-ds"
+    }
+   ],
+   "non_readers": []
+  },
+  {
+   "id": "t7E63",
+   "cd_offset": "7E63",
+   "floppy_offset": "8241",
+   "cd_size": 4,
+   "floppy_size": 4,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "45014",
+     "floppy": "44A5D",
+     "routine": "44F92",
+     "pairing": "mov-ds"
+    }
+   ],
+   "non_readers": []
+  },
+  {
+   "id": "t7ED0",
+   "cd_offset": "7ED0",
+   "floppy_offset": "82AE",
+   "cd_size": 9,
+   "floppy_size": 9,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "45236",
+     "floppy": "44C7F",
+     "routine": "44F92",
+     "pairing": "mov-ds"
+    }
+   ],
+   "non_readers": []
+  },
+  {
+   "id": "t7F29",
+   "cd_offset": "7F29",
+   "floppy_offset": "8307",
+   "cd_size": 10,
+   "floppy_size": 10,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "4524E",
+     "floppy": "44C97",
+     "routine": "44F92",
+     "pairing": "mov-ds"
+    }
+   ],
+   "non_readers": [
+    {
+     "edition": "cd",
+     "pc": "505E3",
+     "class": "cs-far-pointer",
+     "role": "mov si, 7F2Ch stored at cs:[7F70h] next to CS stored at cs:[7F6Eh] (no DGROUP segment); the CS-data module of code segment 3853 (DOS file handles/names addressed CS-relative)"
+    }
+   ]
+  },
+  {
+   "id": "t7F33",
+   "cd_offset": "7F33",
+   "floppy_offset": "8311",
+   "cd_size": 9,
+   "floppy_size": 9,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "4525B",
+     "floppy": "44CA4",
+     "routine": "44F92",
+     "pairing": "mov-ds"
+    }
+   ],
+   "non_readers": []
+  },
+  {
+   "id": "t7F3C",
+   "cd_offset": "7F3C",
+   "floppy_offset": "831A",
+   "cd_size": 7,
+   "floppy_size": 7,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "45262",
+     "floppy": "44CAB",
+     "routine": "44F92",
+     "pairing": "mov-ds"
+    }
+   ],
+   "non_readers": []
+  },
+  {
+   "id": "t7F43",
+   "cd_offset": "7F43",
+   "floppy_offset": "8321",
+   "cd_size": 27,
+   "floppy_size": 27,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "45440",
+     "floppy": "44E89",
+     "routine": "44F92",
+     "pairing": "push-ds"
+    },
+    {
+     "cd": "4558F",
+     "floppy": "44FD8",
+     "routine": "44F92",
+     "pairing": "push-ds"
+    },
+    {
+     "cd": "456D3",
+     "floppy": "4511C",
+     "routine": "44F92",
+     "pairing": "push-ds"
+    }
+   ],
+   "non_readers": [
+    {
+     "edition": "cd",
+     "pc": "4AD22",
+     "class": "ds-cs",
+     "role": "mov si, 7F59h after mov ax,cs; mov ds,ax (4AD1E); the CS-data module of code segment 3853 (DOS file handles/names addressed CS-relative)"
+    },
+    {
+     "edition": "cd",
+     "pc": "4AD28",
+     "class": "ds-cs",
+     "role": "mov si, 7F4Ch after mov ax,cs; mov ds,ax (4AD1E), across a DS-preserving call; the CS-data module of code segment 3853 (DOS file handles/names addressed CS-relative)"
+    },
+    {
+     "edition": "floppy",
+     "pc": "1D53E",
+     "class": "linear-artefact",
+     "role": "a run of 33xx words in segment 09AD decoded as xor instructions",
+     "bytes": "33bf3383"
+    }
+   ]
+  },
+  {
+   "id": "t7F82",
+   "cd_offset": "7F82",
+   "floppy_offset": "8360",
+   "cd_size": 27,
+   "floppy_size": 27,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "45887",
+     "floppy": "452D0",
+     "routine": "44F92",
+     "pairing": "push-ds"
+    }
+   ],
+   "non_readers": [
+    {
+     "edition": "cd",
+     "pc": "4A506",
+     "class": "ds-cs",
+     "role": "mov bx, [7F82h] after push cs; pop ds (4A4FC): a file handle closed by int 21h/3Eh; the CS-data module of code segment 3853 (DOS file handles/names addressed CS-relative)"
+    },
+    {
+     "edition": "cd",
+     "pc": "4A50E",
+     "class": "ds-cs",
+     "role": "mov bx, [7F84h] after push cs; pop ds (4A4FC): a file handle closed by int 21h/3Eh; the CS-data module of code segment 3853 (DOS file handles/names addressed CS-relative)"
+    },
+    {
+     "edition": "cd",
+     "pc": "501BA",
+     "class": "linear-artefact",
+     "role": "data bytes of segment 3853 decoded as push 7F90h (static census: linear only)"
+    },
+    {
+     "edition": "cd",
+     "pc": "5064D",
+     "class": "ds-cs-at-use",
+     "role": "mov dx, 7F92h + 8*n, the DS:DX file name of int 21h/3Dh after push cs; pop ds (50658); the CS-data module of code segment 3853 (DOS file handles/names addressed CS-relative)"
+    },
+    {
+     "edition": "cd",
+     "pc": "50669",
+     "class": "ds-cs",
+     "role": "mov dx, 7F86h after push cs; pop ds (50658): DS:DX buffer of int 21h/3Fh; the CS-data module of code segment 3853 (DOS file handles/names addressed CS-relative)"
+    },
+    {
+     "edition": "cd",
+     "pc": "5070C",
+     "class": "ds-cs",
+     "role": "mov dx, 7F86h after push cs; pop ds (50705): DS:DX buffer of int 21h/3Fh; the CS-data module of code segment 3853 (DOS file handles/names addressed CS-relative)"
+    },
+    {
+     "edition": "cd",
+     "pc": "50957",
+     "class": "ds-cs",
+     "role": "mov [7F9Ah], bx after push cs; pop ds (5093D): a CS-relative write; the CS-data module of code segment 3853 (DOS file handles/names addressed CS-relative)"
+    }
+   ]
+  },
+  {
+   "id": "t806A",
+   "cd_offset": "806A",
+   "floppy_offset": "8448",
+   "cd_size": 8,
+   "floppy_size": 8,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "45A5B",
+     "floppy": "454A4",
+     "routine": "44F92",
+     "pairing": "mov-ds"
+    }
+   ],
+   "non_readers": []
+  },
+  {
+   "id": "t8072",
+   "cd_offset": "8072",
+   "floppy_offset": "8450",
+   "cd_size": 5,
+   "floppy_size": 5,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "45A62",
+     "floppy": "454AB",
+     "routine": "44F92",
+     "pairing": "mov-ds"
+    }
+   ],
+   "non_readers": []
+  },
+  {
+   "id": "t8107",
+   "cd_offset": "8107",
+   "floppy_offset": "84E5",
+   "cd_size": 39,
+   "floppy_size": 39,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "45FFC",
+     "floppy": "45A45",
+     "routine": "44F92",
+     "pairing": "push-ds"
+    }
+   ],
+   "non_readers": [
+    {
+     "edition": "cd",
+     "pc": "4850B",
+     "class": "constant",
+     "role": "cmp word [FBF8h], 810Ch: a comparand with no DGROUP pairing, not a text pointer"
+    }
+   ]
+  },
+  {
+   "id": "t812E",
+   "cd_offset": "812E",
+   "floppy_offset": "850C",
+   "cd_size": 45,
+   "floppy_size": 45,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "4609E",
+     "floppy": "45AE7",
+     "routine": "44F92",
+     "pairing": "push-ds"
+    }
+   ],
+   "non_readers": [
+    {
+     "edition": "floppy",
+     "pc": "44013",
+     "class": "linear-artefact",
+     "role": "a CS word table (1B13h/1B85h entries) after the floppy inn routine, decoded as sbb",
+     "bytes": "1b851b85"
+    },
+    {
+     "edition": "floppy",
+     "pc": "44017",
+     "class": "linear-artefact",
+     "role": "a CS word table (1B13h/1B85h entries) after the floppy inn routine, decoded as sbb",
+     "bytes": "1b851b85"
+    }
+   ]
+  },
+  {
+   "id": "t7B65",
+   "cd_offset": "7B65",
+   "floppy_offset": "7F4C",
+   "cd_size": 12,
+   "floppy_size": 12,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "43C6D",
+     "floppy": "436D0",
+     "routine": "43C37",
+     "pairing": "push-ds"
+    }
+   ],
+   "non_readers": []
+  },
+  {
+   "id": "t7B71",
+   "cd_offset": "7B71",
+   "floppy_offset": "7F58",
+   "cd_size": 9,
+   "floppy_size": 9,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "43C7E",
+     "floppy": "436E1",
+     "routine": "43C37",
+     "pairing": "push-ds"
+    }
+   ],
+   "non_readers": [
+    {
+     "edition": "floppy",
+     "pc": "49ADF",
+     "class": "ds-loaded",
+     "role": "mov dx, 7F60h after mov ds, cs:[8020h] (49ACD): DS is not DGROUP"
+    }
+   ]
+  },
+  {
+   "id": "t7B7A",
+   "cd_offset": "7B7A",
+   "floppy_offset": "7F61",
+   "cd_size": 10,
+   "floppy_size": 10,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "43C8F",
+     "floppy": "436F2",
+     "routine": "43C37",
+     "pairing": "push-ds"
+    }
+   ],
+   "non_readers": []
+  },
+  {
+   "id": "t7B84",
+   "cd_offset": "7B84",
+   "floppy_offset": "7F6B",
+   "cd_size": 11,
+   "floppy_size": 11,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "43CA0",
+     "floppy": "43703",
+     "routine": "43C37",
+     "pairing": "push-ds"
+    }
+   ],
+   "non_readers": []
+  },
+  {
+   "id": "t7B8F",
+   "cd_offset": "7B8F",
+   "floppy_offset": "7F76",
+   "cd_size": 13,
+   "floppy_size": 13,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "43CB1",
+     "floppy": "43714",
+     "routine": "43C37",
+     "pairing": "push-ds"
+    }
+   ],
+   "non_readers": []
+  },
+  {
+   "id": "t7B9C",
+   "cd_offset": "7B9C",
+   "floppy_offset": "7F83",
+   "cd_size": 12,
+   "floppy_size": 12,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "43CC2",
+     "floppy": "43725",
+     "routine": "43C37",
+     "pairing": "push-ds"
+    }
+   ],
+   "non_readers": []
+  },
+  {
+   "id": "t7BB8",
+   "cd_offset": "7BB8",
+   "floppy_offset": "7F9F",
+   "cd_size": 11,
+   "floppy_size": 11,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "43E20",
+     "floppy": "43888",
+     "routine": "43C37",
+     "pairing": "mov-ds"
+    }
+   ],
+   "non_readers": []
+  },
+  {
+   "id": "t7BC3",
+   "cd_offset": "7BC3",
+   "floppy_offset": "7FAA",
+   "cd_size": 6,
+   "floppy_size": 6,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "43E27",
+     "floppy": "4388F",
+     "routine": "43C37",
+     "pairing": "mov-ds"
+    }
+   ],
+   "non_readers": []
+  },
+  {
+   "id": "t55C3",
+   "cd_offset": "55C3",
+   "floppy_offset": "59A2",
+   "cd_size": 12,
+   "floppy_size": 12,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "279FC",
+     "floppy": "2792C",
+     "routine": "277E5",
+     "pairing": "mov-ds"
+    }
+   ],
+   "non_readers": []
+  },
+  {
+   "id": "t55CF",
+   "cd_offset": "55CF",
+   "floppy_offset": "59AE",
+   "cd_size": 13,
+   "floppy_size": 13,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "27A04",
+     "floppy": "27934",
+     "routine": "277E5",
+     "pairing": "mov-ds"
+    }
+   ],
+   "non_readers": []
+  },
+  {
+   "id": "t55E4",
+   "cd_offset": "55E4",
+   "floppy_offset": "59C3",
+   "cd_size": 9,
+   "floppy_size": 9,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "27A7D",
+     "floppy": "279AD",
+     "routine": "277E5",
+     "pairing": "mov-ds"
+    }
+   ],
+   "non_readers": []
+  },
+  {
+   "id": "t55ED",
+   "cd_offset": "55ED",
+   "floppy_offset": "59CC",
+   "cd_size": 13,
+   "floppy_size": 13,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "27A85",
+     "floppy": "279B5",
+     "routine": "277E5",
+     "pairing": "mov-ds"
+    }
+   ],
+   "non_readers": []
+  },
+  {
+   "id": "t55FA",
+   "cd_offset": "55FA",
+   "floppy_offset": "59D9",
+   "cd_size": 10,
+   "floppy_size": 10,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "27AFA",
+     "floppy": "27A2A",
+     "routine": "277E5",
+     "pairing": "mov-ds"
+    }
+   ],
+   "non_readers": []
+  },
+  {
+   "id": "t5604",
+   "cd_offset": "5604",
+   "floppy_offset": "59E3",
+   "cd_size": 11,
+   "floppy_size": 11,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "27B02",
+     "floppy": "27A32",
+     "routine": "277E5",
+     "pairing": "mov-ds"
+    }
+   ],
+   "non_readers": [
+    {
+     "edition": "cd",
+     "pc": "37920",
+     "class": "switch-table",
+     "role": "words of the bounded 10-entry jump table 3790F of 3720A (jmp cs:[bx+...]), decoded linearly as or bp, [bx+di+560Bh]; no static-census reference"
+    }
+   ]
+  },
+  {
+   "id": "t5625",
+   "cd_offset": "5625",
+   "floppy_offset": "5A04",
+   "cd_size": 10,
+   "floppy_size": 10,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "27B90",
+     "floppy": "27AC0",
+     "routine": "277E5",
+     "pairing": "mov-ds"
+    }
+   ],
+   "non_readers": []
+  },
+  {
+   "id": "t563B",
+   "cd_offset": "563B",
+   "floppy_offset": "5A1A",
+   "cd_size": 12,
+   "floppy_size": 12,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "27C29",
+     "floppy": "27B59",
+     "routine": "277E5",
+     "pairing": "mov-ds"
+    }
+   ],
+   "non_readers": []
+  },
+  {
+   "id": "t5647",
+   "cd_offset": "5647",
+   "floppy_offset": "5A26",
+   "cd_size": 12,
+   "floppy_size": 12,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "27C31",
+     "floppy": "27B61",
+     "routine": "277E5",
+     "pairing": "mov-ds"
+    }
+   ],
+   "non_readers": []
+  },
+  {
+   "id": "t5666",
+   "cd_offset": "5666",
+   "floppy_offset": "5A45",
+   "cd_size": 10,
+   "floppy_size": 10,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "27CB7",
+     "floppy": "27BE7",
+     "routine": "277E5",
+     "pairing": "mov-ds"
+    }
+   ],
+   "non_readers": []
+  },
+  {
+   "id": "t5670",
+   "cd_offset": "5670",
+   "floppy_offset": "5A4F",
+   "cd_size": 11,
+   "floppy_size": 11,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "27CBF",
+     "floppy": "27BEF",
+     "routine": "277E5",
+     "pairing": "mov-ds"
+    }
+   ],
+   "non_readers": []
+  },
+  {
+   "id": "t5692",
+   "cd_offset": "5692",
+   "floppy_offset": "5A71",
+   "cd_size": 12,
+   "floppy_size": 12,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "27FD7",
+     "floppy": "27F07",
+     "routine": "277E5",
+     "pairing": "mov-ds"
+    }
+   ],
+   "non_readers": []
+  },
+  {
+   "id": "t569E",
+   "cd_offset": "569E",
+   "floppy_offset": "5A7D",
+   "cd_size": 12,
+   "floppy_size": 12,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "27FDE",
+     "floppy": "27F0E",
+     "routine": "277E5",
+     "pairing": "mov-ds"
+    }
+   ],
+   "non_readers": []
+  },
+  {
+   "id": "t50F4",
+   "cd_offset": "50F4",
+   "floppy_offset": "54D3",
+   "cd_size": 11,
+   "floppy_size": 11,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "2551D",
+     "floppy": "25487",
+     "routine": "25464",
+     "pairing": "mov-ds"
+    }
+   ],
+   "non_readers": []
+  },
+  {
+   "id": "t50FF",
+   "cd_offset": "50FF",
+   "floppy_offset": "54DE",
+   "cd_size": 13,
+   "floppy_size": 13,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "25524",
+     "floppy": "2548E",
+     "routine": "25464",
+     "pairing": "mov-ds"
+    }
+   ],
+   "non_readers": [
+    {
+     "edition": "floppy",
+     "pc": "308F9",
+     "class": "cs-base-register",
+     "role": "mov bx, 54E3h then mov ax, cs:[bx]: a CS-relative word table (cmp loop over 4 entries), not a DGROUP text"
+    }
+   ]
+  },
+  {
+   "id": "t510C",
+   "cd_offset": "510C",
+   "floppy_offset": "54EB",
+   "cd_size": 11,
+   "floppy_size": 11,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "255F3",
+     "floppy": "2555D",
+     "routine": "25464",
+     "pairing": "mov-ds"
+    }
+   ],
+   "non_readers": []
+  },
+  {
+   "id": "t5117",
+   "cd_offset": "5117",
+   "floppy_offset": "54F6",
+   "cd_size": 13,
+   "floppy_size": 13,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "255FB",
+     "floppy": "25565",
+     "routine": "25464",
+     "pairing": "mov-ds"
+    }
+   ],
+   "non_readers": []
+  },
+  {
+   "id": "t5124",
+   "cd_offset": "5124",
+   "floppy_offset": "5503",
+   "cd_size": 13,
+   "floppy_size": 13,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "25642",
+     "floppy": "255AC",
+     "routine": "25464",
+     "pairing": "mov-ds"
+    }
+   ],
+   "non_readers": [
+    {
+     "edition": "floppy",
+     "pc": "41C9C",
+     "class": "linear-artefact",
+     "role": "a linear decode out of step: the bytes BA 0C 55 run into 55 8B EC (push bp; mov bp, sp), the routine prologue at 41C9E",
+     "bytes": "ba0c55"
+    }
+   ]
+  },
+  {
+   "id": "t514C",
+   "cd_offset": "514C",
+   "floppy_offset": "552B",
+   "cd_size": 25,
+   "floppy_size": 25,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "25A2F",
+     "floppy": "25999",
+     "routine": "25464",
+     "pairing": "push-ds"
+    }
+   ],
+   "non_readers": []
+  },
+  {
+   "id": "t5165",
+   "cd_offset": "5165",
+   "floppy_offset": "5544",
+   "cd_size": 12,
+   "floppy_size": 12,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "25C44",
+     "floppy": "25BB2",
+     "routine": "25464",
+     "pairing": "mov-ds"
+    },
+    {
+     "cd": "25D8F",
+     "floppy": "25CFD",
+     "routine": "25464",
+     "pairing": "mov-ds"
+    }
+   ],
+   "non_readers": []
+  },
+  {
+   "id": "t5171",
+   "cd_offset": "5171",
+   "floppy_offset": "5550",
+   "cd_size": 13,
+   "floppy_size": 13,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "25C4B",
+     "floppy": "25BB9",
+     "routine": "25464",
+     "pairing": "mov-ds"
+    },
+    {
+     "cd": "25D96",
+     "floppy": "25D04",
+     "routine": "25464",
+     "pairing": "mov-ds"
+    }
+   ],
+   "non_readers": []
+  },
+  {
+   "id": "t51A4",
+   "cd_offset": "51A4",
+   "floppy_offset": "5583",
+   "cd_size": 27,
+   "floppy_size": 27,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "25CD4",
+     "floppy": "25C42",
+     "routine": "25464",
+     "pairing": "push-ds"
+    }
+   ],
+   "non_readers": []
+  },
+  {
+   "id": "t51C8",
+   "cd_offset": "51C8",
+   "floppy_offset": "55A7",
+   "cd_size": 27,
+   "floppy_size": 27,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "25EC8",
+     "floppy": "25E36",
+     "routine": "25464",
+     "pairing": "push-ds"
+    }
+   ],
+   "non_readers": [
+    {
+     "edition": "floppy",
+     "pc": "4C2B4",
+     "class": "cs-call-pointer",
+     "role": "mov ax, 55BCh stored at cs:[1962h] (4C302), called through call word ptr cs:[1962h]: the near code pointer 375C:55BC, not a DGROUP text"
+    },
+    {
+     "edition": "floppy",
+     "pc": "4C71E",
+     "class": "cs-call-pointer",
+     "role": "mov ax, 55BCh stored at cs:[1962h] (4C76C), called through call word ptr cs:[1962h]: the near code pointer 375C:55BC, not a DGROUP text"
+    }
+   ]
+  },
+  {
+   "id": "t51E3",
+   "cd_offset": "51E3",
+   "floppy_offset": "55C2",
+   "cd_size": 11,
+   "floppy_size": 11,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "261F9",
+     "floppy": "26156",
+     "routine": "25464",
+     "pairing": "mov-ds"
+    }
+   ],
+   "non_readers": []
+  },
+  {
+   "id": "t51EE",
+   "cd_offset": "51EE",
+   "floppy_offset": "55CD",
+   "cd_size": 12,
+   "floppy_size": 12,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "26201",
+     "floppy": "2615E",
+     "routine": "25464",
+     "pairing": "mov-ds"
+    }
+   ],
+   "non_readers": []
+  },
+  {
+   "id": "t724C",
+   "cd_offset": "724C",
+   "floppy_offset": "762A",
+   "cd_size": 11,
+   "floppy_size": 11,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "3F1A7",
+     "floppy": "3EBF6",
+     "routine": "3F05D",
+     "pairing": "mov-ds"
+    }
+   ],
+   "non_readers": []
+  },
+  {
+   "id": "t7257",
+   "cd_offset": "7257",
+   "floppy_offset": "7635",
+   "cd_size": 12,
+   "floppy_size": 12,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "3F1AE",
+     "floppy": "3EBFD",
+     "routine": "3F05D",
+     "pairing": "mov-ds"
+    }
+   ],
+   "non_readers": []
+  },
+  {
+   "id": "t734D",
+   "cd_offset": "734D",
+   "floppy_offset": "772B",
+   "cd_size": 10,
+   "floppy_size": 10,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "3F268",
+     "floppy": "3ECB7",
+     "routine": "3F05D",
+     "pairing": "mov-ds"
+    }
+   ],
+   "non_readers": []
+  },
+  {
+   "id": "t7357",
+   "cd_offset": "7357",
+   "floppy_offset": "7735",
+   "cd_size": 5,
+   "floppy_size": 5,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "3F26F",
+     "floppy": "3ECBE",
+     "routine": "3F05D",
+     "pairing": "mov-ds"
+    }
+   ],
+   "non_readers": []
+  },
+  {
+   "id": "t73BA",
+   "cd_offset": "73BA",
+   "floppy_offset": "7798",
+   "cd_size": 12,
+   "floppy_size": 12,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "3F658",
+     "floppy": "3F0A7",
+     "routine": "3F05D",
+     "pairing": "mov-ds"
+    }
+   ],
+   "non_readers": []
+  },
+  {
+   "id": "t73C6",
+   "cd_offset": "73C6",
+   "floppy_offset": "77A4",
+   "cd_size": 12,
+   "floppy_size": 12,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "3F65F",
+     "floppy": "3F0AE",
+     "routine": "3F05D",
+     "pairing": "mov-ds"
+    }
+   ],
+   "non_readers": []
+  },
+  {
+   "id": "t5F1B",
+   "cd_offset": "5F1B",
+   "floppy_offset": "62DA",
+   "cd_size": 5,
+   "floppy_size": 5,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "2B043",
+     "floppy": "2AE44",
+     "routine": "2AD6D",
+     "pairing": "mov-ds"
+    }
+   ],
+   "non_readers": []
+  },
+  {
+   "id": "t5F20",
+   "cd_offset": "5F20",
+   "floppy_offset": "62DF",
+   "cd_size": 6,
+   "floppy_size": 6,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "2B051",
+     "floppy": "2AE52",
+     "routine": "2AD6D",
+     "pairing": "mov-ds"
+    }
+   ],
+   "non_readers": []
+  },
+  {
+   "id": "t5F26",
+   "cd_offset": "5F26",
+   "floppy_offset": "62E5",
+   "cd_size": 5,
+   "floppy_size": 5,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "2B058",
+     "floppy": "2AE59",
+     "routine": "2AD6D",
+     "pairing": "mov-ds"
+    }
+   ],
+   "non_readers": []
+  },
+  {
+   "id": "t5F2B",
+   "cd_offset": "5F2B",
+   "floppy_offset": "62EA",
+   "cd_size": 6,
+   "floppy_size": 6,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "2AEFB",
+     "floppy": "2ACFC",
+     "routine": "2AD6D",
+     "pairing": "mov-ds"
+    },
+    {
+     "cd": "2AF1B",
+     "floppy": "2AD1C",
+     "routine": "2AD6D",
+     "pairing": "mov-ds"
+    },
+    {
+     "cd": "2AF3C",
+     "floppy": "2AD3D",
+     "routine": "2AD6D",
+     "pairing": "mov-ds"
+    },
+    {
+     "cd": "2AF5E",
+     "floppy": "2AD5F",
+     "routine": "2AD6D",
+     "pairing": "mov-ds"
+    },
+    {
+     "cd": "2AF80",
+     "floppy": "2AD81",
+     "routine": "2AD6D",
+     "pairing": "mov-ds"
+    },
+    {
+     "cd": "2AFA2",
+     "floppy": "2ADA3",
+     "routine": "2AD6D",
+     "pairing": "mov-ds"
+    },
+    {
+     "cd": "2AFC4",
+     "floppy": "2ADC5",
+     "routine": "2AD6D",
+     "pairing": "mov-ds"
+    },
+    {
+     "cd": "2AFE6",
+     "floppy": "2ADE7",
+     "routine": "2AD6D",
+     "pairing": "mov-ds"
+    },
+    {
+     "cd": "2B008",
+     "floppy": "2AE09",
+     "routine": "2AD6D",
+     "pairing": "mov-ds"
+    },
+    {
+     "cd": "2B02A",
+     "floppy": "2AE2B",
+     "routine": "2AD6D",
+     "pairing": "mov-ds"
+    }
+   ],
+   "non_readers": []
+  },
+  {
+   "id": "t5FAE",
+   "cd_offset": "5FAE",
+   "floppy_offset": "636D",
+   "cd_size": 33,
+   "floppy_size": 33,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "2B3EB",
+     "floppy": "2B1EC",
+     "routine": "2AD6D",
+     "pairing": "push-ds"
+    }
+   ],
+   "non_readers": []
+  },
+  {
+   "id": "t4F20",
+   "cd_offset": "4F20",
+   "floppy_offset": "51D8",
+   "cd_size": 9,
+   "floppy_size": 9,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "1A983",
+     "floppy": "1A75E",
+     "routine": "19E82",
+     "pairing": "push-ds"
+    }
+   ],
+   "non_readers": []
+  },
+  {
+   "id": "t4F29",
+   "cd_offset": "4F29",
+   "floppy_offset": "51E1",
+   "cd_size": 9,
+   "floppy_size": 9,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "1AA5F",
+     "floppy": "1A83A",
+     "routine": "19E82",
+     "pairing": "push-ds"
+    }
+   ],
+   "non_readers": [
+    {
+     "edition": "cd",
+     "pc": "1D93B",
+     "class": "switch-table",
+     "role": "words of the bounded 15-entry jump table 1D91F of 1CC71, decoded linearly as mov sp, 4F2Fh; no static-census reference"
+    }
+   ]
+  },
+  {
+   "id": "t4F63",
+   "cd_offset": "4F63",
+   "floppy_offset": "521B",
+   "cd_size": 7,
+   "floppy_size": 7,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "1AE52",
+     "floppy": "1AC2E",
+     "routine": "19E82",
+     "pairing": "push-ds"
+    }
+   ],
+   "non_readers": []
+  },
+  {
+   "id": "t4F6A",
+   "cd_offset": "4F6A",
+   "floppy_offset": "5222",
+   "cd_size": 7,
+   "floppy_size": 7,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "1AE85",
+     "floppy": "1AC61",
+     "routine": "19E82",
+     "pairing": "push-ds"
+    }
+   ],
+   "non_readers": []
+  },
+  {
+   "id": "t5CE0",
+   "cd_offset": "5CE0",
+   "floppy_offset": "609F",
+   "cd_size": 13,
+   "floppy_size": 13,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "29D1E",
+     "floppy": "29B12",
+     "routine": "29CA0",
+     "pairing": "push-ds"
+    }
+   ],
+   "non_readers": []
+  },
+  {
+   "id": "t5CED",
+   "cd_offset": "5CED",
+   "floppy_offset": "60AC",
+   "cd_size": 20,
+   "floppy_size": 20,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "29D60",
+     "floppy": "29B54",
+     "routine": "29CA0",
+     "pairing": "push-ds"
+    }
+   ],
+   "non_readers": [
+    {
+     "edition": "cd",
+     "pc": "48681",
+     "class": "unreferenced-prologue",
+     "role": "the static census's prologue pass decoded the word table at 3853:012E (enter 4100h,0 = words 00C8h 0041h ...) as a routine 4865E; 48681 is add [bx+si+5D00h], ah (words 00A0h 5D00h): no call/jump/far pointer reaches 4865E; not a mem-indexed text reader",
+     "bytes": "00a0005d"
+    }
+   ]
+  },
+  {
+   "id": "t5D01",
+   "cd_offset": "5D01",
+   "floppy_offset": "60C0",
+   "cd_size": 13,
+   "floppy_size": 13,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "29DA2",
+     "floppy": "29B96",
+     "routine": "29CA0",
+     "pairing": "push-ds"
+    }
+   ],
+   "non_readers": []
+  },
+  {
+   "id": "t5D0E",
+   "cd_offset": "5D0E",
+   "floppy_offset": "60CD",
+   "cd_size": 20,
+   "floppy_size": 20,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "29DE4",
+     "floppy": "29BD8",
+     "routine": "29CA0",
+     "pairing": "push-ds"
+    }
+   ],
+   "non_readers": []
+  },
+  {
+   "id": "t5D22",
+   "cd_offset": "5D22",
+   "floppy_offset": "60E1",
+   "cd_size": 19,
+   "floppy_size": 19,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "29E23",
+     "floppy": "29C17",
+     "routine": "29CA0",
+     "pairing": "push-ds"
+    }
+   ],
+   "non_readers": []
+  },
+  {
+   "id": "t8473",
+   "cd_offset": "8473",
+   "floppy_offset": "8851",
+   "cd_size": 11,
+   "floppy_size": 11,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "476B0",
+     "floppy": "470F9",
+     "routine": "475F7",
+     "pairing": "mov-ds"
+    },
+    {
+     "cd": "4775D",
+     "floppy": "471A6",
+     "routine": "475F7",
+     "pairing": "mov-ds"
+    },
+    {
+     "cd": "47818",
+     "floppy": "47261",
+     "routine": "475F7",
+     "pairing": "mov-ds"
+    },
+    {
+     "cd": "47925",
+     "floppy": "4736E",
+     "routine": "475F7",
+     "pairing": "mov-ds"
+    }
+   ],
+   "non_readers": []
+  },
+  {
+   "id": "t847E",
+   "cd_offset": "847E",
+   "floppy_offset": "885C",
+   "cd_size": 11,
+   "floppy_size": 11,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "4769C",
+     "floppy": "470E5",
+     "routine": "475F7",
+     "pairing": "mov-ds"
+    },
+    {
+     "cd": "47749",
+     "floppy": "47192",
+     "routine": "475F7",
+     "pairing": "mov-ds"
+    },
+    {
+     "cd": "47804",
+     "floppy": "4724D",
+     "routine": "475F7",
+     "pairing": "mov-ds"
+    },
+    {
+     "cd": "47911",
+     "floppy": "4735A",
+     "routine": "475F7",
+     "pairing": "mov-ds"
+    }
+   ],
+   "non_readers": []
+  },
+  {
+   "id": "t848C",
+   "cd_offset": "848C",
+   "floppy_offset": "886A",
+   "cd_size": 21,
+   "floppy_size": 21,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "47796",
+     "floppy": "471DF",
+     "routine": "475F7",
+     "pairing": "push-ds"
+    },
+    {
+     "cd": "47851",
+     "floppy": "4729A",
+     "routine": "475F7",
+     "pairing": "push-ds"
+    }
+   ],
+   "non_readers": []
+  },
+  {
+   "id": "t84B8",
+   "cd_offset": "84B8",
+   "floppy_offset": "8896",
+   "cd_size": 4,
+   "floppy_size": 4,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "478E5",
+     "floppy": "4732E",
+     "routine": "475F7",
+     "pairing": "mov-ds"
+    }
+   ],
+   "non_readers": []
+  },
+  {
+   "id": "t492A",
+   "cd_offset": "492A",
+   "floppy_offset": "4BD9",
+   "cd_size": 6,
+   "floppy_size": 6,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "16CD8",
+     "floppy": "16BAF",
+     "routine": "1660E",
+     "pairing": "mov-ds"
+    },
+    {
+     "cd": "16DD4",
+     "floppy": "16C94",
+     "routine": "1660E",
+     "pairing": "mov-ds"
+    }
+   ],
+   "non_readers": []
+  },
+  {
+   "id": "t4930",
+   "cd_offset": "4930",
+   "floppy_offset": "4BDF",
+   "cd_size": 9,
+   "floppy_size": 9,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "16CDF",
+     "floppy": "16BB6",
+     "routine": "1660E",
+     "pairing": "mov-ds"
+    },
+    {
+     "cd": "16DDB",
+     "floppy": "16C9B",
+     "routine": "1660E",
+     "pairing": "mov-ds"
+    }
+   ],
+   "non_readers": [
+    {
+     "edition": "floppy",
+     "pc": "14C2F",
+     "class": "near-code-pointer",
+     "role": "the runtime wrapper 14C18 passes its putter routine 0000:4BE5 (push bp; mov bp, sp after a retf) to the near call 0A42; the CD wrapper passes 4BFDh at the same place. 4BE5h falls inside floppy \"Darkside\" by value only"
+    },
+    {
+     "edition": "floppy",
+     "pc": "14C53",
+     "class": "near-code-pointer",
+     "role": "the runtime wrapper 14C18 passes its putter routine 0000:4BE5 (push bp; mov bp, sp after a retf) to the near call 0A42; the CD wrapper passes 4BFDh at the same place. 4BE5h falls inside floppy \"Darkside\" by value only"
+    }
+   ]
+  },
+  {
+   "id": "t5DE3",
+   "cd_offset": "5DE3",
+   "floppy_offset": "61A2",
+   "cd_size": 6,
+   "floppy_size": 6,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "29F85",
+     "floppy": "29D79",
+     "routine": "29EF0",
+     "pairing": "mov-ds"
+    }
+   ],
+   "non_readers": []
+  },
+  {
+   "id": "t5DE9",
+   "cd_offset": "5DE9",
+   "floppy_offset": "61A8",
+   "cd_size": 9,
+   "floppy_size": 9,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "29F8C",
+     "floppy": "29D80",
+     "routine": "29EF0",
+     "pairing": "mov-ds"
+    }
+   ],
+   "non_readers": []
+  },
+  {
+   "id": "t60B4",
+   "cd_offset": "60B4",
+   "floppy_offset": "6565",
+   "cd_size": 6,
+   "floppy_size": 6,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "2C85A",
+     "floppy": "2F23E",
+     "routine": "2C80D",
+     "pairing": "mov-ds"
+    }
+   ],
+   "non_readers": []
+  },
+  {
+   "id": "t60BA",
+   "cd_offset": "60BA",
+   "floppy_offset": "656B",
+   "cd_size": 9,
+   "floppy_size": 9,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "2C861",
+     "floppy": "2F245",
+     "routine": "2C80D",
+     "pairing": "mov-ds"
+    }
+   ],
+   "non_readers": []
+  },
+  {
+   "id": "t6540",
+   "cd_offset": "6540",
+   "floppy_offset": "68FA",
+   "cd_size": 7,
+   "floppy_size": 7,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "33EC7",
+     "floppy": "33925",
+     "routine": "33EB1",
+     "pairing": "mov-ds"
+    }
+   ],
+   "non_readers": [
+    {
+     "edition": "floppy",
+     "pc": "40C9C",
+     "class": "linear-artefact",
+     "bytes": "680069",
+     "role": "a word table (00 62 00 63 ... 00 68 00 69) decoded linearly as push 6900h"
+    },
+    {
+     "edition": "floppy",
+     "pc": "44961",
+     "class": "linear-artefact",
+     "bytes": "680069",
+     "role": "a word table (00 62 00 63 ... 00 68 00 69) decoded linearly as push 6900h"
+    }
+   ]
+  },
+  {
+   "id": "t6547",
+   "cd_offset": "6547",
+   "floppy_offset": "6901",
+   "cd_size": 9,
+   "floppy_size": 9,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "33ECE",
+     "floppy": "3392C",
+     "routine": "33EB1",
+     "pairing": "mov-ds"
+    }
+   ],
+   "non_readers": []
+  },
+  {
+   "id": "t593E",
+   "cd_offset": "593E",
+   "floppy_offset": "5D2E",
+   "cd_size": 28,
+   "floppy_size": 28,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "29135",
+     "floppy": "28FBE",
+     "routine": "28E35",
+     "pairing": "mov-ds"
+    }
+   ],
+   "non_readers": []
+  },
+  {
+   "id": "t595A",
+   "cd_offset": "595A",
+   "floppy_offset": "5D4A",
+   "cd_size": 32,
+   "floppy_size": 32,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "2913C",
+     "floppy": "28FC5",
+     "routine": "28E35",
+     "pairing": "mov-ds"
+    }
+   ],
+   "non_readers": []
+  },
+  {
+   "id": "t629B",
+   "cd_offset": "629B",
+   "floppy_offset": "6747",
+   "cd_size": 26,
+   "floppy_size": 26,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "30DB0",
+     "floppy": "33411",
+     "routine": "30CF3",
+     "pairing": "push-ds"
+    }
+   ],
+   "non_readers": [
+    {
+     "edition": "floppy",
+     "pc": "1A00F",
+     "class": "segment-far-pointer",
+     "role": "push 3FDFh; push 675Eh: a far pointer into the relocated segment 3FDF (in the 375C module), not DGROUP"
+    },
+    {
+     "edition": "floppy",
+     "pc": "1A5F5",
+     "class": "segment-far-pointer",
+     "role": "push 3FDFh; push 675Eh: a far pointer into the relocated segment 3FDF (in the 375C module), not DGROUP"
+    },
+    {
+     "edition": "floppy",
+     "pc": "33723",
+     "class": "segment-far-pointer",
+     "role": "push 3FDFh; push 675Eh: a far pointer into the relocated segment 3FDF (in the 375C module), not DGROUP"
+    },
+    {
+     "edition": "floppy",
+     "pc": "1A609",
+     "class": "segment-far-pointer",
+     "role": "675Eh stored to [bp-0Eh], then loaded into BX and used as es:[bx] with ES = 3FDFh"
+    }
+   ]
+  },
+  {
+   "id": "t5FF2",
+   "cd_offset": "5FF2",
+   "floppy_offset": "63B1",
+   "cd_size": 23,
+   "floppy_size": 23,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "2B7CC",
+     "floppy": "2B5CF",
+     "routine": "2B75D",
+     "pairing": "push-ds"
+    }
+   ],
+   "non_readers": [
+    {
+     "edition": "cd",
+     "pc": "1B8D6",
+     "class": "constant-store",
+     "role": "1B503 stores the constant 6000h into a word table entry (mov word ptr [bx+1170h], 6000h); 6000h falls inside t5FF2 by value only, no DGROUP pairing"
+    },
+    {
+     "edition": "cd",
+     "pc": "1B97F",
+     "class": "constant-store",
+     "role": "1B503 stores the constant 6000h into a word table entry (mov word ptr [bx+1170h], 6000h); 6000h falls inside t5FF2 by value only, no DGROUP pairing"
+    },
+    {
+     "edition": "cd",
+     "pc": "1BCFF",
+     "class": "constant-store",
+     "role": "1B503 stores the constant 6000h into a word table entry (mov word ptr [bx+96Ch], 6000h); 6000h falls inside t5FF2 by value only, no DGROUP pairing"
+    },
+    {
+     "edition": "cd",
+     "pc": "1BDA8",
+     "class": "constant-store",
+     "role": "1B503 stores the constant 6000h into a word table entry (mov word ptr [bx+96Ch], 6000h); 6000h falls inside t5FF2 by value only, no DGROUP pairing"
+    }
+   ]
+  },
+  {
+   "id": "t6B4A",
+   "cd_offset": "6B4A",
+   "floppy_offset": "6F28",
+   "cd_size": 23,
+   "floppy_size": 23,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "3BBBF",
+     "floppy": "3B60E",
+     "routine": "3BAEE",
+     "pairing": "push-ds"
+    }
+   ],
+   "non_readers": []
+  },
+  {
+   "id": "t73DE",
+   "cd_offset": "73DE",
+   "floppy_offset": "77BC",
+   "cd_size": 20,
+   "floppy_size": 20,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "3FA2E",
+     "floppy": "3F47D",
+     "routine": "3F9C4",
+     "pairing": "push-ds"
+    }
+   ],
+   "non_readers": []
+  },
+  {
+   "id": "t67DF",
+   "cd_offset": "67DF",
+   "floppy_offset": "6BBD",
+   "cd_size": 77,
+   "floppy_size": 77,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "39887",
+     "floppy": "392E2",
+     "routine": "39817",
+     "pairing": "push-ds"
+    }
+   ],
+   "non_readers": []
+  },
+  {
+   "id": "t70BA",
+   "cd_offset": "70BA",
+   "floppy_offset": "7498",
+   "cd_size": 30,
+   "floppy_size": 30,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "3E67A",
+     "floppy": "3E0C9",
+     "routine": "3E24F",
+     "pairing": "frame-ds"
+    }
+   ],
+   "non_readers": []
+  },
+  {
+   "id": "t7103",
+   "cd_offset": "7103",
+   "floppy_offset": "74E1",
+   "cd_size": 16,
+   "floppy_size": 16,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "3E7BE",
+     "floppy": "3E20D",
+     "routine": "3E24F",
+     "pairing": "frame-ds"
+    }
+   ],
+   "non_readers": []
+  },
+  {
+   "id": "t71C6",
+   "cd_offset": "71C6",
+   "floppy_offset": "75A4",
+   "cd_size": 13,
+   "floppy_size": 13,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "3ECCC",
+     "floppy": "3E71B",
+     "routine": "3EBD6",
+     "pairing": "push-ds"
+    },
+    {
+     "cd": "3EDCC",
+     "floppy": "3E81B",
+     "routine": "3EBD6",
+     "pairing": "push-ds"
+    },
+    {
+     "cd": "3EEB2",
+     "floppy": "3E901",
+     "routine": "3EBD6",
+     "pairing": "push-ds"
+    }
+   ],
+   "non_readers": []
+  },
+  {
+   "id": "t7214",
+   "cd_offset": "7214",
+   "floppy_offset": "75F2",
+   "cd_size": 16,
+   "floppy_size": 16,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "3EFE1",
+     "floppy": "3EA30",
+     "routine": "3EBD6",
+     "pairing": "push-ds"
+    }
+   ],
+   "non_readers": []
+  },
+  {
+   "id": "t76CF",
+   "cd_offset": "76CF",
+   "floppy_offset": "7AAD",
+   "cd_size": 12,
+   "floppy_size": 12,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "41821",
+     "floppy": "41270",
+     "routine": "41581",
+     "pairing": "frame-ds"
+    }
+   ],
+   "non_readers": []
+  },
+  {
+   "id": "t521C",
+   "cd_offset": "521C",
+   "floppy_offset": "55FB",
+   "cd_size": 8,
+   "floppy_size": 8,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "268BF",
+     "floppy": "267F2",
+     "routine": "2689A",
+     "pairing": "push-ds",
+     "callers": [
+      "25A26",
+      "25CCB",
+      "25EBF",
+      "26EE9",
+      "26EFD",
+      "2711F",
+      "27133",
+      "272CD",
+      "272FA",
+      "27676",
+      "276CB",
+      "2773F",
+      "27764",
+      "2777A",
+      "27790",
+      "277A6",
+      "3F12B",
+      "3F76E"
+     ]
+    }
+   ],
+   "non_readers": [
+    {
+     "edition": "floppy",
+     "pc": "4C2FF",
+     "class": "cs-call-pointer",
+     "role": "mov ax, 5602h stored at cs:[1962h] and called through call word ptr cs:[1962h] (the 375C module, as Phase 368's 4C2B4/4C71E): a near code pointer, not a DGROUP text"
+    },
+    {
+     "edition": "floppy",
+     "pc": "4C769",
+     "class": "cs-call-pointer",
+     "role": "mov ax, 5602h stored at cs:[1962h] and called through call word ptr cs:[1962h] (the 375C module, as Phase 368's 4C2B4/4C71E): a near code pointer, not a DGROUP text"
+    }
+   ]
+  },
+  {
+   "id": "t5224",
+   "cd_offset": "5224",
+   "floppy_offset": "5603",
+   "cd_size": 4,
+   "floppy_size": 4,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "268CB",
+     "floppy": "267FE",
+     "routine": "2689A",
+     "pairing": "push-ds",
+     "callers": [
+      "25A26",
+      "25CCB",
+      "25EBF",
+      "26EE9",
+      "26EFD",
+      "2711F",
+      "27133",
+      "272CD",
+      "272FA",
+      "27676",
+      "276CB",
+      "2773F",
+      "27764",
+      "2777A",
+      "27790",
+      "277A6",
+      "3F12B",
+      "3F76E"
+     ]
+    }
+   ],
+   "non_readers": []
+  },
+  {
+   "id": "t774A",
+   "cd_offset": "774A",
+   "floppy_offset": "7B28",
+   "cd_size": 5,
+   "floppy_size": 5,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "42434",
+     "floppy": "41E83",
+     "routine": "422D8",
+     "pairing": "mov-ds"
+    }
+   ],
+   "non_readers": []
+  },
+  {
+   "id": "t774F",
+   "cd_offset": "774F",
+   "floppy_offset": "7B2D",
+   "cd_size": 6,
+   "floppy_size": 6,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "4243B",
+     "floppy": "41E8A",
+     "routine": "422D8",
+     "pairing": "mov-ds"
+    }
+   ],
+   "non_readers": []
+  },
+  {
+   "id": "t777C",
+   "cd_offset": "777C",
+   "floppy_offset": "7B5A",
+   "cd_size": 2,
+   "floppy_size": 2,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "4290C",
+     "floppy": "4235B",
+     "routine": "428F1",
+     "pairing": "frame-ds"
+    },
+    {
+     "cd": "42A4E",
+     "floppy": "4249D",
+     "routine": "428F1",
+     "pairing": "frame-ds",
+     "at": "1"
+    },
+    {
+     "cd": "42CE5",
+     "floppy": "42734",
+     "routine": "428F1",
+     "pairing": "push-ds",
+     "at": "1"
+    },
+    {
+     "cd": "42D20",
+     "floppy": "4276F",
+     "routine": "428F1",
+     "pairing": "push-ds",
+     "at": "1"
+    },
+    {
+     "cd": "42ED7",
+     "floppy": "42926",
+     "routine": "428F1",
+     "pairing": "frame-ds",
+     "at": "1"
+    },
+    {
+     "cd": "42F83",
+     "floppy": "429D2",
+     "routine": "428F1",
+     "pairing": "push-ds",
+     "at": "1"
+    },
+    {
+     "cd": "42FD2",
+     "floppy": "42A21",
+     "routine": "428F1",
+     "pairing": "push-ds",
+     "at": "1"
+    },
+    {
+     "cd": "42FE4",
+     "floppy": "42A33",
+     "routine": "428F1",
+     "pairing": "push-ds",
+     "at": "1"
+    },
+    {
+     "cd": "42FF5",
+     "floppy": "42A44",
+     "routine": "428F1",
+     "pairing": "push-ds",
+     "at": "1"
+    },
+    {
+     "cd": "43006",
+     "floppy": "42A55",
+     "routine": "428F1",
+     "pairing": "push-ds",
+     "at": "1"
+    }
+   ],
+   "non_readers": []
+  },
+  {
+   "id": "t7A16",
+   "cd_offset": "7A16",
+   "floppy_offset": "7DF4",
+   "cd_size": 23,
+   "floppy_size": 23,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "43063",
+     "floppy": "42AB2",
+     "routine": "428F1",
+     "pairing": "push-ds"
+    }
+   ],
+   "non_readers": [
+    {
+     "edition": "floppy",
+     "pc": "48E97",
+     "class": "linear-artefact",
+     "bytes": "003e007e",
+     "role": "zero/word data decoded linearly as add [7E00h], bh"
+    }
+   ]
+  },
+  {
+   "id": "t844F",
+   "cd_offset": "844F",
+   "floppy_offset": "882D",
+   "cd_size": 9,
+   "floppy_size": 9,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "46F97",
+     "floppy": "469E0",
+     "routine": "46F4D",
+     "pairing": "mov-ds"
+    }
+   ],
+   "non_readers": []
+  },
+  {
+   "id": "t8458",
+   "cd_offset": "8458",
+   "floppy_offset": "8836",
+   "cd_size": 4,
+   "floppy_size": 4,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "46F9E",
+     "floppy": "469E7",
+     "routine": "46F4D",
+     "pairing": "mov-ds"
+    }
+   ],
+   "non_readers": []
+  },
+  {
+   "id": "t626E",
+   "cd_offset": "626E",
+   "floppy_offset": "6725",
+   "cd_size": 10,
+   "floppy_size": 10,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "300D7",
+     "floppy": "32948",
+     "routine": "3000D",
+     "pairing": "push-ds"
+    }
+   ],
+   "non_readers": [
+    {
+     "edition": "cd",
+     "pc": "3058E",
+     "class": "delete-block",
+     "block": [
+      "30559",
+      "305B7",
+      34
+     ],
+     "role": "the CD speech layout branch (F384) of 3000D loads frame.fac a second time; the floppy routine has no such block"
+    },
+    {
+     "edition": "floppy",
+     "pc": "2A8BB",
+     "class": "linear-artefact",
+     "bytes": "bb2667",
+     "role": "bytes BB 26 67 27 BB 26 67 27 between the RETF at 2A8BA and the 2A8C3 prologue, decoded linearly as mov bx, 6726h (F1: no instruction start reached by descent)"
+    },
+    {
+     "edition": "floppy",
+     "pc": "2A8BF",
+     "class": "linear-artefact",
+     "bytes": "bb2667",
+     "role": "the second BB 26 67 of the same run (see 2A8BB)"
+    }
+   ]
+  },
+  {
+   "id": "t62C4",
+   "cd_offset": "62C4",
+   "floppy_offset": "6770",
+   "cd_size": 15,
+   "floppy_size": 15,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "30FB6",
+     "floppy": "33624",
+     "routine": "30F34",
+     "pairing": "push-ds"
+    }
+   ],
+   "non_readers": []
+  },
+  {
+   "id": "t69A1",
+   "cd_offset": "69A1",
+   "floppy_offset": "6D7E",
+   "cd_size": 13,
+   "floppy_size": 13,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "3A9DC",
+     "floppy": "3A431",
+     "routine": "3A9C1",
+     "pairing": "mov-ds"
+    }
+   ],
+   "non_readers": []
+  },
+  {
+   "id": "t69AE",
+   "cd_offset": "69AE",
+   "floppy_offset": "6D8B",
+   "cd_size": 13,
+   "floppy_size": 13,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "3A9E3",
+     "floppy": "3A438",
+     "routine": "3A9C1",
+     "pairing": "mov-ds"
+    }
+   ],
+   "non_readers": []
+  },
+  {
+   "id": "t7166",
+   "cd_offset": "7166",
+   "floppy_offset": "7544",
+   "cd_size": 10,
+   "floppy_size": 10,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "3E9C1",
+     "floppy": "3E410",
+     "routine": "3E9B6",
+     "pairing": "push-ds"
+    }
+   ],
+   "non_readers": []
+  },
+  {
+   "id": "t4B87",
+   "cd_offset": "4B87",
+   "floppy_offset": "4E37",
+   "cd_size": 9,
+   "floppy_size": 9,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "1921A",
+     "floppy": "1903C",
+     "routine": "191DE",
+     "pairing": "push-ds",
+     "callers": [
+      "15FB8",
+      "1615E",
+      "1681C",
+      "16AF2",
+      "16B08",
+      "16FAD",
+      "19281",
+      "192ED",
+      "192FB",
+      "1930A",
+      "195BD",
+      "19784",
+      "1994B",
+      "19956",
+      "199B2",
+      "19F62",
+      "1A0B3",
+      "1A1ED",
+      "1A208",
+      "1A854",
+      "1A93A",
+      "1A948",
+      "1AB5A",
+      "1ABAE",
+      "1AD67",
+      "1B0B8",
+      "27867",
+      "27964",
+      "27D01",
+      "27D44",
+      "295A0",
+      "29AED",
+      "29B03",
+      "2B4EA",
+      "2B525",
+      "2E9F2",
+      "2EA0F",
+      "33D75",
+      "33EA8",
+      "38FD4",
+      "39508",
+      "3A6A0",
+      "3A6BA",
+      "3A8D2",
+      "3AFC9",
+      "3B02D",
+      "3E2D0",
+      "3E2E5",
+      "41602",
+      "41617",
+      "43D16",
+      "43D40"
+     ]
+    }
+   ],
+   "non_readers": []
+  },
+  {
+   "id": "t7CEE",
+   "cd_offset": "7CEE",
+   "floppy_offset": "80CC",
+   "cd_size": 9,
+   "floppy_size": 9,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "4489E",
+     "floppy": "442F4",
+     "routine": "4478B",
+     "pairing": "push-ds"
+    },
+    {
+     "cd": "459DD",
+     "floppy": "45426",
+     "routine": "44F92",
+     "pairing": "mov-ds",
+     "at": "8"
+    },
+    {
+     "cd": "466AD",
+     "floppy": "460F6",
+     "routine": "4666A",
+     "pairing": "mov-ds",
+     "at": "8"
+    },
+    {
+     "cd": "466C7",
+     "floppy": "46110",
+     "routine": "4666A",
+     "pairing": "mov-ds",
+     "at": "8"
+    },
+    {
+     "cd": "466E1",
+     "floppy": "4612A",
+     "routine": "4666A",
+     "pairing": "mov-ds",
+     "at": "8"
+    },
+    {
+     "cd": "466FB",
+     "floppy": "46144",
+     "routine": "4666A",
+     "pairing": "mov-ds",
+     "at": "8"
+    },
+    {
+     "cd": "46DA4",
+     "floppy": "467ED",
+     "routine": "46BA0",
+     "pairing": "mov-ds",
+     "at": "8"
+    },
+    {
+     "cd": "47642",
+     "floppy": "4708B",
+     "routine": "475F7",
+     "pairing": "mov-ds",
+     "at": "8"
+    },
+    {
+     "cd": "4764D",
+     "floppy": "47096",
+     "routine": "475F7",
+     "pairing": "mov-ds",
+     "at": "8"
+    },
+    {
+     "cd": "476A3",
+     "floppy": "470EC",
+     "routine": "475F7",
+     "pairing": "mov-ds",
+     "at": "8"
+    },
+    {
+     "cd": "476B7",
+     "floppy": "47100",
+     "routine": "475F7",
+     "pairing": "mov-ds",
+     "at": "8"
+    },
+    {
+     "cd": "476C2",
+     "floppy": "4710B",
+     "routine": "475F7",
+     "pairing": "mov-ds",
+     "at": "8"
+    },
+    {
+     "cd": "4771D",
+     "floppy": "47166",
+     "routine": "475F7",
+     "pairing": "mov-ds",
+     "at": "8"
+    },
+    {
+     "cd": "47750",
+     "floppy": "47199",
+     "routine": "475F7",
+     "pairing": "mov-ds",
+     "at": "8"
+    },
+    {
+     "cd": "47764",
+     "floppy": "471AD",
+     "routine": "475F7",
+     "pairing": "mov-ds",
+     "at": "8"
+    },
+    {
+     "cd": "4776F",
+     "floppy": "471B8",
+     "routine": "475F7",
+     "pairing": "mov-ds",
+     "at": "8"
+    },
+    {
+     "cd": "477D8",
+     "floppy": "47221",
+     "routine": "475F7",
+     "pairing": "mov-ds",
+     "at": "8"
+    },
+    {
+     "cd": "4780B",
+     "floppy": "47254",
+     "routine": "475F7",
+     "pairing": "mov-ds",
+     "at": "8"
+    },
+    {
+     "cd": "4781F",
+     "floppy": "47268",
+     "routine": "475F7",
+     "pairing": "mov-ds",
+     "at": "8"
+    },
+    {
+     "cd": "4782A",
+     "floppy": "47273",
+     "routine": "475F7",
+     "pairing": "mov-ds",
+     "at": "8"
+    },
+    {
+     "cd": "47893",
+     "floppy": "472DC",
+     "routine": "475F7",
+     "pairing": "mov-ds",
+     "at": "8"
+    },
+    {
+     "cd": "4789E",
+     "floppy": "472E7",
+     "routine": "475F7",
+     "pairing": "mov-ds",
+     "at": "8"
+    },
+    {
+     "cd": "478DE",
+     "floppy": "47327",
+     "routine": "475F7",
+     "pairing": "mov-ds",
+     "at": "8"
+    },
+    {
+     "cd": "47918",
+     "floppy": "47361",
+     "routine": "475F7",
+     "pairing": "mov-ds",
+     "at": "8"
+    },
+    {
+     "cd": "4792C",
+     "floppy": "47375",
+     "routine": "475F7",
+     "pairing": "mov-ds",
+     "at": "8"
+    }
+   ],
+   "non_readers": [
+    {
+     "edition": "cd",
+     "pc": "449AA",
+     "class": "delete-block",
+     "block": [
+      "449A9",
+      "449B5",
+      5
+     ],
+     "role": "a CD-only cast.icn load in 4478B (push ds; push 7CEEh; lcall 07FF:10B3; lcall 2964:1954): the floppy routine has no such block"
+    }
+   ]
+  },
+  {
+   "id": "bytes7FD8",
+   "cd_offset": "7FD8",
+   "floppy_offset": "83B6",
+   "coverage": "strings",
+   "cd_size": 5,
+   "floppy_size": 5,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "4591A",
+     "floppy": "45363",
+     "routine": "44F92",
+     "pairing": "mov-ds",
+     "at": "3"
+    },
+    {
+     "cd": "45958",
+     "floppy": "453A1",
+     "routine": "44F92",
+     "pairing": "mov-ds"
+    }
+   ],
+   "non_readers": []
+  },
+  {
+   "id": "bytes82EC",
+   "cd_offset": "82EC",
+   "floppy_offset": "86CA",
+   "coverage": "strings",
+   "cd_size": 5,
+   "floppy_size": 5,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "466A6",
+     "floppy": "460EF",
+     "routine": "4666A",
+     "pairing": "mov-ds"
+    },
+    {
+     "cd": "466C0",
+     "floppy": "46109",
+     "routine": "4666A",
+     "pairing": "mov-ds"
+    },
+    {
+     "cd": "466DA",
+     "floppy": "46123",
+     "routine": "4666A",
+     "pairing": "mov-ds"
+    },
+    {
+     "cd": "466F4",
+     "floppy": "4613D",
+     "routine": "4666A",
+     "pairing": "mov-ds"
+    }
+   ],
+   "non_readers": []
+  },
+  {
+   "id": "bytes8489",
+   "cd_offset": "8489",
+   "floppy_offset": "8867",
+   "coverage": "strings",
+   "cd_size": 3,
+   "floppy_size": 3,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "4763B",
+     "floppy": "47084",
+     "routine": "475F7",
+     "pairing": "mov-ds"
+    },
+    {
+     "cd": "47716",
+     "floppy": "4715F",
+     "routine": "475F7",
+     "pairing": "mov-ds"
+    },
+    {
+     "cd": "477D1",
+     "floppy": "4721A",
+     "routine": "475F7",
+     "pairing": "mov-ds"
+    },
+    {
+     "cd": "4788C",
+     "floppy": "472D5",
+     "routine": "475F7",
+     "pairing": "mov-ds"
+    }
+   ],
+   "non_readers": []
+  },
+  {
+   "id": "t4681",
+   "cd_offset": "4681",
+   "floppy_offset": "4726",
+   "cd_size": 8,
+   "floppy_size": 8,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "15DC0",
+     "floppy": "15DBD",
+     "routine": "15CDB",
+     "pairing": "push-ds"
+    }
+   ],
+   "non_readers": [
+    {
+     "edition": "floppy",
+     "pc": "10000",
+     "class": "segment-relocation",
+     "role": "mov dx, 4726h; mov cs:[291h], dx (the startup): the floppy DGROUP segment 4726h (an MZ relocation entry) equals the floppy offset of 46k.buf by value only"
+    },
+    {
+     "edition": "floppy",
+     "pc": "1005D",
+     "class": "segment-relocation",
+     "role": "mov di, 4726h; mov es, di: the floppy DGROUP segment 4726h (an MZ relocation entry) equals the floppy offset of 46k.buf by value only"
+    },
+    {
+     "edition": "floppy",
+     "pc": "100A2",
+     "class": "segment-relocation",
+     "role": "mov ax, 4726h; mov es, ax: the floppy DGROUP segment 4726h (an MZ relocation entry) equals the floppy offset of 46k.buf by value only"
+    }
+   ]
+  },
+  {
+   "id": "t4689",
+   "cd_offset": "4689",
+   "floppy_offset": "472E",
+   "cd_size": 8,
+   "floppy_size": 8,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "15DD1",
+     "floppy": "15DCE",
+     "routine": "15CDB",
+     "pairing": "push-ds"
+    },
+    {
+     "cd": "15DE2",
+     "floppy": "15DDF",
+     "routine": "15CDB",
+     "pairing": "push-ds"
+    },
+    {
+     "cd": "15DF3",
+     "floppy": "15DF0",
+     "routine": "15CDB",
+     "pairing": "push-ds"
+    },
+    {
+     "cd": "15E04",
+     "floppy": "15E01",
+     "routine": "15CDB",
+     "pairing": "push-ds"
+    }
+   ],
+   "non_readers": [
+    {
+     "edition": "cd",
+     "pc": "44AF0",
+     "class": "linear-artefact",
+     "bytes": "c0978946f4",
+     "role": "the context map's linear decode out of step after the 44AEC data (ret 8B97h): rcl byte ptr [bx+4689h], 0F4h, inside mov [bp-0Ch], ax; the static census decodes no instruction here"
+    }
+   ]
+  },
+  {
+   "id": "t46B9",
+   "cd_offset": "46B9",
+   "floppy_offset": "4756",
+   "cd_size": 8,
+   "floppy_size": 8,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "15E76",
+     "floppy": "15E71",
+     "routine": "15CDB",
+     "pairing": "push-ds",
+     "switch": true
+    }
+   ],
+   "non_readers": []
+  },
+  {
+   "id": "t46C1",
+   "cd_offset": "46C1",
+   "floppy_offset": "4766",
+   "cd_size": 7,
+   "floppy_size": 7,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "15E8E",
+     "floppy": "15E89",
+     "routine": "15CDB",
+     "pairing": "push-ds",
+     "switch": true
+    }
+   ],
+   "non_readers": []
+  },
+  {
+   "id": "t46E5",
+   "cd_offset": "46E5",
+   "floppy_offset": "478A",
+   "cd_size": 9,
+   "floppy_size": 9,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "15EED",
+     "floppy": "15EE8",
+     "routine": "15CDB",
+     "pairing": "push-ds",
+     "switch": true
+    }
+   ],
+   "non_readers": []
+  },
+  {
+   "id": "t46EE",
+   "cd_offset": "46EE",
+   "floppy_offset": "4793",
+   "cd_size": 6,
+   "floppy_size": 6,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "15EF9",
+     "floppy": "15EF4",
+     "routine": "15CDB",
+     "pairing": "push-ds",
+     "switch": true
+    }
+   ],
+   "non_readers": []
+  },
+  {
+   "id": "t46F4",
+   "cd_offset": "46F4",
+   "floppy_offset": "4799",
+   "cd_size": 7,
+   "floppy_size": 7,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "15F05",
+     "floppy": "15F00",
+     "routine": "15CDB",
+     "pairing": "push-ds",
+     "switch": true
+    }
+   ],
+   "non_readers": []
+  },
+  {
+   "id": "t46FB",
+   "cd_offset": "46FB",
+   "floppy_offset": "47A0",
+   "cd_size": 7,
+   "floppy_size": 7,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "15F11",
+     "floppy": "15F0C",
+     "routine": "15CDB",
+     "pairing": "push-ds",
+     "switch": true
+    }
+   ],
+   "non_readers": []
+  },
+  {
+   "id": "t4702",
+   "cd_offset": "4702",
+   "floppy_offset": "47A7",
+   "cd_size": 7,
+   "floppy_size": 7,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "15F1D",
+     "floppy": "15F18",
+     "routine": "15CDB",
+     "pairing": "push-ds",
+     "switch": true
+    }
+   ],
+   "non_readers": []
+  },
+  {
+   "id": "t4709",
+   "cd_offset": "4709",
+   "floppy_offset": "47AE",
+   "cd_size": 8,
+   "floppy_size": 8,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "15F29",
+     "floppy": "15F24",
+     "routine": "15CDB",
+     "pairing": "push-ds",
+     "switch": true
+    }
+   ],
+   "non_readers": []
+  },
+  {
+   "id": "t4718",
+   "cd_offset": "4718",
+   "floppy_offset": "47B6",
+   "cd_size": 8,
+   "floppy_size": 8,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "15F41",
+     "floppy": "15F30",
+     "routine": "15CDB",
+     "pairing": "push-ds",
+     "switch": true
+    }
+   ],
+   "non_readers": []
+  },
+  {
+   "id": "t4735",
+   "cd_offset": "4735",
+   "floppy_offset": "47D3",
+   "cd_size": 8,
+   "floppy_size": 8,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "1606F",
+     "floppy": "16052",
+     "routine": "15CDB",
+     "pairing": "push-ds"
+    }
+   ],
+   "non_readers": []
+  },
+  {
+   "id": "t4644",
+   "cd_offset": "4644",
+   "floppy_offset": "467E",
+   "cd_size": 10,
+   "floppy_size": 10,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "159E5",
+     "floppy": "15995",
+     "routine": "1596F",
+     "pairing": "push-ds"
+    }
+   ],
+   "non_readers": []
+  },
+  {
+   "id": "t4AE9",
+   "cd_offset": "4AE9",
+   "floppy_offset": "4D99",
+   "cd_size": 51,
+   "floppy_size": 51,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "1833B",
+     "floppy": "18159",
+     "routine": "18330",
+     "pairing": "push-ds",
+     "callers": [
+      "18446"
+     ]
+    }
+   ],
+   "non_readers": [
+    {
+     "edition": "cd",
+     "pc": "1211C",
+     "class": "linear-artefact",
+     "role": "unrouted start-up code reached only by the static census's linear decode (no descent path): mov ax, 4B03h (the DOS overlay load, AH 4Bh AL 03h) after mov ax, cs; mov ds, ax at 1210C (DS = CS there); 4B03h falls inside the text by value only"
+    }
+   ]
+  },
+  {
+   "id": "t8940",
+   "cd_offset": "8940",
+   "floppy_offset": "8C7C",
+   "cd_size": 7,
+   "floppy_size": 7,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "119A2",
+     "floppy": "1198A",
+     "routine": "11704",
+     "pairing": "es-ds"
+    }
+   ],
+   "non_readers": []
+  },
+  {
+   "id": "t6771",
+   "cd_offset": "6771",
+   "floppy_offset": "6B2B",
+   "cd_size": 14,
+   "floppy_size": 14,
+   "classification": "IDENTICAL",
+   "readers": [
+    {
+     "cd": "38C0C",
+     "floppy": "3866A",
+     "routine": "38BB3",
+     "pairing": "push-ds"
+    }
+   ],
+   "non_readers": [
+    {
+     "edition": "cd",
+     "pc": "1A235",
+     "class": "segment-far-pointer",
+     "role": "push 40D4h; push 677Ch: a far pointer into the relocated segment 40D4, not DGROUP (Phase 390)"
+    },
+    {
+     "edition": "cd",
+     "pc": "1A2E6",
+     "class": "es-segment-indexed",
+     "role": "es:[bx+677Ch] with ES = 40D4h (mov r16, 40D4h; mov es, r16): an offset in the relocated segment 40D4, not DGROUP (Phase 390)"
+    },
+    {
+     "edition": "cd",
+     "pc": "1A81B",
+     "class": "segment-far-pointer",
+     "role": "push 40D4h; push 677Ch: a far pointer into the relocated segment 40D4, not DGROUP (Phase 390)"
+    },
+    {
+     "edition": "cd",
+     "pc": "1A82F",
+     "class": "segment-far-pointer",
+     "role": "677Ch stored to [bp-0Eh], then loaded into BX and used as es:[bx] with ES = 40D4h (Phase 390)"
+    },
+    {
+     "edition": "cd",
+     "pc": "1B5DF",
+     "class": "es-segment-indexed",
+     "role": "es:[bx+677Ch] with ES = 40D4h (mov r16, 40D4h; mov es, r16): an offset in the relocated segment 40D4, not DGROUP (Phase 390)"
+    },
+    {
+     "edition": "cd",
+     "pc": "1B609",
+     "class": "es-segment-indexed",
+     "role": "es:[bx+677Ch] with ES = 40D4h (mov r16, 40D4h; mov es, r16): an offset in the relocated segment 40D4, not DGROUP (Phase 390)"
+    },
+    {
+     "edition": "cd",
+     "pc": "1B61C",
+     "class": "es-segment-indexed",
+     "role": "es:[bx+677Ch] with ES = 40D4h (mov r16, 40D4h; mov es, r16): an offset in the relocated segment 40D4, not DGROUP (Phase 390)"
+    },
+    {
+     "edition": "cd",
+     "pc": "310A1",
+     "class": "segment-far-pointer",
+     "role": "push 40D4h; push 677Ch: a far pointer into the relocated segment 40D4, not DGROUP (Phase 390)"
+    },
+    {
+     "edition": "cd",
+     "pc": "3371B",
+     "class": "es-segment-indexed",
+     "role": "es:[bx+677Ch] with ES = 40D4h (mov r16, 40D4h; mov es, r16): an offset in the relocated segment 40D4, not DGROUP (Phase 390)"
+    },
+    {
+     "edition": "cd",
+     "pc": "33794",
+     "class": "es-segment-indexed",
+     "role": "es:[bx+677Ch] with ES = 40D4h (mov r16, 40D4h; mov es, r16): an offset in the relocated segment 40D4, not DGROUP (Phase 390)"
+    }
+   ]
+  }
+ ]
+}

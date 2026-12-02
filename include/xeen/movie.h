@@ -60,7 +60,7 @@ typedef struct {
     /* The shared XEEN.CFG image (1ef7f: 29 bytes zero-filled then read). NULL: none (an all-zero image). */
     const uint8_t *xeen_cfg;
     size_t xeen_cfg_size;
-    /* 1A52F: the Darkside intro's 30-byte xeen.cfg write. NULL: not written. Returns 0 when it failed (the
+    /* 1A52F: the Darkside intro's 30-byte xeen.cfg write (the floppy's 1A408: 28 bytes). NULL: not written. Returns 0 when it failed (the
      * original's result is not tested). */
     int (*write_cfg)(void *, const uint8_t *, size_t);
     void *cfg_user;
@@ -69,6 +69,11 @@ typedef struct {
     /* The music selector the song choice follows (14eb8: 4 bigtheme.m, 5 cantheme.m, else mm4theme.m): XEEN.CFG's
      * word 4, or the index of the driver wox.cfg's [audio] music_override resolves to. */
     unsigned music_selector;
+    /* Phase 384: the floppy edition's XEEN.EXE (Phase 383 pairing): no CD-ROM layer, so no start-up selector
+     * 1f164 and no disc (1ef7f is CD-only); its init (142FC) reads 28 bytes of xeen.cfg after a 1Ch memset, the
+     * byte-26 latch (1A408) writes 1Ch bytes, and DS 3D72h (the CD's 4188h) is 1 only when xeen.cc exists.
+     * 0: the CD's XEEN.EXE. */
+    int floppy_edition;
     /* The CD's last track for the selector at 1f164 (0: from CUE, else 31) and the CUE path (NULL: auto). */
     unsigned cd_last_track;
     const char *cue;
@@ -86,6 +91,13 @@ typedef struct {
     const char *payload; /* exactly ten digits, or NULL */
     int badge_given;
     unsigned badge;
+    /* Phase 384 (test control, dump mode only): Escape pending from this modelled clock read on (0: none), as a
+     * key whose IRQ arrives at that read is seen by the next key poll. */
+    unsigned dump_escape_read;
+    /* Phase 385 (test control, dump mode only): a page key (a make code, not Escape) pending from each of these
+     * modelled clock reads on, in order (0 ends the list); the endings' key pages (13E61) take them at their key
+     * polls. With none given the dump advances each page after its first frame, as before. */
+    unsigned dump_key_read[3];
 } xeen_movie_services;
 
 typedef struct {
@@ -102,6 +114,9 @@ typedef struct {
 xeen_movie_outcome xeen_movie_play(const char *command, const char *sequence, const xeen_movie_services *,
                                    xeen_movie_report *);
 const char *xeen_movie_outcome_name(xeen_movie_outcome);
+/* Phase 384: the sequence name COMMAND plays (NULL: XEENCOMMAND absent, the Darkside intro), as xeen_movie_play
+ * would resolve it (13c24's dispatch), or NULL when it cannot be played. */
+const char *xeen_movie_command_sequence(const char *command);
 /* 1 when the outcome hands off to the game (completed, skipped). */
 int xeen_movie_hands_off(xeen_movie_outcome);
 #endif

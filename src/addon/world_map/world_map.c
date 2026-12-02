@@ -37,6 +37,14 @@ enum { CELL_W = 10, CELL_H = 8,               /* the M map's cell (1DA2D: 10 x 8
        ICON_X = BUTTON_X + (BUTTON_W - 24) / 2, ICON_Y = BUTTON_Y + 6,
        BACKGROUND = 153 };                    /* 1871B's window fill: the unseen cells */
 enum { ZOOM_FULL, ZOOM_HALF, ZOOM_WORLD };
+/* Phase 396 (owner, 2026-12-01): the world map screen's buttons, right in the title row, in spell_list_sort's style
+ * (each add-on draws its own): - (zoom out), + (zoom in), Esc (close). */
+enum { KEY_NONE, KEY_OUT, KEY_IN, KEY_CLOSE, KEYS = 3,
+       KEY_Y = 8, KEY_H = 10,
+       KEY_RAISED_LIGHT = 193, KEY_RAISED_DARK = 167, KEY_FILL = 196,   /* top/left edges, bottom/right edges, fill */
+       KEY_LABEL = 187, KEY_LABEL_DISABLED = 167, KEY_LABEL_FONT = 189 }; /* colour code 33's pixels, remapped */
+static const struct { uint16_t x, w; const char *label; } keys[KEYS] = {
+    {250, 14, "-"}, {266, 14, "+"}, {282, 28, "Esc"}};
 
 static struct {
     xeen_input_provider inner;
@@ -49,6 +57,7 @@ static struct {
     int party, party_x, party_y, party_dir;   /* the arrow (world cells, y from the south) */
     int world, local_x, local_y;
     int owner;                                /* XEEN_WORLD_MAP_OWNER_*: who opened the world map */
+    int key_pressed;                          /* KEY_*: shown pressed; it acts at the next answer */
     int marked, mark_x, mark_y;               /* the red ring (quest_journal): world cell, y from the south */
     char label[96];                           /* quest_journal's bottom line (4E38C text) */
     uint8_t (*full)[WORLD_W], (*half)[WORLD_W / 2], (*fit)[FIT_W];
@@ -221,6 +230,29 @@ static void zoom(int step, int ax, int ay)
     clamp();
 }
 
+/** Zoom Z with the party's cell (or the world's centre when there is no arrow: its default place) in the viewport's
+ *  centre; the caller clamps. */
+static void centre_on_party(int z)
+{
+    wm.zoom = z;
+    wm.ox = wm.party_x * CELL_W + CELL_W / 2 - VIEW_W * scale(z) / 2;
+    wm.oy = (GRID_ROWS * 16 - 1 - wm.party_y) * CELL_H + CELL_H / 2 - VIEW_H * scale(z) / 2;
+}
+/** Zooms in one step (keys and the + button; owner, 2026-12-01): the party's arrow, when the map shows it, in the
+ *  viewport's centre (as near as the image's edges allow); otherwise the viewport's centre stays. */
+static void zoom_in_on_party(void)
+{
+    int to = wm.zoom - 1;
+    if (to < ZOOM_FULL)
+        return;
+    if (!wm.party) {
+        zoom(-1, VIEW_W / 2, VIEW_H / 2);
+        return;
+    }
+    centre_on_party(to);
+    clamp();
+}
+
 /* ---------------------------------------------------- hooks and input */
 void xeen_world_map_pass(int blink, const xeen_archive *assets)
 {
@@ -237,7 +269,11 @@ void xeen_world_map_pass(int blink, const xeen_archive *assets)
     wm.map_shown = 1;
     wm.blink = blink;
 }
-void xeen_world_map_closed(void) { wm.map_shown = wm.open = wm.dragging = wm.wheel = wm.pressed = wm.owner = 0; }
+void xeen_world_map_closed(void)
+{
+    wm.map_shown = wm.open = wm.dragging = wm.wheel = wm.pressed = wm.owner = 0;
+    wm.key_pressed = KEY_NONE;
+}
 void xeen_world_map_press(void) { wm.pressed = wm.map_shown && !wm.open; }
 int xeen_world_map_is_pressed(void) { return wm.pressed; }
 int xeen_world_map_is_open(void) { return wm.open; }
@@ -317,28 +353,52 @@ int xeen_world_map_open_world(int owner, int world, const xeen_archive *state, c
             wm.party_y < wm.mark_y ? wm.party_y : wm.mark_y, wm.party_y > wm.mark_y ? wm.party_y : wm.mark_y);
     else if (wm.marked)
         fit(wm.mark_x, wm.mark_x, wm.mark_y, wm.mark_y);
-    else {
-        wm.zoom = ZOOM_FULL;                     /* 100% (owner), the party (or the world's centre) in the middle */
-        wm.ox = wm.party_x * CELL_W + CELL_W / 2 - VIEW_W / 2;
-        wm.oy = (GRID_ROWS * 16 - 1 - wm.party_y) * CELL_H + CELL_H / 2 - VIEW_H / 2;
-    }
+    else
+        centre_on_party(ZOOM_FULL);              /* 100% (owner), the party (or the world's centre) in the middle */
     clamp();
     if (owner != XEEN_WORLD_MAP_OWNER_MAP)
         wm.blink = 1;                            /* no M map passes: the arrow is shown steadily */
     wm.open = 1;
     wm.dragging = wm.wheel = wm.pressed = 0;
+    wm.key_pressed = KEY_NONE;
     return 1;
 }
 int xeen_world_map_owner(void) { return wm.open ? wm.owner : XEEN_WORLD_MAP_OWNER_NONE; }
+/** Nonzero while button B (KEY_*) acts: - not at the whole world, + not at 100% (owner: disabled at the limits). */
+static int key_enabled(int b)
+{
+    return b == KEY_CLOSE || (b == KEY_OUT && wm.zoom != ZOOM_WORLD) || (b == KEY_IN && wm.zoom != ZOOM_FULL);
+}
+/** The button (KEY_*) holding screen point (X, Y), or KEY_NONE. */
+static int key_at(uint16_t x, uint16_t y)
+{
+    int b;
+    for (b = 0; b < KEYS; ++b)
+        if (x >= keys[b].x && x < keys[b].x + keys[b].w && y >= KEY_Y && y < KEY_Y + KEY_H)
+            return b + 1;
+    return KEY_NONE;
+}
 int xeen_world_map_input(uint16_t key, uint16_t px, uint16_t py, int click, int held)
 {
     int ax = (int)px - VIEW_X, ay = (int)py - VIEW_Y, inside = ax >= 0 && ay >= 0 && ax < VIEW_W && ay < VIEW_H;
-    int wheel = wm.wheel;
+    int wheel = wm.wheel, b = wm.key_pressed;
     uint8_t k = (uint8_t)key;
     wm.wheel = 0;
+    wm.key_pressed = KEY_NONE;
+    if (b == KEY_CLOSE)                          /* the pressed button was shown: it acts, as its key */
+        k = XEEN_KEY_ESCAPE;
+    else if (b == KEY_OUT)
+        zoom(1, VIEW_W / 2, VIEW_H / 2);
+    else if (b == KEY_IN)
+        zoom_in_on_party();
     if (k == XEEN_KEY_ESCAPE) {                        /* Esc: the world map and the M map close */
         xeen_world_map_closed();
         return 2;
+    }
+    if (b == KEY_NONE && !wm.dragging && click && (b = key_at(px, py)) != KEY_NONE) {
+        if (key_enabled(b))
+            wm.key_pressed = b;                  /* shown pressed for one pass, as the World Map button */
+        return 1;                                /* a disabled one: nothing */
     }
     if (wm.dragging) {                           /* the image follows the pointer */
         if (wm.zoom != ZOOM_WORLD) {
@@ -358,7 +418,12 @@ int xeen_world_map_input(uint16_t key, uint16_t px, uint16_t py, int click, int 
     case 0xf1u: wm.ox += 4 * CELL_W * scale(wm.zoom); break; /* Right: east */
     case 0xf2u: wm.oy -= 4 * CELL_H * scale(wm.zoom); break; /* Up: north */
     case 0xf3u: wm.oy += 4 * CELL_H * scale(wm.zoom); break; /* Down: south */
-    case 0xdeu: case '+': case '=': zoom(-1, ax, ay); break; /* PgUp, wheel up: in */
+    case 0xdeu: case '+': case '=':                          /* PgUp, wheel up: in */
+        if (wheel)
+            zoom(-1, ax, ay);                                    /* the wheel: at the pointer */
+        else
+            zoom_in_on_party();                                  /* a key: the party in the centre */
+        break;
     case 0xdfu: case '-': zoom(1, ax, ay); break;            /* PgDn, wheel down: out */
     default: break;
     }
@@ -385,6 +450,31 @@ static void draw_button(uint8_t *page)
     for (r = 0; r < 20u; ++r)
         memcpy(page + (ICON_Y + r) * 320u + ICON_X, wm.pressed ? world_map_icon_pressed[r] : world_map_icon_normal[r], 24);
     text(page, BUTTON_X + 4, ICON_Y + 22, BUTTON_W - 8, 9, "\x02\x03" "c\x0c" "37W\x0c" "dorld Map");
+}
+/** Button B (KEY_*) in spell_list_sort's style (its sls_draw_button): raised 193/167 edges or, pressed, swapped,
+ *  fill 196, the label in the reduced font (colour code 33) with its 189 pixels in 187, or 167 when disabled. */
+static void draw_key(uint8_t *page, int b)
+{
+    unsigned x, y, w = keys[b - 1].w, x0 = keys[b - 1].x;
+    int pressed = wm.key_pressed == b, enabled = key_enabled(b);
+    char label[16];
+    for (y = 0; y < KEY_H; ++y)
+        for (x = 0; x < w; ++x) {
+            uint8_t c = KEY_FILL;
+            if (!y || !x)
+                c = pressed ? KEY_RAISED_DARK : KEY_RAISED_LIGHT;
+            if (y == KEY_H - 1u || (x == w - 1u && y))
+                c = pressed ? KEY_RAISED_LIGHT : KEY_RAISED_DARK;
+            page[(KEY_Y + y) * 320u + x0 + x] = c;
+        }
+    snprintf(label, sizeof label, "\x02\x03" "c\x0c%02u%s", 33u, keys[b - 1].label);
+    text(page, (uint16_t)(x0 + 1u), KEY_Y + 2, (uint16_t)(w - 2u), 8, label);
+    for (y = 1; y < KEY_H - 1u; ++y)
+        for (x = 1; x < w - 1u; ++x) {
+            uint8_t *q = &page[(KEY_Y + y) * 320u + x0 + x];
+            if (*q == KEY_LABEL_FONT)
+                *q = enabled ? KEY_LABEL : KEY_LABEL_DISABLED;
+        }
 }
 /** The red ring (owner, Phase 247: one style for every target, constant size at every zoom) around world cell
  *  (X, Y from the south): radius 7 black, 6 red, 5 black, clipped to the view. */
@@ -438,6 +528,8 @@ static void draw_world(uint8_t *page)
         draw_ring(page, wm.mark_x, wm.mark_y);
     (void)xeen_text_border(page, 64000, screen);
     text(page, 8, 8, 304, 10, wm.world ? "\x03" "cDarkside of Xeen" : "\x03" "cClouds of Xeen");
+    for (y = 1; y <= KEYS; ++y)
+        draw_key(page, y);
     if (wm.owner == XEEN_WORLD_MAP_OWNER_QUESTS)
         snprintf(line, sizeof line, wm.label[0] ? "\x03" "c%s - %s" : "\x03" "c%s%s", wm.label, zooms[wm.zoom]);
     else if (wm.party)

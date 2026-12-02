@@ -145,22 +145,28 @@ xeen_status program_exit(xeen_game *g)
     g->menu_stage = 0;
     return original_exit(g, PROGRAM_EXIT_BOUNDARY);
 }
-/* One frame of the title's animation: the frame timer marked, the step counter (DS F47C) advanced modulo 13, the
- * saved title screen restored, and unless the counter is 0 frame (counter mod 5) of animation sheet counter / 5
- * (world0..2.int, handles at F99C) drawn over it. Original: 16827 / 16388 (4EA0D; 4E99F(8C90)). */
+/* One frame of the title's animation: the frame timer marked, the step counter (DS F47C) advanced, the saved title
+ * screen restored and the step's frame drawn over it. CD: modulo 13, and unless the counter is 0 frame (counter mod 5)
+ * of animation sheet counter / 5 (world0..2.int, handles at F99C). Floppy: modulo 5, frame counter of its one sheet
+ * world.int (its handle at F99C) on every step.
+ * Original: 16827 / 16388 (4EA0D; 4E99F(8C90)); floppy 1673D / 163DB / 16C43 (4DB4F; F782 = (F782 + 1) mod 5 with DS 95
+ * set; 4DAE1(8FCC); 49DD4(F75E, F782, 0, 0)). */
 static xeen_status menu_animate(xeen_game *g, xeen_timer_bios bios, void *user)
 {
     xeen_movement *m = &g->movement;
+    const int floppy = g->edition == XEEN_EDITION_FLOPPY;
     int16_t frame;
     xeen_status status;
     status = frame_base(g, bios, user);
     if (status != XEEN_OK) {
         return status;
     }
-    frame = (int16_t)(((int16_t)xeen_read16(m, 0xf47c) + 1) % 13);
+    frame = (int16_t)(((int16_t)xeen_read16(m, 0xf47c) + 1) % (floppy ? 5 : 13));
     xeen_write16(m, 0xf47c, (uint16_t)frame);
     exit_restore(g);
-    if (frame) {
+    if (floppy) {
+        exit_draw(g, xeen_read16(m, 0xf99c), (uint16_t)frame, 0, 0, 0);
+    } else if (frame) {
         exit_draw(g, xeen_read16(m, (uint16_t)(0xf99cu + 2u * (unsigned)(frame / 5))),
                   (uint16_t)(frame % 5), 0, 0, 0);
     }
@@ -213,8 +219,9 @@ static xeen_status menu_head(xeen_game *, int);
  * The title menu's start (Darkside installed with the Clouds): the host checked (a page and save files), DS 8D28
  * set to 1 (read only by the inn, before its music: not named) and the menu music started; the sprites loaded (special.icn, the three title
  * animation sheets, start.icn), the menu window defined (72, 25, 150 x 176), the screen faded out and dark.pal
- * loaded; then the title's head (menu_head). The Clouds-only title is not reconstructed and stops.
- * Original: 1660E's head with DS 95 set, through 16822.
+ * loaded; then the title's head (menu_head). The Clouds-only title is not reconstructed and stops. The floppy loads
+ * its one animation sheet (world.int) instead of three.
+ * Original: 1660E's head with DS 95 set, through 16822; floppy 16546..16738.
  */
 static xeen_status menu_begin(xeen_game *g)
 {
@@ -236,9 +243,10 @@ static xeen_status menu_begin(xeen_game *g)
     if (!menu_sprite(g, 0, ds_text(g, XEEN_TEXT_MENU_SPECIAL_SPRITES))) {
         return menu_stop(g, MENU_STOP_SPECIAL_SPRITES); /* its handle is g->menu_special. Original: [BP-8] */
     }
+    /* The floppy has one animation sheet, world.int (its text in DS 4817's slot), at F99C (floppy 16594: F75E) */
     if (!menu_sprite(g, 0xf99c, ds_text(g, XEEN_TEXT_MENU_ANIMATION_0)) ||
-        !menu_sprite(g, 0xf99e, ds_text(g, XEEN_TEXT_MENU_ANIMATION_1)) ||
-        !menu_sprite(g, 0xf9a0, ds_text(g, XEEN_TEXT_MENU_ANIMATION_2)) ||
+        (g->edition != XEEN_EDITION_FLOPPY && (!menu_sprite(g, 0xf99e, ds_text(g, XEEN_TEXT_MENU_ANIMATION_1)) ||
+                                               !menu_sprite(g, 0xf9a0, ds_text(g, XEEN_TEXT_MENU_ANIMATION_2)))) ||
         !menu_sprite(g, 0xf45a, ds_text(g, XEEN_TEXT_MENU_START_SPRITES))) {
         return menu_stop(g, MENU_STOP_START_SPRITES);
     }
@@ -381,6 +389,42 @@ static xeen_status credits_key(xeen_game *g)
     g->credits_size = 0;
     return menu_head(g, 1); /* 16B1D SI = 1, 16748 */
 }
+/* The floppy credits (the title menu's C or V): one page, the floppy's own text over marb.raw (no credits.bin, no UI
+ * mode change, no saved screen), shown until a key or a click. The menu window is closed (twice: 169E8 and the page's
+ * own close), the cursor hidden, the page drawn in the screen window with the cursor's sprites selected, presented,
+ * the default buttons installed, then the page's poll. Stops on the Clouds side (155F7's book with DS 94 clear, as
+ * the CD's), or without the background or a presentable screen.
+ * Original: floppy 169E8 (1859B(1Ch), 164D4, SI = 1, 1665E); 164D4: 155F7(1,0), 1859B(1Ch), 1871B(DS:48A1 marb.raw),
+ * 4D4CE(0, DS:48AA), 155F7(0,0), 4D1AD(F766, 0), 4FCA4(0), 18FBE, 1881A until AX or F906 (poll 1652E), 155F7(1,0). */
+static xeen_status credits_floppy_begin(xeen_game *g)
+{
+    xeen_movement *m = &g->movement;
+    xeen_window_close(m, XEEN_WINDOW_DEFINED); /* 169EA */
+    if (!m->ds[XEEN_DS_WORLD]) {
+        return menu_stop(g, CREDITS_STOP_CLOUDS); /* 155F7(1, 0)'s book with DS 94 clear */
+    }
+    xeen_presentation_mouse_off(g->presentation); /* 164D8 155F7(1, 0) */
+    xeen_window_close(m, XEEN_WINDOW_DEFINED);    /* 164E2: already closed */
+    if (!menu_raw(g, xeen_edition_floppy_text(g->edition, XEEN_FLOPPY_TEXT_CREDITS_BACKGROUND))) {
+        return menu_stop(g, CREDITS_STOP_BACKGROUND);
+    }
+    menu_window_text(g, XEEN_WINDOW_SCREEN, WINDOW_TEXT_ONLY,
+                     xeen_edition_floppy_text(g->edition, XEEN_FLOPPY_TEXT_CREDITS));
+    xeen_presentation_mouse_off(g->presentation); /* 16506 155F7(0, 0) */
+    (void)xeen_presentation_select_cursor(g->presentation, xeen_read16(m, XEEN_DS_MOUSE_SPRITES), 0);
+    if (exit_present(g) != XEEN_OK) {
+        return menu_stop(g, CREDITS_STOP_FRAME);
+    }
+    button_defaults(m);
+    return menu_set(g, XEEN_MENU_CREDITS_POLL, MENU_CREDITS_POLL_BOUNDARY);
+}
+/* The floppy credits page answered (a key; a click is never seen headless): the cursor hidden, then the title's head as
+ * after the CD's credits. Original: floppy 1653D 155F7(1,0); 169F4 SI = 1, 1665E. */
+static xeen_status credits_floppy_key(xeen_game *g)
+{
+    xeen_presentation_mouse_off(g->presentation);
+    return menu_head(g, 1);
+}
 /* The title menu opened: its four buttons installed (start.icn's sprites), the menu window open and the in-menu flag
  * set, then the title's frames. Original: 16996 (the button set main0, window 1Ch, 8C77 = 1), then 16380(1). */
 static xeen_status menu_open(xeen_game *g)
@@ -388,7 +432,7 @@ static xeen_status menu_open(xeen_game *g)
     xeen_movement *m = &g->movement;
     button_tables(m, XEEN_BUTTONS_MAIN_MENU);
     xeen_write16(m, XEEN_DS_BUTTON_SPRITES, xeen_read16(m, 0xf45a));
-    xeen_window_open(m, XEEN_WINDOW_DEFINED);
+    window_open(g, XEEN_WINDOW_DEFINED);
     m->ds[XEEN_DS_IN_MENU] = 1;
     return menu_set(g, XEEN_MENU_FRAME, MENU_FRAME_BOUNDARY);
 }
@@ -397,26 +441,34 @@ static xeen_status menu_open(xeen_game *g)
  * flag cleared, the cursor hidden; returns 0, or the stop when the frame cannot be presented.
  * Original: 16FAB..1709D (191DE(1), 187A5(CFh), 1919B, 186C0, F47C = 7 and its title frame, 50BF6(0),
  * 4AA3E([BP-8]), 18693(F42C), 8C77 = 0, 189D7, 15647(1,0) (DS 94 set: 1565F at once), 187A5(0), 18693(F42A), the
- * 17EC driver byte (platform), F42A = 18975(twnnitea.m)). */
+ * 17EC driver byte (platform), F42A = 18975(twnnitea.m)); floppy 16E6B..16F1D (19001(1), 185DB(CFh), 18FBE,
+ * 49B80([BP-8]), 184C9(F732), 8FB3 = 0, 184F6, 1880E, 155F7(1,0), 185DB(0), 184C9(F730), 17EC, twnnitea.m): no title
+ * frame. */
 uint32_t menu_exit(xeen_game *g)
 {
     xeen_movement *m = &g->movement;
+    const int floppy = g->edition == XEEN_EDITION_FLOPPY;
     xeen_select_archive(m, 1);
     exit_event(g, "music CFh");
     if (g->native_audio_enabled) {
         xeen_native_audio_music(&g->audio, m, 0xcfu);
     }
     button_defaults(m);
-    xeen_window_close_all(m);
-    xeen_write16(m, 0xf47c, 7);
-    exit_restore(g);
-    exit_draw(g, xeen_read16(m, 0xf99e), 2, 0, 0, 0);
-    if (exit_present(g) != XEEN_OK) {
-        return MENU_STOP_EXIT_FRAME;
+    if (!floppy) { /* the floppy draws no last title frame and closes the windows after 8FB3 (16E96, 16E9B 184F6) */
+        xeen_window_close_all(m);
+        xeen_write16(m, 0xf47c, 7);
+        exit_restore(g);
+        exit_draw(g, xeen_read16(m, 0xf99e), 2, 0, 0, 0);
+        if (exit_present(g) != XEEN_OK) {
+            return MENU_STOP_EXIT_FRAME;
+        }
     }
     (void)xeen_sprite_free_from(&g->sprites, g->menu_special);
     xeen_write16(m, XEEN_DS_FILE_BUFFER_SEGMENT, 0);
     m->ds[XEEN_DS_IN_MENU] = 0;
+    if (floppy) {
+        xeen_window_close_all(m);
+    }
     xeen_write16(m, XEEN_DS_INPUT_CODE, 0);
     /* The cursor stays hidden from here to the world entry, so the first scene's present shows no cursor (an
      * owner report: the Load fade's black squares). Original: 15647(1,0)'s 1564D 4E231, until 17AA6's 4E06B; the
@@ -426,6 +478,9 @@ uint32_t menu_exit(xeen_game *g)
     xeen_write16(m, XEEN_DS_SONG_SEGMENT, 0);
     if (!menu_load_word(g, XEEN_DS_SONG_SEGMENT, ds_text(g, XEEN_TEXT_EXIT_SONG))) {
         return MENU_STOP_EXIT_SONG;
+    }
+    if (floppy) { /* Evidence (floppy only: the CD's traces stay as they were): 16F17, the menu's last step */
+        xeen_presentation_trace_extra("mark menu-exit");
     }
     return 0;
 }
@@ -542,7 +597,7 @@ static xeen_status options_begin(xeen_game *g)
                                         (uint16_t)(g->options_si + 75), 176) != XEEN_OK) {
         return menu_stop(g, OPTIONS_STOP_WINDOW);
     }
-    xeen_window_open(m, XEEN_WINDOW_DEFINED);
+    window_open(g, XEEN_WINDOW_DEFINED);
     xeen_button_stack(ds, XEEN_BUTTON_PUSH, XEEN_DS_SEGMENT);
     for (i = 0; i < 6u; ++i) {
         options_far(m, live[i], bp[i]);
@@ -575,7 +630,7 @@ static xeen_status options_decline(xeen_game *g)
     xeen_button_stack(m->ds, XEEN_BUTTON_POP, XEEN_DS_SEGMENT);
     xeen_input_poll_frame(&g->input_poll, 0, 0, NULL, 0);
     if (m->ds[XEEN_DS_CLOUDS_INSTALLED]) {
-        xeen_window_open(m, XEEN_WINDOW_DEFINED);
+        window_open(g, XEEN_WINDOW_DEFINED);
     }
     m->ds[XEEN_DS_IN_MENU] = 1;
     return menu_set(g, XEEN_MENU_FRAME, MENU_FRAME_BOUNDARY);
@@ -597,7 +652,8 @@ static xeen_status options_key(xeen_game *g)
         command = XEEN_TEXT_COMMAND_DARKSIDE_INTRO;
         xeen_write16(m, 0x8d52, 0);
         g->handoff_cfg = g->save_files && g->save_files->write &&
-                         g->save_files->write(g->save_files->user, "XEEN.CFG", ds + XEEN_DS_CONFIG, XEEN_CONFIG_BYTES);
+                         g->save_files->write(g->save_files->user, "XEEN.CFG", ds + XEEN_DS_CONFIG,
+                                          xeen_edition_config_write_bytes(g->edition)); /* Phase 362: CD 30, floppy 28 */
     } else if (key == 'C' && ds[XEEN_DS_CLOUDS_INSTALLED]) {
         command = XEEN_TEXT_COMMAND_CLOUDS_INTRO;
     } else if (key == 'E' && ds[XEEN_DS_CONFIG_DARKSIDE_ENDING]) {
@@ -643,8 +699,8 @@ static xeen_status menu_dispatch(xeen_game *g)
             button_defaults(m);
             return menu_set(g, XEEN_MENU_TITLE, MENU_TITLE_BOUNDARY);
         case 'C':
-        case 'V':
-            return credits_begin(g); /* 16B11: 18765(1Ch), credits 164A2 */
+        case 'V': /* 16B11: 18765(1Ch), credits 164A2; floppy 169E8: its one page 164D4 */
+            return g->edition == XEEN_EDITION_FLOPPY ? credits_floppy_begin(g) : credits_begin(g);
         case 'O':
             return options_begin(g);
         case 'S':
@@ -806,7 +862,7 @@ static xeen_status credits_poll(xeen_game *g)
     if (!menu_poll(g)) {
         return XEEN_SERVICE_REQUIRED;
     }
-    return credits_key(g);
+    return g->edition == XEEN_EDITION_FLOPPY ? credits_floppy_key(g) : credits_key(g);
 }
 /*
  * Runs the title menu's current stage (enum xeen_menu_stage) once. Stage 0 is the menu's entry (the exit's hand-over

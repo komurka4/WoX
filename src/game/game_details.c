@@ -227,7 +227,7 @@ static int details_age(xeen_game *g, const uint8_t *ch, const char *title, char 
 static int details_level(xeen_game *g, const uint8_t *ch, const char *title, char *out, size_t size)
 {
     uint16_t level = xeen_character_current_level(ch),
-             attacks = (uint16_t)(level / g->movement.ds[(uint16_t)(XEEN_DS_CLASS_ATTACK_DIVISOR + ch[XEEN_CHARACTER_CLASS])] +
+             attacks = (uint16_t)((unsigned)(level / g->movement.ds[(uint16_t)(XEEN_DS_CLASS_ATTACK_DIVISOR + ch[XEEN_CHARACTER_CLASS])]) +
                                   1u);
     return snprintf(out, size, ds_text(g, XEEN_TEXT_DETAILS_LEVEL), title, (unsigned)level,
                     (unsigned)ch[XEEN_CHARACTER_LEVEL], (unsigned)attacks,

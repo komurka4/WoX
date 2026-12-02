@@ -56,6 +56,25 @@ void xeen_game_session_free(xeen_game_session *s)
     s->f42c = NULL;
     s->f42c_known = 0;
 }
+int xeen_game_set_play_clock_start(xeen_game *g, const xeen_dos_clock *clock)
+{
+    uint32_t now;
+    if (!g || !clock || g->acted || !g->restored) {
+        return 0;
+    }
+    now = xeen_dos_time(&g->movement, clock);
+    xeen_write16(&g->movement, XEEN_DS_PLAY_CLOCK_START, (uint16_t)now);
+    xeen_write16(&g->movement, XEEN_DS_PLAY_CLOCK_START + 2u, (uint16_t)(now >> 16));
+    return 1;
+}
+int xeen_game_set_key_feedback_start(xeen_game *g)
+{
+    if (!g || g->acted || !g->restored) {
+        return 0;
+    }
+    g->movement.ds[XEEN_DS_KEY_BUTTON_FEEDBACK] = 1; /* startup_residents' value */
+    return 1;
+}
 int xeen_game_take_session(xeen_game *g, xeen_game_session *s)
 {
     if (!g || !s || !g->program_data || !g->session_ready || g->lifecycle_boundary != MENU_LOAD_BOUNDARY ||
@@ -71,8 +90,10 @@ int xeen_game_take_session(xeen_game *g, xeen_game_session *s)
         memcpy(s->f42c, g->f42c, s->f42c_known);
     }
     memcpy(s->ds, g->movement.ds, sizeof s->ds);
+    s->edition = g->edition;
     cur_images_move(s->cur, g->cur);
     s->slot = g->movement.ds[XEEN_DS_GAME_SLOT];
+    s->who_will_member = g->who_will_member; /* kept across the rebuild (Phase 399, owner C1) */
     g->session_ready = 0;
     g->menu_stage = 0;
     (void)original_exit(g, MENU_LOAD_BOUNDARY);
@@ -96,11 +117,14 @@ static xeen_game_start loaded_start(const xeen_game_session *s)
                              s->ds[XEEN_DS_PARTY_DIRECTION], s->ds[XEEN_DS_PARTY_MAP]};
 }
 /* What the new session G takes over from the loaded session S once its map is loaded: both worlds' CUR images (S is
- * left without), the F42C bytes when they fit, and the state of a game in play (program data, lifecycle, restored
- * party, loaded session). */
+ * left without), the F42C bytes when they fit, the treasure recipient preference, and the state of a game in play
+ * (program data, lifecycle, restored party, loaded session).
+ * Original: the preference at 57C9:0008 (floppy 46D2:0008) is written only at 2FC12 and the dispatch head 310D7
+ * (floppy 3249C, 2C423), so the panel's Load (29A8D -> 1978C), the menu's Load and New Game keep it (Phase 399). */
 static void adopt_loaded_session(xeen_game *g, xeen_game_session *s)
 {
     cur_images_move(g->cur, s->cur);
+    g->who_will_member = s->who_will_member;
     if (s->f42c && s->f42c_known <= sizeof g->f42c) {
         memcpy(g->f42c, s->f42c, s->f42c_known);
         g->f42c_known = s->f42c_known;
@@ -143,6 +167,7 @@ xeen_game *xeen_game_create_loaded(xeen_game_session *s, const uint8_t *cloud_cc
     if (!g) {
         return NULL;
     }
+    g->edition = s->edition; /* Phase 362: the session's edition carries into the new game */
     if (other_cc && !xeen_game_bind_other_archive(g, other_cc, other_size)) {
         return startup_failure(g, "other-world archive rejected", error, error_size);
     }
@@ -186,10 +211,11 @@ static const char *startup_program(xeen_game *g, int both_cc, const uint8_t *con
         return "program data disagrees with the native startup state";
     }
     xeen_write16(m, 0x89b9, 0);
-    memset(m->ds + XEEN_DS_CONFIG, 0, XEEN_CONFIG_READ_BYTES);
+    /* The edition's read length (CD 29: 47C1F; floppy 28: 15D0D's read of 1Ch bytes into its 9074) */
+    const size_t read_bytes = xeen_edition_config_read_bytes(g->edition);
+    memset(m->ds + XEEN_DS_CONFIG, 0, read_bytes);
     if (config) {
-        memcpy(m->ds + XEEN_DS_CONFIG, config,
-               config_size < XEEN_CONFIG_READ_BYTES ? config_size : XEEN_CONFIG_READ_BYTES);
+        memcpy(m->ds + XEEN_DS_CONFIG, config, config_size < read_bytes ? config_size : read_bytes);
     }
     if (clock) {
         uint32_t now = xeen_dos_time(m, clock);
@@ -201,16 +227,17 @@ static const char *startup_program(xeen_game *g, int both_cc, const uint8_t *con
     xeen_sprite_cache_init(&g->sprites);
     return NULL;
 }
-/* The start-up comparison's flag: the configuration's bytes from 8D42 (at most 8) against the Clouds ending's mark
- * (the string XEEN_DS_CLOUDS_ENDING_MARK points at), case-insensitively (a..z folded to upper case): the difference of the first pair that differs, 0 when
- * they agree up to 8D42's NUL or the eighth character. Original: 14DA8. */
-static uint8_t startup_compare(const xeen_movement *m)
+/* XEEN.DAT's case-insensitive comparison of the (at most 8) bytes at A against the string B, a..z folded to upper case
+ * (14DA8; the floppy's 14D58 has the same bytes): the difference of the first pair that differs, 0 when they agree up to
+ * A's NUL or the eighth character. *BL (when given) gets the routine's BX at its return (its BH is 0): the byte of B
+ * where it stopped, as loaded at a NUL of A, folded otherwise (after eight agreeing bytes the eighth, folded). */
+static uint8_t compare_mark(const uint8_t *a, const uint8_t *b, unsigned *bl)
 {
-    const uint8_t *a = m->ds + XEEN_DS_CONFIG_CLOUDS_ENDING, *b = m->ds + xeen_read16(m, XEEN_DS_CLOUDS_ENDING_MARK);
-    unsigned k, ca = 0, cb = 0;
+    unsigned k, ca = 0, cb = 0, last = 0;
     for (k = 0; k < 8u; ++k) {
         ca = a[k];
         cb = b[k];
+        last = cb;
         if (!ca) {
             break;
         }
@@ -220,12 +247,37 @@ static uint8_t startup_compare(const xeen_movement *m)
         if (cb >= 'a' && cb <= 'z') {
             cb -= 0x20u;
         }
+        last = cb;
         if (ca != cb) {
             break;
         }
         ca = cb = 0;
     }
+    if (bl) {
+        *bl = last;
+    }
     return (uint8_t)(ca - cb);
+}
+/* The start-up comparison's flag: the configuration's bytes from 8D42 (at most 8) against the Clouds ending's mark
+ * (the string XEEN_DS_CLOUDS_ENDING_MARK points at). Original: 14DA8. */
+static uint8_t startup_compare(const xeen_movement *m)
+{
+    return compare_mark(m->ds + XEEN_DS_CONFIG_CLOUDS_ENDING, m->ds + xeen_read16(m, XEEN_DS_CLOUDS_ENDING_MARK), NULL);
+}
+/* Phase 374: the start-up comparison's BX for the XEEN.CFG image CONFIG (SIZE bytes; NULL: none, read as zeros), against
+ * the compiled program data's mark (both editions: t30A2 "ereiamjh"). The floppy XEEN.DAT hands it, unchanged, to the
+ * music driver's init (15F59 compares, 15F73 -> 1866F -> 1869B; xeen_dat_evidence/phase374/w1/init_bx.json). */
+unsigned xeen_startup_compare_bx(const uint8_t *config, size_t size)
+{
+    const unsigned at = XEEN_DS_CONFIG_CLOUDS_ENDING - XEEN_DS_CONFIG;
+    uint8_t mark[8] = {0};
+    unsigned bl = 0;
+    for (unsigned k = 0; config && k < 8u && at + k < size && at + k < XEEN_CONFIG_READ_BYTES; ++k) {
+        mark[k] = config[at + k];
+    }
+    (void)compare_mark(mark, xeen_program_ds_image + xeen_get_le16(xeen_program_ds_image + XEEN_DS_CLOUDS_ENDING_MARK),
+                       &bl);
+    return bl;
 }
 /* The resident handles and start-up flags: the first seven sprite handles are the resident buffers' (their DS words
  * written in the original's order), the two driver segment words 0, the start-up comparison flag, music, sound and
@@ -288,9 +340,21 @@ xeen_game *xeen_game_create_menu(const uint8_t *cloud_cc, size_t cloud_size, con
                                  size_t dark_size, const uint8_t *config, size_t config_size,
                                  const xeen_dos_clock *clock, char *error, size_t error_size)
 {
+    return xeen_game_create_menu_edition(cloud_cc, cloud_size, dark_cc, dark_size, config, config_size, clock,
+                                         XEEN_EDITION_CD, error, error_size);
+}
+/* Phase 377: the program start of either edition (the edition set before the program data is installed). */
+xeen_game *xeen_game_create_menu_edition(const uint8_t *cloud_cc, size_t cloud_size, const uint8_t *dark_cc,
+                                         size_t dark_size, const uint8_t *config, size_t config_size,
+                                         const xeen_dos_clock *clock, xeen_edition edition, char *error,
+                                         size_t error_size)
+{
     xeen_game *g = calloc(1, sizeof *g);
     const char *why = !g ? "allocation failed"
                          : startup_archives(g, cloud_cc, cloud_size, dark_cc, dark_size);
+    if (g) {
+        g->edition = edition;
+    }
     if (!why) {
         why = startup_program(g, cloud_cc != NULL, config, config_size, clock);
     }

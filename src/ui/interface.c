@@ -171,10 +171,10 @@ xeen_status xeen_interface_border(xeen_movement *m, xeen_border_ops *o)
     }
     if (B(XEEN_DS_WINDOW_FLAG(XEEN_WINDOW_BOTTOM))) {
         o->has_frame = 1;
-        o->frame_window = 0x0c;
+        o->frame_window = XEEN_WINDOW_BOTTOM;
     } else if (B(XEEN_DS_WINDOW_FLAG(XEEN_WINDOW_SPEECH))) {
         o->has_frame = 1;
-        o->frame_window = 0x28;
+        o->frame_window = XEEN_WINDOW_SPEECH;
     }
     return XEEN_OK;
 }

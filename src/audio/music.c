@@ -62,6 +62,21 @@ struct Music {
 #define MUSIC_CHANNEL_COUNT        16
 #define MUSIC_RETURN_STACK_DEPTH   16
 #define MUSIC_ROLAND_OVERLAY_BYTES 7600
+/* A driver build's signature: its first bytes, the two 3-byte near jumps to entries 0 and 3. */
+#define MUSIC_SIGNATURE_BYTES 6
+/* rolmus's initialization volume, an immediate in its code (profiles with volume_byte 0). */
+#define MUSIC_ROLMUS_INIT_VOLUME 79u
+/* The service tick advances only channel 7's effect sweep; the profile with sweep_limit ends it after 400 ticks. */
+#define MUSIC_SWEEP_CHANNEL            7
+#define MUSIC_ROLAND_SWEEP_LIMIT_TICKS 400
+
+/* Sequencer channel 8, the GM/GS rhythm channel (MUSIC_STATUS): its song notes bypass the pitch table. */
+#define MUSIC_RHYTHM_CHANNEL 8
+/* The MT-32 family's fade (rolmus, wavemus): channels 6..0; the floppy wavemus's 11..0 (091Bh). */
+#define MUSIC_ROLAND_FADE_TOP          6
+#define MUSIC_FLOPPY_WAVEMUS_FADE_TOP  11
+/* The byte the floppy wavemus writes to the MPU data port before every short message (D0h, 81 call sites). */
+#define MUSIC_FLOPPY_WAVEMUS_PREFIX    0xd0
 
 /* XEEN.DAT the Roland driver build differs per archive. INTRO.CC's rolmus is the
  * reference's (7600 bytes); XEEN.CC's (7354 bytes, the one XEEN.DAT loads) has the same decoder,
@@ -87,10 +102,27 @@ struct MusicRolandProfile {
     int release_remembered;  /* wavemus (521h): every release is the channel's remembered note, and an effect note on
                               * releases it first; rolmus (5FAh): channel 7 releases the mapped note, an effect note on
                               * nothing */
-    int send_sysex;          /* rolmus sends the streams' exclusive messages; wavemus reads past them, sends none */
+    int send_sysex;          /* the streams' exclusive messages (MUSIC_SYSEX_*): rolmus sends them with the MT-32
+                              * header; wavemus reads past them, sends none; the floppy wavemus sends them raw */
     int effect_wait_byte;    /* wavemus (081Eh): an effect's wait always takes the next byte as its delay, the short
                               * form 1n too (an original defect: the byte after 1n, another event, is consumed) */
+    /* Phase 375, the floppy edition's INTRO.CC wavemus (7417 bytes; xeen_dat_evidence/phase375/w1/FINDINGS.md): the CD
+     * wavemus's decoder modulo relocation, rolmus's release, effect note on, effect wait, fade pre-step and sweep
+     * limit, and for these fields. */
+    unsigned song_raw_channel; /* the song notes' unmapped channel, whose song note on releases nothing first: 8; the
+                                * floppy wavemus 7 (062Ah, 0675h, 0694h); an effect note's is 8 in every build */
+    unsigned fade_top;         /* the fade's highest channel: 6; the floppy wavemus 11 (091Bh: BX 0Bh..0) */
+    unsigned message_prefix;   /* 0, or the byte written to the data port before every short message: the floppy
+                                * wavemus's D0h (the MPU's "send data" command, written as data in UART mode) */
+    int mixer_83;              /* the floppy wavemus: SB mixer register 83h = 0Bh at init (01E1h, whatever 8D4C), 0Fh at
+                                * the close after the MPU resets (02DFh) */
 };
+/* How an MT-32-family build treats the streams' exclusive messages (send_sysex). */
+enum { MUSIC_SYSEX_SKIP, MUSIC_SYSEX_MT32, MUSIC_SYSEX_RAW };
+/* The floppy wavemus's mixer register 83h, written at init and at the close. */
+#define MUSIC_MIXER_83          0x83u
+#define MUSIC_MIXER_83_AT_INIT  0x0bu
+#define MUSIC_MIXER_83_AT_CLOSE 0x0fu
 static const struct MusicRolandProfile MUSIC_ROLAND_PROFILES[] = {
         {MUSIC_ROLAND_OVERLAY_BYTES,
          "\xe9\xbd\x01\xe9\x2f\x03",
@@ -105,7 +137,11 @@ static const struct MusicRolandProfile MUSIC_ROLAND_PROFILES[] = {
          0,
          0,
          0,
-         1,
+         MUSIC_SYSEX_MT32,
+         0,
+         MUSIC_RHYTHM_CHANNEL,
+         MUSIC_ROLAND_FADE_TOP,
+         0,
          0},
         {7354,
          "\xe9\xb9\x01\xe9\xaa\x02",
@@ -120,10 +156,20 @@ static const struct MusicRolandProfile MUSIC_ROLAND_PROFILES[] = {
          0,
          0,
          0,
-         1,
+         MUSIC_SYSEX_MT32,
+         0,
+         MUSIC_RHYTHM_CHANNEL,
+         MUSIC_ROLAND_FADE_TOP,
+         0,
          0},
         /* wavemus: note table 16Ah, cue table F65h; no fade pre-step, no sweep limit. */
-        {7202, "\xe9\xbf\x01\xe9\x76\x02", 0x16a, 0xf65, {0}, 0, 0, "wavemus", 0, 0x15f, 1, 1, 0, 1},
+        {7202, "\xe9\xbf\x01\xe9\x76\x02", 0x16a, 0xf65, {0}, 0, 0, "wavemus", 0, 0x15f, 1, 1, MUSIC_SYSEX_SKIP, 1,
+         MUSIC_RHYTHM_CHANNEL, MUSIC_ROLAND_FADE_TOP, 0, 0},
+        /* The floppy INTRO.CC wavemus: note table 16Ah, cue table 1034h (181 words), volume byte 15Fh (4Fh); the fade
+         * pre-step (08F5h) and the 400-tick sweep limit (0966h); the release, the effect note on and the effect wait
+         * as rolmus's (056Eh, 06C0h, 0899h); exclusive messages sent raw (0762h). */
+        {7417, "\xe9\xbf\x01\xe9\x9a\x02", 0x16a, 0x1034, {0}, 1, 1, "wavemus", 0, 0x15f, 1, 0, MUSIC_SYSEX_RAW, 0,
+         7, MUSIC_FLOPPY_WAVEMUS_FADE_TOP, MUSIC_FLOPPY_WAVEMUS_PREFIX, 1},
 };
 /* INTRO.CC's canmus (4443 bytes): XEEN.DAT loads its drivers from INTRO.CC (15E12: 17FFE("intro.cc", 4) before the
  * driver loads, 15F4C back) and selects canmus for XEEN.CFG music index 5 (the switch at 15EC9). XEEN.CC's 4380-byte
@@ -138,10 +184,9 @@ static const struct MusicRolandProfile MUSIC_ROLAND_PROFILES[] = {
 #define MUSIC_CANMUS_SONG_VOLUME   0x159
 /* canmus's fade (0929h): channels 10..0 but 8 at or above 2 (a signed byte) are lowered by one, sent as volume. */
 #define MUSIC_CANMUS_FADE_FLOOR    2
-/* canmus's fade covers channels 10..0 but the rhythm (8); the MT-32 fade the expression of channels 6..0 at or above
- * 40 (and the rhythm channel on the profile with that pre-step). */
+/* canmus's fade covers channels 10..0 but the rhythm (8); the MT-32 fade the expression of channels MUSIC_ROLAND_FADE_TOP
+ * (the profile's fade_top)..0 at or above 40 (and the rhythm channel on the profiles with that pre-step). */
 #define MUSIC_CANMUS_FADE_TOP      10
-#define MUSIC_ROLAND_FADE_TOP      6
 #define MUSIC_ROLAND_FADE_FLOOR    40
 /* canmus's master volume message (033Dh): channel 7's volume 111 after a stop, a restart and a fade's end. */
 #define MUSIC_CANMUS_MASTER_VOLUME 111
@@ -164,10 +209,9 @@ enum {
     MIDI_CC_ALL_NOTES_OFF = 123
 };
 /* The status byte of sequencer channel C. The drivers send channel C on MIDI channel C + 1
- * (0-based), so channel 0 is never used and sequencer channel 8, whose notes bypass the pitch
- * table, is the GM/GS rhythm channel. */
+ * (0-based), so channel 0 is never used and sequencer channel 8 (MUSIC_RHYTHM_CHANNEL), whose
+ * notes bypass the pitch table, is the GM/GS rhythm channel. */
 #define MUSIC_STATUS(kind, c) ((kind) + 1 + (c))
-#define MUSIC_RHYTHM_CHANNEL 8
 
 /* Roland exclusive message header: manufacturer 41h, device 10h, then the model (16h MT-32,
  * 42h GS) and command 12h (data set 1); the address and data follow, then the checksum, F7h. */
@@ -192,12 +236,23 @@ struct MusicCanmusProfile {
     unsigned note_table, cue_table, song_volume;
     unsigned reset_model;
     int uart;
+    /* Phase 374, the floppy edition's INTRO.CC canmus (4540 bytes; xeen_dat_evidence/phase374/w1/FINDINGS.md): the CD
+     * build's code modulo relocation (data +2 from 1Ah) but for these three routines. */
+    int volume_rhythm_bl; /* 04A7h: the song volume's first message is status B9h + BL (8 bits; the caller's BL, which
+                           * the routine never sets: channel 8 when it is 0), then channels 6..0; else 10..0 */
+    int rhythm_notes_off; /* 0428h: all notes off also on channel 8, after 9 and 10 */
+    int init_mixer;       /* 01D0h: with 8D4C, the SB Pro mixer at the init's fourth argument (8D3A) + 4/5:
+                           * 2Eh, 22h, 26h = FFh, 04h = 99h, before the MPU reset */
 };
 static const struct MusicCanmusProfile MUSIC_CANMUS_PROFILES[] = {
         {"canmus", MUSIC_CANMUS_OVERLAY_BYTES, MUSIC_CANMUS_SIGNATURE, MUSIC_CANMUS_NOTE_TABLE, MUSIC_CANMUS_CUE_TABLE,
-         MUSIC_CANMUS_SONG_VOLUME, ROLAND_MODEL_MT32, 0},
-        {"tapmus", 4306, "\xe9\xb8\x01\xe9\x45\x02", 0x163, 0x973, 0x159, 0x56, 1},
+         MUSIC_CANMUS_SONG_VOLUME, ROLAND_MODEL_MT32, 0, 0, 0, 0},
+        {"tapmus", 4306, "\xe9\xb8\x01\xe9\x45\x02", 0x163, 0x973, 0x159, 0x56, 1, 0, 0, 0},
+        /* The floppy INTRO.CC canmus: note table 165h, cue table A4Eh (181 words), song volume byte 15Bh (63). */
+        {"canmus", 4540, "\xe9\xba\x01\xe9\x3b\x02", 0x165, 0xa4e, 0x15b, ROLAND_MODEL_MT32, 0, 1, 1, 1},
 };
+/* The floppy canmus's init mixer writes (01E4h..0202h): register, value. */
+static const uint8_t MUSIC_CANMUS_INIT_MIXER[4][2] = {{0x2e, 0xff}, {0x22, 0xff}, {0x26, 0xff}, {0x04, 0x99}};
 /* The stray byte tapmus writes to the data port before each exclusive message. */
 #define MUSIC_TAPMUS_STRAY 0xdfu
 
@@ -260,6 +315,11 @@ static void music_emit_message(Music *music, unsigned status, unsigned first_dat
 {
     uint8_t message[3] = {(uint8_t)status, (uint8_t)first_data, (uint8_t)second_data};
     if (music->emit) {
+        if (!music->gs && music->roland->message_prefix) {
+            /* the floppy wavemus: its prefix byte, a data-port byte of its own, before the message */
+            uint8_t prefix = (uint8_t)music->roland->message_prefix;
+            music->emit(music->context, music->now, &prefix, 1);
+        }
         music->emit(music->context, music->now, message, message_bytes);
     }
 }
@@ -288,13 +348,17 @@ static void music_uart_init(Music *music, unsigned config_8d4c, int wavemus)
     }
 }
 
-/** Silences the MIDI channels: rolmus channels 8..0; canmus (03CBh) channels 9 and 10, then 6..0 (not 7 or 8). */
+/** Silences the MIDI channels: rolmus channels 8..0; canmus (03CBh) channels 9 and 10, then 6..0 (not 7 or 8); the
+ * floppy canmus (0400h) 9, 10, 8, then 6..0. */
 static void music_stop_all_notes(Music *music)
 {
     int c;
     if (music->gs) {
         music_emit_message(music, MUSIC_STATUS(MIDI_CONTROL, 9), MIDI_CC_ALL_NOTES_OFF, 0, 3);
         music_emit_message(music, MUSIC_STATUS(MIDI_CONTROL, 10), MIDI_CC_ALL_NOTES_OFF, 0, 3);
+        if (music->canmus->rhythm_notes_off) {
+            music_emit_message(music, MUSIC_STATUS(MIDI_CONTROL, MUSIC_RHYTHM_CHANNEL), MIDI_CC_ALL_NOTES_OFF, 0, 3);
+        }
         for (c = 6; c >= 0; c--) {
             music_emit_message(music, MUSIC_STATUS(MIDI_CONTROL, c), MIDI_CC_ALL_NOTES_OFF, 0, 3);
         }
@@ -314,6 +378,30 @@ static void music_center_pitch_bends(Music *music)
     }
 }
 
+/* Write the five-byte header of a Roland data set (DT1) message for MODEL into MESSAGE: F0h, the Roland id, the
+ * device id, MODEL and the DT1 command. Returns the header's length, where the payload begins. */
+static size_t music_start_sysex(uint8_t *message, uint8_t model)
+{
+    message[0] = MIDI_SYSEX_START;
+    message[1] = ROLAND_ID;
+    message[2] = ROLAND_DEVICE;
+    message[3] = model;
+    message[4] = ROLAND_DATA_SET;
+    return 5;
+}
+
+/* Complete a Roland exclusive message whose header and payload fill MESSAGE[0, WRITTEN): append the checksum (the
+ * low 7 bits of the negated payload sum) and F7h, then deliver the borrowed bytes to the optional callback. WRITTEN
+ * leaves room for both bytes (the callers stop their payload two bytes short of the buffer's end). */
+static void music_finish_sysex(Music *music, uint8_t *message, size_t written, unsigned checksum_sum)
+{
+    message[written++] = (uint8_t)((0u - checksum_sum) & 127u);
+    message[written++] = MIDI_SYSEX_END;
+    if (music->emit) {
+        music->emit(music->context, music->now, message, written);
+    }
+}
+
 /* Read an overlay SysEx payload, append its Roland checksum and deliver one complete borrowed
  * message to the callback. Advance the caller-owned cursor; malformed data latches the
  * sequencer error. The callback must copy stack bytes before returning.
@@ -322,13 +410,8 @@ static void music_emit_sysex(Music *music, const uint8_t *bytes, size_t size_byt
                              unsigned *position, unsigned model)
 {
     uint8_t message[MUSIC_SYSEX_CAPACITY_BYTES];
-    size_t written = 5;
+    size_t written = music_start_sysex(message, (uint8_t)model);
     unsigned checksum_sum = 0;
-    message[0] = MIDI_SYSEX_START;
-    message[1] = ROLAND_ID;
-    message[2] = ROLAND_DEVICE;
-    message[3] = (uint8_t)model;
-    message[4] = ROLAND_DATA_SET;
     /* The first payload byte is included with every subsequent address/data byte. */
     while (*position < size_bytes && bytes[*position] != MIDI_SYSEX_END &&
            written < sizeof(message) - 2) {
@@ -345,11 +428,7 @@ static void music_emit_sysex(Music *music, const uint8_t *bytes, size_t size_byt
         return;
     }
     ++*position;
-    message[written++] = (uint8_t)((0 - checksum_sum) & 127);
-    message[written++] = MIDI_SYSEX_END;
-    if (music->emit) {
-        music->emit(music->context, music->now, message, written);
-    }
+    music_finish_sysex(music, message, written, checksum_sum);
 }
 
 /* canmus's exclusive message (0785h), song and effect alike: the header always names the GS model (the driver tests
@@ -359,16 +438,12 @@ static void music_emit_sysex(Music *music, const uint8_t *bytes, size_t size_byt
 static void music_emit_canmus_sysex(Music *music, const uint8_t *bytes, size_t size_bytes, unsigned *position)
 {
     uint8_t message[MUSIC_SYSEX_CAPACITY_BYTES];
-    size_t written = 5;
+    size_t written;
     uint8_t checksum_sum = 0;
     if (music->uart) {
         music_emit_message(music, MUSIC_TAPMUS_STRAY, 0, 0, 1);
     }
-    message[0] = MIDI_SYSEX_START;
-    message[1] = ROLAND_ID;
-    message[2] = ROLAND_DEVICE;
-    message[3] = ROLAND_MODEL_GS;
-    message[4] = ROLAND_DATA_SET;
+    written = music_start_sysex(message, ROLAND_MODEL_GS);
     do {
         if (*position >= size_bytes || written >= sizeof(message) - 2) {
             music_fail_sequence(music, "unterminated SysEx");
@@ -378,11 +453,7 @@ static void music_emit_canmus_sysex(Music *music, const uint8_t *bytes, size_t s
         message[written++] = bytes[(*position)++];
     } while (*position >= size_bytes || bytes[*position] != MIDI_SYSEX_END);
     ++*position;
-    message[written++] = (uint8_t)((0u - checksum_sum) & 127u);
-    message[written++] = MIDI_SYSEX_END;
-    if (music->emit) {
-        music->emit(music->context, music->now, message, written);
-    }
+    music_finish_sysex(music, message, written, checksum_sum);
 }
 
 /* canmus's song reset (0352h, a restart's first message): the MT-32 model's exclusive 7F 00 03 = 7Fh, sent as
@@ -510,11 +581,25 @@ static unsigned music_operand_word(const MusicStream *s, unsigned offset)
 /* ---- The data events: each is translated to its MIDI messages (or a state change), and then exactly its operand
  * bytes are consumed (music_decode_batch). */
 
+/* The channel whose song notes are unmapped and whose song note on releases nothing first: the rhythm channel 8, but
+ * the floppy wavemus's 7 (song_raw_channel). */
+static unsigned music_song_raw_channel(const Music *music)
+{
+    return music->gs ? MUSIC_RHYTHM_CHANNEL : music->roland->song_raw_channel;
+}
+/* An unmapped note's byte B as the build sends and remembers it: in 7 bits on every MT-32-family build (owner decision
+ * Q1 after Phase 375: INTRO.CC rolmus 06DEh, the CD wavemus 05F0h/0645h/067Fh, the floppy wavemus 0652h/06ACh/06E8h;
+ * XEEN.CC's rolmus likewise), as it is on the GS family. */
+static unsigned music_raw_note(const Music *music, unsigned b)
+{
+    return music->gs ? b : b & 127u;
+}
 /* A note off: an effect stops the note it remembers on the channel; a song sends the note off (velocity 64) and
- * forgets the channel's note. A song's channel 8 (the rhythm) takes its note unmapped. */
+ * forgets the channel's note. A song's raw channel (music_song_raw_channel) takes its note unmapped. */
 static void music_decode_note_off(Music *music, const MusicEvent *e, int effect)
 {
-    unsigned note = e->channel == MUSIC_RHYTHM_CHANNEL && !effect ? e->first : music_map_note(music, e->first);
+    unsigned note = e->channel == music_song_raw_channel(music) && !effect ? music_raw_note(music, e->first)
+                                                                           : music_map_note(music, e->first);
     if (effect) {
         music_stop_remembered_note(music, e->channel, note);
     } else {
@@ -522,14 +607,15 @@ static void music_decode_note_off(Music *music, const MusicEvent *e, int effect)
         music->note[e->channel] = 255;
     }
 }
-/* A note on (channel 8 unmapped): the channel's remembered note stops first, an effect's on the GS family (and
- * wavemus) only, a song's unless it is the MT-32 family's rhythm channel or note offs are suppressed (the load's mode
- * 1); then the note sounds and is remembered. */
+/* A note on (an effect's channel 8 and a song's raw channel unmapped): the channel's remembered note stops first, an
+ * effect's on the GS family (and the CD wavemus) only, a song's unless it is the MT-32 family's raw channel or note
+ * offs are suppressed (the load's mode 1); then the note sounds and is remembered. */
 static void music_decode_note_on(Music *music, const MusicEvent *e, int effect)
 {
-    unsigned note = e->channel == MUSIC_RHYTHM_CHANNEL ? e->first : music_map_note(music, e->first);
+    unsigned raw = effect ? MUSIC_RHYTHM_CHANNEL : music_song_raw_channel(music);
+    unsigned note = e->channel == raw ? music_raw_note(music, e->first) : music_map_note(music, e->first);
     if ((effect ? music->gs || music->roland->release_remembered
-                : (music->gs || e->channel != 8) && !music->suppress_note_off)) {
+                : (music->gs || e->channel != raw) && !music->suppress_note_off)) {
         music_stop_remembered_note(music, e->channel, note);
     }
     music_emit_message(music, MUSIC_STATUS(MIDI_NOTE_ON, e->channel), note, e->second, 3);
@@ -559,12 +645,13 @@ static void music_decode_control(Music *music, const MusicEvent *e, int effect)
         music_set_expression(music, e->channel, e->second);
     }
 }
-/* A song's pitch bend word: its high byte, then its low byte, each masked to 7 bits in the MT-32 family; canmus
- * (03B7h) sends both unmasked. */
+/* A song's pitch bend word: its high byte, then its low byte, both unmasked in every build (canmus 03B7h; owner
+ * decision Q1 after Phase 375: INTRO.CC rolmus 0470h, the CD wavemus 03B8h, the floppy wavemus 03F3h, XEEN.CC's rolmus
+ * likewise). The effect sweep's bytes are masked (music_service_tick). */
 static void music_decode_pitch_bend(Music *music, const MusicStream *s, const MusicEvent *e)
 {
-    unsigned v = music_operand_word(s, 0), mask = music->gs ? 255u : 127u;
-    music_emit_message(music, MUSIC_STATUS(MIDI_PITCH_BEND, e->channel), (v >> 8) & mask, v & mask, 3);
+    unsigned v = music_operand_word(s, 0);
+    music_emit_message(music, MUSIC_STATUS(MIDI_PITCH_BEND, e->channel), (v >> 8) & 255u, v & 255u, 3);
 }
 /* The program-table entry of a song is byte 24 (MT-32 family) or 25 (GS family) of its 26 operand bytes. */
 #define MUSIC_SONG_PROGRAM_BYTE(gs) ((gs) ? 25u : 24u)
@@ -632,18 +719,12 @@ static void music_decode_data(Music *music, const MusicStream *s, const MusicEve
 /* Whether the batch goes on after an event: the next event, or the batch is over (a wait or the stream's end). */
 enum { MUSIC_BATCH_NEXT, MUSIC_BATCH_OVER };
 /* A song's call (effects ignore it): the return position pushed (16 deep), then the jump to the operand word. A
- * seventeenth nested call is an error on rolmus; canmus (0872h) ignores it without consuming its operand word, so
- * the word's bytes are decoded as the next events. */
+ * seventeenth nested call is ignored without consuming its operand word, so the word's bytes are decoded as the next
+ * events: canmus (0872h) and, owner decision Q1 after Phase 375, every MT-32-family build (INTRO.CC rolmus 08D7h,
+ * XEEN.CC rolmus 083Eh, the CD wavemus 07A5h, the floppy wavemus 0820h: `cmp bx, 20h; jae` back to the decoder). */
 static void music_decode_call(Music *music, MusicStream *s)
 {
-    if (s->effect) {
-        return;
-    }
-    if (music->gs && music->depth >= MUSIC_RETURN_STACK_DEPTH) {
-        return;
-    }
-    if (music->depth >= MUSIC_RETURN_STACK_DEPTH) {
-        music_fail_sequence(music, "music call stack overflow");
+    if (s->effect || music->depth >= MUSIC_RETURN_STACK_DEPTH) {
         return;
     }
     music->returns[music->depth++] = s->position + 2;
@@ -673,14 +754,48 @@ static void music_skip_sysex(Music *music, MusicStream *s)
         first = 0;
     }
 }
+/* The floppy wavemus's exclusive message (0762h): the first byte always, then every byte up to F7h, each written to the
+ * data port as it is read (no F0h, no header, no prefix; the F7h read, not written), then the checksum (the 8-bit sum
+ * of the bytes written, negated, 7 bits). Each byte is its own one-byte event. Reading past the resource latches the
+ * sequencer error. */
+static void music_send_raw_sysex(Music *music, MusicStream *s)
+{
+    uint8_t sum = 0, byte;
+    if (s->position >= s->size) {
+        music_fail_sequence(music, "unterminated SysEx");
+        return;
+    }
+    byte = s->bytes[s->position++];
+    for (;;) {
+        sum = (uint8_t)(sum + byte);
+        if (music->emit) {
+            music->emit(music->context, music->now, &byte, 1);
+        }
+        if (s->position >= s->size) {
+            music_fail_sequence(music, "unterminated SysEx");
+            return;
+        }
+        byte = s->bytes[s->position++];
+        if (byte == MIDI_SYSEX_END) {
+            break;
+        }
+    }
+    byte = (uint8_t)((0u - sum) & 127u);
+    if (music->emit) {
+        music->emit(music->context, music->now, &byte, 1);
+    }
+}
 /* An exclusive message, read to its F7h by the family's own rule: the GS family's (always the GS header, no byte
- * checked), rolmus's (the MT-32 header, every byte checked) or wavemus's (read, not sent). */
+ * checked), rolmus's (the MT-32 header, every byte checked), the CD wavemus's (read, not sent) or the floppy
+ * wavemus's (sent raw). */
 static void music_decode_sysex(Music *music, MusicStream *s)
 {
     if (music->gs) {
         music_emit_canmus_sysex(music, s->bytes, s->size, &s->position);
-    } else if (music->roland->send_sysex) {
+    } else if (music->roland->send_sysex == MUSIC_SYSEX_MT32) {
         music_emit_sysex(music, s->bytes, s->size, &s->position, ROLAND_MODEL_MT32);
+    } else if (music->roland->send_sysex == MUSIC_SYSEX_RAW) {
+        music_send_raw_sysex(music, s);
     } else {
         music_skip_sysex(music, s);
     }
@@ -731,7 +846,7 @@ static int music_decode_event(Music *music, MusicStream *s, const MusicEvent *e)
 }
 /* One service tick's batch of the song or (EFFECT) the effect cue: events are decoded and their messages emitted
  * synchronously, in stream order, until a wait parks the stream or its end stops it. A malformed stream (an event or
- * its operands outside the resource, an unterminated exclusive message, an overflowing call on rolmus, a bad program
+ * its operands outside the resource, an unterminated exclusive message, a bad program
  * index) or more than MUSIC_BATCH_EVENT_LIMIT events without a wait (a loop without one) latch music_error, which
  * stops all decoding; the stream is then not parked. */
 static void music_decode_batch(Music *music, int effect)
@@ -798,7 +913,7 @@ static int music_fade_channels(Music *music)
     if (music->roland->fade_rhythm_step && music_fade_channel(music, MUSIC_RHYTHM_CHANNEL, MIDI_CC_EXPRESSION, MUSIC_ROLAND_FADE_FLOOR)) {
         changed = 1;
     }
-    for (int c = MUSIC_ROLAND_FADE_TOP; c >= 0; c--) {
+    for (int c = (int)music->roland->fade_top; c >= 0; c--) {
         if (music_fade_channel(music, c, MIDI_CC_EXPRESSION, MUSIC_ROLAND_FADE_FLOOR)) {
             changed = 1;
         }
@@ -844,14 +959,17 @@ static void music_service_tick(Music *music)
         }
     }
     music_service_fade(music);
-    if (music->bend_delta[7]) {
-        if (!music->gs && music->roland->sweep_limit && ++music->bend_ticks == 400) {
-            music->bend_delta[7] = 0;
+    if (music->bend_delta[MUSIC_SWEEP_CHANNEL]) {
+        if (!music->gs && music->roland->sweep_limit && ++music->bend_ticks == MUSIC_ROLAND_SWEEP_LIMIT_TICKS) {
+            music->bend_delta[MUSIC_SWEEP_CHANNEL] = 0;
             music->bend_ticks = 0;
         } else {
-            music->bend_value[7] = (uint16_t)(music->bend_value[7] + music->bend_delta[7]);
-            music_emit_message(music, MUSIC_STATUS(MIDI_PITCH_BEND, 7), music->bend_value[7] & 127,
-                               (music->bend_value[7] >> 8) & 127, 3);
+            music->bend_value[MUSIC_SWEEP_CHANNEL] =
+                    (uint16_t)(music->bend_value[MUSIC_SWEEP_CHANNEL] + music->bend_delta[MUSIC_SWEEP_CHANNEL]);
+            /* sent low byte then high byte, each 7 bits */
+            music_emit_message(music, MUSIC_STATUS(MIDI_PITCH_BEND, MUSIC_SWEEP_CHANNEL),
+                               music->bend_value[MUSIC_SWEEP_CHANNEL] & 127,
+                               (music->bend_value[MUSIC_SWEEP_CHANNEL] >> 8) & 127, 3);
         }
     }
 }
@@ -871,12 +989,7 @@ static Music *music_alloc(const CC *cc, uint64_t origin)
     return music;
 }
 
-/* Create a Roland event sequencer from the borrowed overlay archive and emit its
- * initialization messages at the supplied PIT-cycle origin. The callback must consume or copy
- * borrowed message bytes immediately. Return a caller-owned Music for music_close, or NULL for
- * allocation, overlay or origin failure; retain neither archive nor callback-context
- * ownership.
- */
+/* Declared ahead of music_open's FM path; defined with its contract below. */
 static Music *music_open_fm(CC *, const char *, unsigned, MusicEmit, void *, uint64_t);
 /* Phase 286: the MT-32-family driver MEMBER (rolmus, or wavemus) of the borrowed archive, its profile chosen by size
  * and signature, and its initialization (entry 0): rolmus volume 79 on channels 8, 6..0, 127 on 7, its 13 patch
@@ -894,7 +1007,7 @@ static Music *music_open_roland(CC *cc, const char *member, unsigned config_8d4c
         for (i = 0; i < sizeof(MUSIC_ROLAND_PROFILES) / sizeof(*MUSIC_ROLAND_PROFILES); i++) {
             if (!strcmp(member, MUSIC_ROLAND_PROFILES[i].member) &&
                 music->overlay.size == MUSIC_ROLAND_PROFILES[i].size &&
-                !memcmp(music->overlay.data, MUSIC_ROLAND_PROFILES[i].signature, 6)) {
+                !memcmp(music->overlay.data, MUSIC_ROLAND_PROFILES[i].signature, MUSIC_SIGNATURE_BYTES)) {
                 music->roland = &MUSIC_ROLAND_PROFILES[i];
             }
         }
@@ -910,13 +1023,16 @@ static Music *music_open_roland(CC *cc, const char *member, unsigned config_8d4c
     music->now = origin;
     music->next = origin + MUSIC_TICK;
     memset(music->note, 255, sizeof(music->note));
+    if (music->roland->mixer_83) {
+        music_emit_transport(music, MUSIC_EVENT_MIXER, MUSIC_MIXER_83, MUSIC_MIXER_83_AT_INIT);
+    }
     if (music->uart) {
         music_uart_init(music, config_8d4c, 1);
     }
-    volume = music->roland->volume_byte ? music->overlay.data[music->roland->volume_byte] : 79u;
+    volume = music->roland->volume_byte ? music->overlay.data[music->roland->volume_byte] : MUSIC_ROLMUS_INIT_VOLUME;
     music_emit_message(music, MUSIC_STATUS(MIDI_CONTROL, MUSIC_RHYTHM_CHANNEL), MIDI_CC_VOLUME, volume, 3);
-    for (i = 7; i > 0; i--) {
-        music_emit_message(music, MUSIC_STATUS(MIDI_CONTROL, i - 1), MIDI_CC_VOLUME, volume, 3);
+    for (int channel = 6; channel >= 0; channel--) {
+        music_emit_message(music, MUSIC_STATUS(MIDI_CONTROL, channel), MIDI_CC_VOLUME, volume, 3);
     }
     music_emit_message(music, MUSIC_STATUS(MIDI_CONTROL, 7), MIDI_CC_VOLUME, 127, 3);
     for (i = 0; i < music->roland->patch_count; i++) {
@@ -937,21 +1053,47 @@ Music *music_open_sbpro(CC *cc, MusicEmit emit, void *context, uint64_t origin)
     return music_open_fm(cc, "promus", 1, emit, context, origin);
 }
 
-/* Create the canmus (Sound Canvas, GS) sequencer from the borrowed overlay archive's INTRO.CC build and emit its
- * initialization at the supplied PIT-cycle origin, as the driver's entry 0 (01BBh) does: the volume byte at 159h on
- * channels 10..0 (045Eh), then channel 6's once more (047Dh adds the loop's exhausted index to B8h). The MPU-401 reset (FFh) and
+/* The GS family's song volume VOLUME (CC 7) as its volume routine sends it with the caller's register BX: canmus and
+ * tapmus (045Eh) on channels 10..0; the floppy canmus (04A7h) first on status B9h + BL, 8 bits (channel 8 when BL is
+ * 0; its init's BL is XEEN.DAT's, a song volume call's that of the word 100h), then on channels 6..0. */
+static void music_emit_gs_volume(Music *music, unsigned volume, unsigned bx)
+{
+    int c = 10;
+    if (music->canmus->volume_rhythm_bl) {
+        music_emit_message(music, (MUSIC_STATUS(MIDI_CONTROL, MUSIC_RHYTHM_CHANNEL) + (bx & 0xffu)) & 0xffu,
+                           MIDI_CC_VOLUME, volume, 3);
+        c = 6;
+    }
+    for (; c >= 0; c--) {
+        music_emit_message(music, MUSIC_STATUS(MIDI_CONTROL, c), MIDI_CC_VOLUME, volume, 3);
+    }
+}
+
+/* Create the GS-family sequencer (canmus, Sound Canvas; tapmus, TAP-10) for the driver MEMBER of the borrowed overlay
+ * archive's INTRO.CC, its profile chosen by size and signature, and emit its initialization at the supplied PIT-cycle
+ * origin, as the driver's entry 0 (01BBh) does: on the floppy canmus with CONFIG_8D4C the SB Pro mixer writes
+ * (01D0h); the volume byte at the profile's offset by the volume routine (music_emit_gs_volume, with INIT_BX, the
+ * caller's BX), then channel 6's once more (047Dh adds the loop's exhausted index to B8h). The MPU-401 reset (FFh) and
  * the PIT divisor 4006h are hardware set-up, not MIDI (the tick is MUSIC_TICK). Return a caller-owned Music for
- * music_close, or NULL when canmus is absent or of another build; retain neither archive nor callback context. */
-static Music *music_open_gs(CC *cc, const struct MusicCanmusProfile *profile, unsigned config_8d4c, MusicEmit emit,
+ * music_close, or NULL when the member is absent or of another build; retain neither archive nor callback context. */
+static Music *music_open_gs(CC *cc, const char *member, unsigned config_8d4c, unsigned init_bx, MusicEmit emit,
                             void *context, uint64_t origin)
 {
     Music *music = music_alloc(cc, origin);
-    int c;
+    const struct MusicCanmusProfile *profile = NULL;
     if (!music) {
         return NULL;
     }
-    if (!cc_read(cc, profile->member, &music->overlay) || music->overlay.size != profile->size ||
-        memcmp(music->overlay.data, profile->signature, 6)) {
+    if (cc_read(cc, member, &music->overlay)) {
+        for (size_t i = 0; i < sizeof MUSIC_CANMUS_PROFILES / sizeof *MUSIC_CANMUS_PROFILES; i++) {
+            if (!strcmp(member, MUSIC_CANMUS_PROFILES[i].member) &&
+                music->overlay.size == MUSIC_CANMUS_PROFILES[i].size &&
+                !memcmp(music->overlay.data, MUSIC_CANMUS_PROFILES[i].signature, MUSIC_SIGNATURE_BYTES)) {
+                profile = &MUSIC_CANMUS_PROFILES[i];
+            }
+        }
+    }
+    if (!profile) {
         free(music->overlay.data);
         free(music);
         return NULL;
@@ -964,20 +1106,20 @@ static Music *music_open_gs(CC *cc, const struct MusicCanmusProfile *profile, un
     music->now = origin;
     music->next = origin + MUSIC_TICK;
     memset(music->note, 255, sizeof(music->note));
+    for (unsigned i = 0; profile->init_mixer && config_8d4c && i < 4u; i++) {
+        music_emit_transport(music, MUSIC_EVENT_MIXER, MUSIC_CANMUS_INIT_MIXER[i][0], MUSIC_CANMUS_INIT_MIXER[i][1]);
+    }
     if (music->uart) {
         music_uart_init(music, config_8d4c, 0);
     }
-    for (c = 10; c >= 0; c--) {
-        music_emit_message(music, MUSIC_STATUS(MIDI_CONTROL, c), MIDI_CC_VOLUME,
-                           music->overlay.data[profile->song_volume], 3);
-    }
+    music_emit_gs_volume(music, music->overlay.data[profile->song_volume], init_bx);
     music_emit_message(music, MUSIC_STATUS(MIDI_CONTROL, 6), MIDI_CC_VOLUME,
                        music->overlay.data[profile->song_volume], 3);
     return music;
 }
 Music *music_open_sc55(CC *cc, MusicEmit emit, void *context, uint64_t origin)
 {
-    return music_open_gs(cc, &MUSIC_CANMUS_PROFILES[0], 1, emit, context, origin);
+    return music_open_gs(cc, MUSIC_CANMUS_PROFILES[0].member, 1, 0, emit, context, origin);
 }
 
 /* Load the SB Pro library's sequencer for MEMBER (promus, or a one-chip FM driver) with XEEN.CFG's 8D4C. */
@@ -1006,8 +1148,8 @@ static Music *music_open_fm(CC *cc, const char *member, unsigned config_8d4c, Mu
     return music;
 }
 
-Music *music_open_driver(CC *cc, const char *driver, unsigned config_8d4c, MusicEmit emit, void *context,
-                         uint64_t origin)
+Music *music_open_driver(CC *cc, const char *driver, unsigned config_8d4c, unsigned init_bx, MusicEmit emit,
+                         void *context, uint64_t origin)
 {
     if (!driver) {
         return NULL;
@@ -1017,7 +1159,7 @@ Music *music_open_driver(CC *cc, const char *driver, unsigned config_8d4c, Music
     }
     for (size_t i = 0; i < sizeof MUSIC_CANMUS_PROFILES / sizeof *MUSIC_CANMUS_PROFILES; i++) {
         if (!strcmp(driver, MUSIC_CANMUS_PROFILES[i].member)) {
-            return music_open_gs(cc, &MUSIC_CANMUS_PROFILES[i], config_8d4c, emit, context, origin);
+            return music_open_gs(cc, driver, config_8d4c, init_bx, emit, context, origin);
         }
     }
     if (!strcmp(driver, "promus") || !strcmp(driver, "admus") || !strcmp(driver, "blastmus") ||
@@ -1278,10 +1420,8 @@ void music_volume(Music *music, unsigned volume, uint64_t pit)
         return;
     }
     if (music->gs) {
-        /* canmus (02F6h, 045Eh): the volume byte, then channels 10..0. */
-        for (c = 10; c >= 0; c--) {
-            music_emit_message(music, MUSIC_STATUS(MIDI_CONTROL, c), MIDI_CC_VOLUME, volume, 3);
-        }
+        /* canmus (02F6h): the volume byte, then the volume routine with BX = the call's word 100h (BL 0). */
+        music_emit_gs_volume(music, volume, 0x100u);
     } else {
         music_emit_message(music, MUSIC_STATUS(MIDI_CONTROL, MUSIC_RHYTHM_CHANNEL),
                            MIDI_CC_VOLUME, volume, 3);
@@ -1328,9 +1468,12 @@ void music_close(Music *music, uint64_t pit)
     }
     music_emit_message(music, MUSIC_STATUS(MIDI_CONTROL, 7), MIDI_CC_ALL_NOTES_OFF, 0, 3);
     if (music->uart && !music->gs) {
-        /* wavemus's entry 3: the MPU reset twice (049Ah). */
+        /* wavemus's entry 3: the MPU reset twice (049Ah; the floppy build 02D0h), then the floppy build's mixer 83h. */
         music_emit_transport(music, MUSIC_EVENT_MPU_COMMAND, 0xff, 0);
         music_emit_transport(music, MUSIC_EVENT_MPU_COMMAND, 0xff, 0);
+        if (music->roland->mixer_83) {
+            music_emit_transport(music, MUSIC_EVENT_MIXER, MUSIC_MIXER_83, MUSIC_MIXER_83_AT_CLOSE);
+        }
     }
     free(music->song.data);
     free(music->overlay.data);

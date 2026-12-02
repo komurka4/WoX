@@ -7,7 +7,7 @@ Thank you for your interest. Bug reports, ideas and code are all welcome.
 Open an issue using the **Bug report** form. The most useful reports include:
 
 - the version (`wox --version`; on Windows `wox.exe --version > version.txt`) and your operating system;
-- which release of the game you use (CD-ROM, GOG.com, ...);
+- which release of the game you use (CD-ROM, CD-ROM as CUE/BIN images, floppy, GOG.com, ...);
 - what you did, what you expected (if you know how the original behaves, say so) and what WoX did;
 - if the game stopped: both lines of the message, including `Technical details: ...`;
 - your `wox.cfg` (enabled add-ons and bug fixes matter) and the relevant part of `wox.log`.

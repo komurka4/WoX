@@ -20,13 +20,12 @@ enum {
 static xeen_status resume_outdoor_render(xeen_game *g)
 {
     xeen_caller_result scene;
-    /* Outdoor renderer call 2538B (list 1166, window 3), 25390 epilogue
-     * and 1BAA2 restoration, each once; a rejected list changes nothing. */
     xeen_status status;
     if (!g->presentation) {
         return XEEN_SERVICE_REQUIRED;
     }
-    status = xeen_scene_collect_draw_list(&g->movement, 3, 0x1166, &g->draw_list);
+    status = xeen_scene_collect_draw_list(&g->movement, XEEN_WINDOW_VIEW_FRAME, XEEN_DS_OUTDOOR_VIEW_LIST,
+                                          &g->draw_list);
     if (status == XEEN_OK) {
         status = xeen_presentation_submit(g->presentation, &g->draw_list);
     }
@@ -131,6 +130,7 @@ static xeen_status suffix_status_text(xeen_game *g)
     if (ready) {
         layout_carry(g, &l, 1);
     }
+    text_entry_trace(3, &g->layout, text, 64);
     (void)xeen_text_layout_run(&g->layout, &g->text_window, g->presentation->framebuffer, text, 64, 0);
     return xeen_presentation_text(g->presentation, 3, (const char *)text);
 }
@@ -358,7 +358,7 @@ static xeen_status resume_event_resource(xeen_game *g)
 {
     xeen_event_request request = {XEEN_REQUEST_RESTORE_EVENTS, 0, 0, 0, 0};
     uint16_t ax = 0;
-    if (xeen_event_resource_service(&g->resources, &request, g->movement.ds, 65536, &ax) != 1) {
+    if (xeen_event_resource_service(&g->resources, &request, g->movement.ds, sizeof g->movement.ds, &ax) != 1) {
         return XEEN_SERVICE_REQUIRED;
     }
     g->lifecycle_boundary = XEEN_SCENE_FRAME_WAIT;

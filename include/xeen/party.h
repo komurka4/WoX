@@ -35,4 +35,9 @@ typedef enum {
  * DS. Unknown record and party bytes are retained verbatim. */
 xeen_party_status xeen_party_restore(const uint8_t *roster, size_t roster_size, const uint8_t *party,
                                      size_t party_size, unsigned world, uint8_t *ds, size_t ds_size);
+/* Phase 362: the same with the Darkside party's length DARK_PARTY_SIZE (1530 CD, 1528 floppy: xeen/edition.h);
+ * the floppy's 1528 bytes leave the CD-only DS bytes after them (Text/Speech, F384/F385) as they are. */
+xeen_party_status xeen_party_restore_sized(const uint8_t *roster, size_t roster_size, const uint8_t *party,
+                                           size_t party_size, unsigned world, size_t dark_party_size, uint8_t *ds,
+                                           size_t ds_size);
 #endif

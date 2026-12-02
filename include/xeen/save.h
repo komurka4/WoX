@@ -1,6 +1,7 @@
 #ifndef XEEN_SAVE_H
 #define XEEN_SAVE_H
 #include "xeen/party.h"
+#include "xeen/edition.h"
 /* Whether the map save 30F34 writes nothing for the map whose ID word is MAZE in WORLD (0 Clouds): no map loaded,
  * or Clouds map 85. Original: 30F36..30F50 (the map ID word C0CC, then 55h with the world byte 0094 clear). */
 static inline int xeen_map_save_skipped(uint16_t maze, uint8_t world)
@@ -14,6 +15,7 @@ typedef struct {
     uint8_t header[31], roster[XEEN_ROSTER_BYTES], party[XEEN_DARK_PARTY_BYTES];
     size_t party_size;
     uint8_t world, map, x, y, direction;
+    xeen_edition edition; /* Phase 362: the party sizes it was read with (xeen_edition_party_bytes) */
 } xeen_save_snapshot;
 typedef struct {
     uint8_t *cloud, *dark;
@@ -24,6 +26,9 @@ typedef struct {
  * caches, native handles, RNG and clocks belong to startup/runtime services.
  * It does not normalize coordinates, conditions, flags or missing suffixes. */
 int xeen_save_read(xeen_save_snapshot *, const uint8_t *, size_t, char *, size_t);
+/* Phase 362: xeen_save_read for EDITION (xeen_save_read is the CD's): maze.pty must have that edition's Clouds or
+ * Darkside length (a CD 1530-byte party in a floppy session, or the reverse, is refused: no conversion). */
+int xeen_save_read_edition(xeen_save_snapshot *, const uint8_t *, size_t, xeen_edition, char *, size_t);
 int xeen_save_restore(const xeen_save_snapshot *, uint8_t *, size_t, char *, size_t);
 /* Original 30F34/30E49 current-map write into an already cloned active-world
  * archive. Used by the map-transition owner before replacing the live map.

@@ -126,6 +126,9 @@ static int has_cursed_item(const uint8_t *member)
 void xeen_temple_prices_set(xeen_movement *m, const uint8_t *member, int blessed,
                             xeen_temple_prices *out)
 {
+    /* F642 also holds the ending score outside the temple. Keep this alias local. */
+    enum { TEMPLE_HEAL_PRICE = 0xf642 };
+    /* Same order as temple_bases: uncurse, eradication, resurrection, heal, donation. */
     static const uint16_t bases[5] = {XEEN_DS_TEMPLE_UNCURSE_BASE, XEEN_DS_TEMPLE_ERADICATION_BASE,
                                       XEEN_DS_TEMPLE_RESURRECTION_BASE, XEEN_DS_TEMPLE_HEAL_BASE,
                                       XEEN_DS_TEMPLE_DONATION_BASE};
@@ -136,7 +139,7 @@ void xeen_temple_prices_set(xeen_movement *m, const uint8_t *member, int blessed
     xeen_ds_write32(m, XEEN_DS_TEMPLE_UNCURSE_PRICE, 0);
     xeen_ds_write32(m, XEEN_DS_TEMPLE_ERADICATION_PRICE, 0);
     xeen_ds_write32(m, XEEN_DS_TEMPLE_RESURRECTION_PRICE, 0);
-    xeen_ds_write32(m, 0xf642, 0);
+    xeen_ds_write32(m, TEMPLE_HEAL_PRICE, 0);
     if (set) {
         for (k = 0; k < 5u; ++k) {
             xeen_write16(m, bases[k], set[k]);
@@ -174,11 +177,14 @@ void xeen_temple_prices_set(xeen_movement *m, const uint8_t *member, int blessed
     out->eradicated = erad;
     out->uncurse = curse;
     out->heal = heal + dead + erad;
-    xeen_ds_write32(m, 0xf642, out->heal);
+    xeen_ds_write32(m, TEMPLE_HEAL_PRICE, out->heal);
 }
-void xeen_temple_amount(char *out, unsigned long size, uint32_t value)
+void xeen_temple_amount(char *out, unsigned long size, uint32_t value, xeen_edition edition)
 {
-    if (value > 999u) {
+    /* the formatter's threshold: CD 2768C calls 2692E (cmp 3E7h), floppy 275BB calls 26817 (cmp 270Fh); the same
+     * high-word test, value / 1000 with "%uk" and "%u" otherwise in both */
+    const uint32_t full_max = edition == XEEN_EDITION_FLOPPY ? 9999u : 999u;
+    if (value > full_max) {
         (void)snprintf(out, size, "%uk", (unsigned)(uint16_t)(value / 1000u));
     } else {
         (void)snprintf(out, size, "%u", (unsigned)(uint16_t)value);

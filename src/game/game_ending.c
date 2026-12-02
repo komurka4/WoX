@@ -69,7 +69,8 @@ int ending_tail(xeen_game *g, uint16_t name_word, uint8_t *ds)
         return -1;
     }
     g->handoff_cfg = g->save_files->write &&
-                     g->save_files->write(g->save_files->user, "XEEN.CFG", ds + XEEN_DS_CONFIG, XEEN_CONFIG_BYTES);
+                     g->save_files->write(g->save_files->user, "XEEN.CFG", ds + XEEN_DS_CONFIG,
+                                          xeen_edition_config_write_bytes(g->edition)); /* Phase 362: CD 30, floppy 28 */
     if ((stop = save_game(g)) != 0) {
         g->ending_stop = stop;
         return -1;

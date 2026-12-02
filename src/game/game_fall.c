@@ -121,7 +121,7 @@ static xeen_status fall_return(xeen_game *g)
          * returns to their command tail. Original: 1733D: F5DF flipped, 1B503(1) with 8C85 = 1, 2E68D(SI, 972E,
          * 0); owner 4 (17264 from 17EFA) returns to 17EFD, 17F07. */
         m->ds[XEEN_DS_STEP_PARITY] ^= 1;
-        (void)surface_scene(g, 1, g->fall_caller == SURFACE_MOVEMENT ? SURFACE_MOVEMENT : g->fall_caller);
+        (void)surface_scene(g, 1, g->fall_caller);
         g->surface_damage = g->fall_damage;
         return XEEN_SERVICE_REQUIRED;
     }

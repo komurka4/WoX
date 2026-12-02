@@ -60,6 +60,11 @@ enum {
     K_WIZEYE_INDOOR,
     K_WIZEYE_OUTDOOR,
     K_WIZEYE_SKY,
+    K_DUPLICATE_LEARNING, /* Phase343 */
+    K_BROKENGEAR, /* Phase 341 */
+    K_PROTECTIONSKIP, /* Phase 363 */
+    K_QUESTNOTICES, /* Phase 393 */
+    K_POINTEROVERSCAN, /* Phase 403 */
     K_COUNT
 };
 /*
@@ -149,6 +154,11 @@ static const struct {
         [K_SAVEDIR] = CONFIG_AUTO_PATH("files", "save_dir", save_dir, save_dir_auto),
         [K_XEENCFG] = CONFIG_AUTO_PATH("files", "xeen_cfg_dir", xeen_cfg_dir, xeen_cfg_auto),
         [K_PLEASEWAIT] = CONFIG_SWITCH("addons", "please_wait_skip", addon_please_wait_skip),
+        [K_DUPLICATE_LEARNING] = CONFIG_SWITCH("addons", "prevent_duplicate_learning", addon_prevent_duplicate_learning),
+        [K_PROTECTIONSKIP] = CONFIG_SWITCH("addons", "protection_skip", addon_protection_skip),
+        [K_BROKENGEAR] = CONFIG_SWITCH("addons", "broken_gear_icons", addon_broken_gear_icons),
+        [K_QUESTNOTICES] = CONFIG_SWITCH("addons", "quest_award_notices", addon_quest_award_notices),
+        [K_POINTEROVERSCAN] = CONFIG_SWITCH("addons", "pointer_overscan", addon_pointer_overscan),
         [K_WIZEYE] = CONFIG_SWITCH("addons", "wizard_eye_plus", addon_wizard_eye_plus),
         [K_WIZEYE_INDOOR] = OWN_SETTING("addons", "wizard_eye_plus.indoor"),
         [K_WIZEYE_OUTDOOR] = OWN_SETTING("addons", "wizard_eye_plus.outdoor"),
@@ -240,18 +250,21 @@ static unsigned xeen_cfg_word(const uint8_t *cfg, size_t n, size_t at)
 /* 15EC9's table (XEEN.DAT): XEEN.CFG music 1..9 -> the driver; XEEN.EXE's 14b02 has the same order (Phase 308). */
 static const char *const music_drivers[9] = {"admus",  "blastmus", "promus",  "rolmus", "canmus",
                                              "specmus", "ibmmus",  "wavemus", "tapmus"};
-void xeen_music_resolve(const xeen_wox_config *c, const uint8_t *cfg, size_t n, xeen_music_resolution *out, char *why,
-                        size_t why_size)
+void xeen_music_resolve(const xeen_wox_config *c, xeen_edition edition, const uint8_t *cfg, size_t n,
+                        xeen_music_resolution *out, char *why, size_t why_size)
 {
     /* 15EC9: the driver (music_drivers) and its native system (ibmmus: none). */
     const char *const *drivers = music_drivers;
     static const xeen_music_system systems[9] = {XEEN_MUSIC_ADLIB, XEEN_MUSIC_SB,  XEEN_MUSIC_SBPRO,
                                                  XEEN_MUSIC_MT32,  XEEN_MUSIC_SC55, XEEN_MUSIC_PAS,
                                                  XEEN_MUSIC_OFF,   XEEN_MUSIC_WAVE, XEEN_MUSIC_TAP10};
+    /* the switch's cases: the CD's 15EC2 cmp bx, 8 (1..9); the floppy's 15EBD cmp bx, 7 (1..8, so 9 is the
+     * default nullmus: Phase 373, owner-approved after Phase 372) */
+    const unsigned cases = edition == XEEN_EDITION_FLOPPY ? 8u : 9u;
     memset(out, 0, sizeof *out);
     out->xeen_cfg_present = cfg != NULL;
     out->word = xeen_cfg_word(cfg, n, XEEN_CFG_MUSIC_WORD);
-    out->driver = out->word >= 1u && out->word <= 9u ? drivers[out->word - 1u] : "nullmus";
+    out->driver = out->word >= 1u && out->word <= cases ? drivers[out->word - 1u] : "nullmus";
     if (!c->music_auto) {
         out->system = c->system;
         if (why && why_size) {
@@ -260,7 +273,7 @@ void xeen_music_resolve(const xeen_wox_config *c, const uint8_t *cfg, size_t n, 
         return;
     }
     out->from_xeen_cfg = 1;
-    out->system = out->word >= 1u && out->word <= 9u ? systems[out->word - 1u] : XEEN_MUSIC_OFF;
+    out->system = out->word >= 1u && out->word <= cases ? systems[out->word - 1u] : XEEN_MUSIC_OFF;
     out->unsupported = out->word == 7u;
     if (!why || !why_size) {
         return;
@@ -631,7 +644,8 @@ static int placed(wox_parse *p, unsigned *seen, const char *name, const char *se
     }
     return 1;
 }
-/** Sets a ROM or CD-rip directory OUT (N bytes) from VALUE; empty or auto keeps the default. */
+/** Sets path setting NAME in OUT (N bytes), relative to the configuration directory; empty or auto keeps
+ * the default. The path may name a directory or a file. */
 static int set_directory(wox_parse *p, const char *name, const char *value, char *out, size_t n)
 {
     if (!*value || !strcmp(value, "auto")) {
@@ -1060,7 +1074,10 @@ const char *xeen_wox_config_default_text(void)
           "# Linux ALSA sequencer destination CLIENT:PORT (auto = default).\n"
           "midi_port = auto\n\n"
           "[files]\n"
-          "# The game's data directory (XEEN.CC, DARK.CC, the optional INTRO.CC).\n"
+          "# The game's data directory. Its sources, in this order: the original CDs'\n"
+          "# CUE/BIN images (one valid CD1 and one valid CD2: the archives and the CD\n"
+          "# audio come from them), else GAME1.GOG / GAME2.GOG, else the loose XEEN.CC,\n"
+          "# DARK.CC and the optional INTRO.CC.\n"
           "# auto = the current working directory; a relative path is relative to this\n"
           "# file's directory. The command line's --data-dir DIR overrides it.\n"
           "data_dir = auto\n"
@@ -1077,7 +1094,8 @@ const char *xeen_wox_config_default_text(void)
           "# ROM directories (auto = roms/mt32, roms/sc55 beside this file).\n"
           "mt32_roms_dir = auto\n"
           "sc55_roms_dir = auto\n"
-          "# CD voice rips xeen02.ogg .. xeen60.ogg (auto = music beside this file).\n"
+          "# CD voice rips xeen02.ogg .. xeen60.ogg (auto = music beside this file);\n"
+          "# not used while the data directory's CUE/BIN images supply the CD audio.\n"
           "cd_tracks_dir = auto\n\n"
           "[display]\n"
           "# on starts fullscreen; Alt+Enter still toggles. --fullscreen overrides.\n"
@@ -1127,8 +1145,8 @@ const char *xeen_wox_config_default_text(void)
           "# their cell (or under Wizard Eye).\n"
           "town_icons = off\n"
           "# character_details: in the character view, the stat popups explain what a\n"
-          "# value does; a click on a skill or a condition in its popup shows what it\n"
-          "# does in a window beside it.\n"
+          "# value does; a click, or Up/Down, on a skill or a condition in its popup\n"
+          "# shows what it does in a window beside it.\n"
           "character_details = off\n"
           "# spell_list_sort: a button (O) above the spell lists (Cast New, the guild)\n"
           "# switches a character's list between A-Z and grouped by type (kept per save\n"
@@ -1136,13 +1154,13 @@ const char *xeen_wox_config_default_text(void)
           "spell_list_sort = off\n"
           "# world_map: in the map (M), W or the World Map button shows the whole\n"
           "# world's surface on one screen (only what the map has seen); arrows or a\n"
-          "# drag pan it, the wheel or PgUp/PgDn zoom (100%, 50%, the whole world);\n"
-          "# Esc closes it.\n"
+          "# drag pan it; the - and + buttons, PgUp/PgDn, + and - or the wheel zoom\n"
+          "# (100%, 50%, the whole world); the Esc button or Esc closes it.\n"
           "world_map = off\n"
           "# quest_journal: in the Quests dialog (V), the quest items are numbered: a\n"
           "# number or a click shows a description of the item (Space closes it); with\n"
           "# world_map on as well, a quest's or a note's number or a click shows its\n"
-          "# place on the world map (Esc goes back).\n"
+          "# place on the world map (the Esc button or Esc goes back).\n"
           "quest_journal = off\n"
           "# please_wait_skip: the \"Please Wait...\" box the original shows while a map\n"
           "# loads (leaving a shop or a town, stairs, a map edge, Town Portal) is not shown.\n"
@@ -1161,10 +1179,31 @@ const char *xeen_wox_config_default_text(void)
           "wizard_eye_plus.indoor = black\n"
           "wizard_eye_plus.outdoor = black\n"
           "wizard_eye_plus.sky = black\n"
+          "# broken_gear_icons: red sword, armor and pendant icons at the portraits\n"
+          "# show any broken weapons, armor or accessories (carried or equipped).\n"
+          "broken_gear_icons = off\n"
+          "# quest_award_notices: a notice slides down into the 3D view for 4 seconds\n"
+          "# when a quest is given (\"New Quest\") or finished (\"Quest Complete\"), with\n"
+          "# the quest's short name, or when a title is received (\"The party received a\n"
+          "# title:\"); it waits until the event's windows have closed.\n"
+          "quest_award_notices = off\n"
+          "# Refuse teaching already known skills/spells before the learning fee.\n"
+          "prevent_duplicate_learning = off\n"
+          "# protection_skip (floppy edition only, NOT original): the manual-word copy\n"
+          "# protection (\"Please turn to page ...\") passes without asking: nothing is\n"
+          "# shown and nothing is typed; the game goes on as after a correct word (its\n"
+          "# answer table and random draw are kept). No effect on the CD edition.\n"
+          "protection_skip = off\n"
+          "# pointer_overscan: the mouse cursor may move past the right and bottom edges\n"
+          "# of the screen until one pixel of it is visible (and to the left and top\n"
+          "# edges). Clicks act as at the original's edge: only the drawn cursor moves.\n"
+          "# The window's cursor only: no effect with [display] authentic_cursor = on.\n"
+          "pointer_overscan = off\n"
           "# Also on the command line: --addon identify map_movement training_preview\n"
           "# damage_numbers damage_numbers.stack monster_difficulty\n"
           "# spell_short_description mouse_scroll town_icons character_details\n"
           "# spell_list_sort world_map quest_journal please_wait_skip wizard_eye_plus\n"
+          "# broken_gear_icons protection_skip quest_award_notices pointer_overscan\n"
           "# (adds to these).\n\n"
           "[bugfix]\n"
           "# Corrections of original game errors that are NOT original behavior (all off\n"

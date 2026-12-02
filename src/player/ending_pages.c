@@ -215,7 +215,8 @@ int ending_modal_play_aligned(Cinematic *cinematic, CC *intro, const char *const
     }
     frame = (frame + 1) % 32;
     snprintf(label, sizeof(label), "%s-initial", prefix);
-    if (!cine_retrace(cinematic) || !cine_present(cinematic, label, label)) {
+    /* Phase 386: 13E61's flips 2A7AE (cine_flip_retraced: in the World ending its first page is the run's first) */
+    if (!cine_flip_retraced(cinematic, label, label)) {
         goto done;
     }
     snprintf(label, sizeof(label), "%s-in", prefix);
@@ -243,7 +244,7 @@ int ending_modal_play_aligned(Cinematic *cinematic, CC *intro, const char *const
             }
             frame = (frame + 1) % 32;
             snprintf(label, sizeof(label), "%s-page-%u-%04u", prefix, page, serial++);
-            if (!cine_retrace(cinematic) || !cine_present(cinematic, label, label)) {
+            if (!cine_flip_retraced(cinematic, label, label)) {
                 goto done;
             }
             if (!cinematic->dump && serial == 1 && xeen_trace_enabled()) {
@@ -253,6 +254,17 @@ int ending_modal_play_aligned(Cinematic *cinematic, CC *intro, const char *const
             }
             if (!cine_wait_ticks(cinematic, 3, 0)) {
                 goto done;
+            }
+            if (cinematic->dump && cinematic->dump_key_read[0]) {
+                /* Phase 385 test control: the page key, taken by this poll (1EC72 at 140D9). */
+                int taken = cine_dump_page_key(cinematic);
+                if (taken < 0) {
+                    goto done;
+                }
+                if (taken) {
+                    break;
+                }
+                continue;
             }
             if (cinematic->dump) {
                 /* Catalogue mode records a complete animation cycle. Other headless

@@ -44,13 +44,31 @@ int window_push(xeen_movement *movement, uint8_t *ds, unsigned n)
     if (top > 40) {
         return -1;
     }
+    if (xeen_presentation_tracing_text_state() && !ds[XEEN_DS_WINDOW_FLAG(n)]) {
+        fprintf(stderr, "textopen %u\n", n); /* Evidence (Phase 380): a closed window opened */
+    }
     ds[XEEN_DS_WINDOW_FLAG(n)] = 1;
     xeen_write16(movement, XEEN_DS_WINDOW_DEPTH, top);
     ds[XEEN_DS_WINDOW_STACK + top] = (uint8_t)n;
     return 0;
 }
-/* Opens the bottom window (12: (0, 143), 320 x 56): the 56 rows it covers saved, then its frame drawn. Its closes
- * (bottom_close, the dispatcher's window close) restore them. Original: 1871B(12); 4F57B, 18765(12). */
+/* The text state an event window's frame leaves (the window was closed): the justification and font reset
+ * (text_frame_reset) and the write cursor homed to the inner corner of RECT (its border inside), whichever window's
+ * layout is current (the open precedes or follows the event's page_layout, which carries the cursor). The colour and
+ * background are kept. Original: 4F2A1's tail 4F556..4F567 (BE4 = BD8, BE6 = BDC from 4F1BE's bounds; C0C = C0D = 0;
+ * floppy 4E698..4E6A9). */
+static void event_frame_text_state(xeen_game *g, const uint16_t rect[4], uint16_t window)
+{
+    text_frame_reset(g);
+    if (g->layout_ready) {
+        g->layout.x = rect[0] + (int)xeen_window_border(window);
+        g->layout.y = rect[1] + (int)xeen_window_border(window);
+    }
+}
+/* Opens the bottom window (12: (0, 143), 320 x 56): the 56 rows it covers saved, then its frame drawn and the text
+ * state the frame leaves (event_frame_text_state: the window was closed). Its closes (bottom_close, the dispatcher's
+ * window close) restore them. Original: 1871B(12)'s 4F2A1 (its tail 4F556..4F567: the cursor at (8, 151), C0C = C0D =
+ * 0, BEA and BE8 kept); 4F57B, 18765(12). */
 static void bottom_open(xeen_game *g)
 {
     static const uint16_t rect[4] = {0, 143, 320, 56};
@@ -59,10 +77,16 @@ static void bottom_open(xeen_game *g)
         memcpy(g->bottom_saved + row * XEEN_PRESENT_WIDTH, p + (143u + row) * XEEN_PRESENT_WIDTH, XEEN_PRESENT_WIDTH);
     }
     (void)xeen_text_frame(p, XEEN_PRESENT_PIXELS, rect);
+    event_frame_text_state(g, rect, XEEN_WINDOW_BOTTOM);
+    if (xeen_presentation_tracing_text_state()) {
+        fprintf(stderr, "textopen 12\n"); /* Evidence (Phase 380): the window's 4F2A1 */
+    }
     g->bottom_active = 1;
 }
-/* Opens the view's dialogue window (11: (8, 8), 216 x 132) for operation 53: the covered pixels saved in the
- * dialogue window's buffer, then the frame. Original: 1871B(0Bh); closed by 4F57B(11). */
+/* Opens the view's dialogue window (11: (8, 8), 216 x 132) for operations 50 and 53: the covered pixels saved in the
+ * dialogue window's buffer, then the frame and the text state the frame leaves (event_frame_text_state: the window
+ * was closed). Original: 1871B(0Bh)'s 4F2A1 (the cursor at (16, 16), C0C = C0D = 0, BEA and BE8 kept); closed by
+ * 4F57B(11). */
 static void main_open(xeen_game *g)
 {
     static const uint16_t rect[4] = {8, 8, 216, 132};
@@ -71,11 +95,15 @@ static void main_open(xeen_game *g)
         memcpy(g->dialogue_window.saved + row * 216u, p + (8u + row) * XEEN_PRESENT_WIDTH + 8u, 216);
     }
     (void)xeen_text_frame(p, XEEN_PRESENT_PIXELS, rect);
+    event_frame_text_state(g, rect, XEEN_WINDOW_VIEW);
+    if (xeen_presentation_tracing_text_state()) {
+        fprintf(stderr, "textopen 11\n"); /* Evidence (Phase 380): the window's 4F2A1 */
+    }
     g->dialogue_window.active = 1;
 }
 /* Sets the text layout for WINDOW. The layout carries from one text to the next: a new window keeps the cursor,
- * justification, font and colours of the last text (only a text's \r homes it); the first text ever starts
- * fresh. Original: 4E38C's state. */
+ * justification, font and colours of the last text (a text's \r homes it, and so does the frame of a closed event
+ * window: event_frame_text_state); the first text ever starts fresh. Original: 4E38C's state. */
 void page_layout(xeen_game *g, const uint16_t window[4])
 {
     if (!g->layout_ready) {
@@ -90,9 +118,9 @@ void page_layout(xeen_game *g, const uint16_t window[4])
 /*
  * Writes the scene's interface text (the compass letter of a party with Direction Sense, "\v139\t116") in the
  * whole-screen window 0, through the same carried layout as every other text: its end state (row 139, centred, its
- * colour) is where the next text starts. A later text that does not home first (operation 50's "\3l\n" in the
- * dialogue window) therefore breaks its first page at once, as the original does. Drawn on the page when one is
- * available.
+ * colour) is where the next text starts unless a frame or a \r homes it (a closed event window's frame does:
+ * operation 50's "\3l\n" starts at the dialogue window's corner, as the original's 4F2A1 leaves it). Drawn on the
+ * page when one is available.
  * Original: 266F8's 4E38C in window 0 (4F1BE: no border, so the line is row 139); 2BEF9(6) with 8C52 clear.
  */
 void interface_text_cursor(xeen_game *g, const char *text)
@@ -108,6 +136,7 @@ void interface_text_cursor(xeen_game *g, const char *text)
     if (ready) {
         layout_carry(g, &l, 1);
     }
+    text_entry_trace(0, &g->layout, (const uint8_t *)text, strlen(text) + 1u);
     (void)xeen_text_layout_run(&g->layout, &g->text_window,
                                g->presentation && g->presentation->framebuffer &&
                                                g->presentation->framebuffer_size >= 64000u
@@ -316,6 +345,7 @@ static int window12_text(xeen_game *g, uint8_t *ds)
     static const uint16_t window[4] = {0, 143, 320, 56};
     page_layout(g, window);
     trace_event_text(12, ds + XEEN_DS_TEXT_BUFFER_2, 1000);
+    text_entry_trace(12, &g->layout, ds + XEEN_DS_TEXT_BUFFER_2, 1000);
     (void)xeen_text_layout_run(&g->layout, &g->text_window, g->presentation->framebuffer,
                                ds + XEEN_DS_TEXT_BUFFER_2, XEEN_TEXT_BUFFER_BYTES, 0);
     return xeen_presentation_update_window(g->presentation, XEEN_WINDOW_BOTTOM) == XEEN_OK ? 1 : -1;
@@ -485,6 +515,7 @@ static void page_continue(xeen_game *g, unsigned window, const uint16_t rect[4],
 {
     page_layout(g, rect);
     trace_event_text(window, home, size);
+    text_entry_trace(window, &g->layout, home, size);
     (void)xeen_text_layout_run(&g->layout, &g->text_window, g->presentation->framebuffer, home, size, 0);
     g->page_stage = PAGE_WRITE;
 }
@@ -511,6 +542,7 @@ int serve_map_text(xeen_game *g, const xeen_event_request *r, uint8_t *ds, size_
         if (g->page_stage == PAGE_WRITE) {
             size_t next;
             trace_event_text(11, text + g->page_next, length - g->page_next);
+            text_entry_trace(11, &g->layout, text + g->page_next, length - g->page_next);
             next = xeen_text_layout_run(&g->layout, &g->text_window, g->presentation->framebuffer,
                                         text, length, g->page_next);
             if (xeen_presentation_update_window(g->presentation, XEEN_WINDOW_VIEW) != XEEN_OK) {
@@ -583,6 +615,8 @@ int serve_paged_text(xeen_game *g, const xeen_event_request *r, uint8_t *ds, siz
         if (g->page_stage == PAGE_WRITE) {
             size_t next;
             trace_event_text(window, ds + XEEN_DS_TEXT_BUFFER_2 + g->page_next, (XEEN_TEXT_BUFFER_BYTES - g->page_next));
+            text_entry_trace(window, &g->layout, ds + XEEN_DS_TEXT_BUFFER_2 + g->page_next,
+                             XEEN_TEXT_BUFFER_BYTES - g->page_next);
             next = xeen_text_layout_run(&g->layout, &g->text_window, g->presentation->framebuffer,
                                         ds + XEEN_DS_TEXT_BUFFER_2, XEEN_TEXT_BUFFER_BYTES, g->page_next);
             if (xeen_presentation_update_window(g->presentation, (uint16_t)window) != XEEN_OK) {

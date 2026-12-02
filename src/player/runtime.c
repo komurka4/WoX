@@ -46,12 +46,16 @@ void cine_sync(Cinematic *cinematic)
 }
 
 /* Perform one clock read and advance music to the resulting time. Borrows the cinematic; site
- * is a reserved diagnostic tag currently ignored. Returns 1 on success, or 0 and marks
- * playback failed on clock overflow.
+ * names the original read instruction's routine (CD XEEN.EXE analysis address), listed in the
+ * dump's reads.csv (Phase 384). Returns 1 on success, or 0 and marks playback failed on clock
+ * overflow.
  */
 int cine_clock_read(Cinematic *cinematic, uint32_t site)
 {
-    (void)site;
+    if (cinematic->reads && cinematic->approximate) {
+        fprintf(cinematic->reads, "%" PRIu64 ",%x,%" PRIu64 "\n", cinematic->pc_clock.reads + 1u, site,
+                cinematic->presents);
+    }
     if (!cinematic->approximate) {
         cine_sync(cinematic);
         return 1;
@@ -241,6 +245,19 @@ int cine_open(Cinematic *cinematic, const char *dump)
             return 0;
         }
         fprintf(cinematic->times, "frame,pit_cycles,tick,seconds\n");
+        /* Phase 384: the read-site list (a labelled diagnostic of the dump mode only). */
+        if (snprintf(path, sizeof(path), "%s/reads.csv", dump) >= (int)sizeof(path) ||
+            (cinematic->reads = xeen_fopen(path, "wb")) == NULL) {
+            player_log("movie: cannot write the dump's reads.csv");
+            return 0;
+        }
+        fprintf(cinematic->reads, "read,site,presents\n");
+        if (snprintf(path, sizeof(path), "%s/requests.csv", dump) >= (int)sizeof(path) ||
+            (cinematic->requests = xeen_fopen(path, "wb")) == NULL) {
+            player_log("movie: cannot write the dump's requests.csv");
+            return 0;
+        }
+        fprintf(cinematic->requests, "request,value,pit_cycles\n");
     } else {
         cinematic->opened = 1;
         if (!platform_open()) {
@@ -309,6 +326,13 @@ int cine_close_services(Cinematic *cinematic)
     if (cinematic->coverage && fclose(cinematic->coverage)) {
         cinematic->result = XEEN_FAILED;
     }
+    if (cinematic->reads && fclose(cinematic->reads)) {
+        cinematic->result = XEEN_FAILED;
+    }
+    if (cinematic->requests && fclose(cinematic->requests)) {
+        cinematic->result = XEEN_FAILED;
+    }
+    cinematic->reads = cinematic->requests = NULL;
     cinematic->hashes = cinematic->coverage = NULL;
     cinematic->times = cinematic->events = NULL;
     return cinematic->result;
@@ -454,6 +478,25 @@ int cine_elapsed_before(Cinematic *cinematic, unsigned ticks)
     return cinematic->approximate ? (int16_t)(uint16_t)elapsed < (int)ticks : elapsed < ticks;
 }
 
+/* Phase 385 test control (dump mode, xeen_movie_services.dump_key_read): at an ending key page's
+ * poll, whether the next page key is pending (its read has happened). A key is taken through
+ * 272C8's new-key path, whose repeat-timer reset 2727C reads the clock (27280), as the Escape's
+ * (Phase 384). Returns 1 when a key was taken, 0 when none is pending yet, -1 on a failure (the
+ * keys given are used up, so the dump cannot hang: the movie fails). */
+int cine_dump_page_key(Cinematic *cinematic)
+{
+    unsigned next = cinematic->dump_key_next;
+    if (next >= 3 || !cinematic->dump_key_read[next]) {
+        cinematic->result = XEEN_FAILED;
+        return -1;
+    }
+    if (!cinematic->approximate || cinematic->pc_clock.reads < cinematic->dump_key_read[next]) {
+        return 0;
+    }
+    cinematic->dump_key_next++;
+    return cine_clock_read(cinematic, 0x27280) ? 1 : -1;
+}
+
 /* Poll live input and update the borrowed cinematic result on Escape or global abort. Returns
  * 1 to continue, including headless mode, or 0 to stop. Escape skips playback; global abort
  * marks failure and records the abort.
@@ -462,11 +505,27 @@ int cine_poll(Cinematic *cinematic)
 {
     int key;
     if (cinematic->dump) {
+        /* Phase 384 test control: Escape once the given modelled read has happened. */
+        if (cinematic->dump_escape_read && cinematic->approximate &&
+            cinematic->pc_clock.reads >= cinematic->dump_escape_read) {
+            cinematic->dump_escape_read = 0;
+            cinematic->result = XEEN_SKIPPED;
+            /* The key-get's repeat-timer reset (as below). */
+            cine_clock_read(cinematic, 0x27280);
+            return 0;
+        }
         return 1;
     }
     key = platform_escape();
     if (!key) {
         return 1;
+    }
+    /* Phase 384: the key poll 1EC72 takes the key through 272C8, whose new-key path resets its
+     * repeat timer (2727C: a clock read at 27280) before Escape is acted on. Other keys taken
+     * during a poll read the clock the same way in the original; they are not modelled (the
+     * native poll reports Escape and the abort only). */
+    if (key == 1 && cinematic->approximate) {
+        cine_clock_read(cinematic, 0x27280);
     }
     cinematic->result = key == 1 ? XEEN_SKIPPED : XEEN_FAILED;
     if (key != 1) {
@@ -933,6 +992,31 @@ int cine_present(Cinematic *cinematic, const char *file_stem, const char *csv_la
     return 1;
 }
 
+/* Phase 384: the original's page flip, 2A7AE with argument 0 -> 25FD7: the page variable (cs:0C1A;
+ * floppy cs:0C10) toggled by 4000h, the drawn page copied to it, then the retrace wait 25E2A
+ * (called at 26210) before the CRTC start. The variable starts at 4000h and the mode set leaves the
+ * CRTC start at 0, so the run's first flip copies into the displayed page: shown before its
+ * retrace. In approximate timing; the legacy diagnostic timing presents only. Returns 0 on failure.
+ */
+int cine_flip(Cinematic *cinematic, const char *file_stem, const char *csv_label)
+{
+    if (!cinematic->approximate || !cinematic->intro_waits) {
+        return cine_present(cinematic, file_stem, csv_label); /* the other endings: unchanged */
+    }
+    if (!cinematic->flips++) {
+        return cine_present(cinematic, file_stem, csv_label) && cine_retrace(cinematic);
+    }
+    return cine_retrace(cinematic) && cine_present(cinematic, file_stem, csv_label);
+}
+
+int cine_flip_retraced(Cinematic *cinematic, const char *file_stem, const char *csv_label)
+{
+    if (cinematic->approximate && cinematic->intro_waits) {
+        return cine_flip(cinematic, file_stem, csv_label);
+    }
+    return cine_retrace(cinematic) && cine_present(cinematic, file_stem, csv_label);
+}
+
 /* Present palette steps from the requested fade level through the endpoint, servicing retrace
  * between steps. Borrows and updates the cinematic; returns 0 for a zero increment or failed
  * present, otherwise 1. Updates the transient palette-present marker around each present.
@@ -1041,6 +1125,9 @@ void cine_music(Cinematic *cinematic, unsigned command)
 void cine_music_load(Cinematic *cinematic, CC *archive, const char *name)
 {
     Blob b = {0};
+    if (cinematic->requests) { /* Phase 384: listed in the dump for the audio comparison */
+        fprintf(cinematic->requests, "song,%s,%" PRIu64 "\n", name, cinematic->now);
+    }
     if (!cinematic->dump && cinematic->audio && cinematic->audio->song && cc_read(archive, name, &b)) {
         cinematic->audio->song(cinematic->audio->context, b.data, b.size);
         free(b.data);
@@ -1050,6 +1137,9 @@ void cine_music_load(Cinematic *cinematic, CC *archive, const char *name)
 /* Entry 6 with a control word: 0 stop, 1 restart, 2..FFh a fade. */
 void cine_music_control(Cinematic *cinematic, unsigned control)
 {
+    if (cinematic->requests) { /* Phase 385: listed in the dump for the audio comparison */
+        fprintf(cinematic->requests, "control,%u,%" PRIu64 "\n", control, cinematic->now);
+    }
     if (!cinematic->dump && cinematic->audio && cinematic->audio->music) {
         cinematic->audio->music(cinematic->audio->context, control);
     }
@@ -1057,11 +1147,17 @@ void cine_music_control(Cinematic *cinematic, unsigned control)
 
 /* Poll entry 6's fade word (FFE0h) until zero, once per music-service interval (1cee4, 1e9ad).
  * No music driver: never fading. Ignores ordinary keys and Escape; returns 0 on the global
- * abort or a failed wait, otherwise 1. */
+ * abort or a failed wait, otherwise 1. Phase 386: each query (1EE18 with FFE0h: 1CEE6, 1E9AF) is
+ * listed in the dump's requests (a dump makes the one query a null device answers with 0). */
 int cine_music_wait_fade(Cinematic *cinematic)
 {
-    while (!cinematic->dump && cinematic->music_fading &&
-           cinematic->music_fading(cinematic->music_user)) {
+    for (;;) {
+        if (cinematic->requests) {
+            fprintf(cinematic->requests, "control,%u,%" PRIu64 "\n", 0xffe0u, cinematic->now);
+        }
+        if (cinematic->dump || !cinematic->music_fading || !cinematic->music_fading(cinematic->music_user)) {
+            break;
+        }
         if (platform_pending_key() == 2) {
             cinematic->aborted = 1;
             cinematic->result = XEEN_FAILED;
@@ -1077,6 +1173,9 @@ int cine_music_wait_fade(Cinematic *cinematic)
 /* Entry 6 with 100h: the song volume (CC7). */
 void cine_music_volume(Cinematic *cinematic, unsigned volume)
 {
+    if (cinematic->requests) { /* Phase 384: listed in the dump for the audio comparison */
+        fprintf(cinematic->requests, "volume,%u,%" PRIu64 "\n", volume, cinematic->now);
+    }
     if (!cinematic->dump && cinematic->audio && cinematic->audio->volume) {
         cinematic->audio->volume(cinematic->audio->context, volume);
     }
@@ -1084,12 +1183,15 @@ void cine_music_volume(Cinematic *cinematic, unsigned volume)
 
 /* 1A515..1A544: DS 4298 (the configuration's byte 26) = 1 (a word write: byte 27 = 0), then the
  * 30 bytes from DS 427E (the 29 read, 1ef7f, and DS 429B, 0 in the initialized data and written
- * by no instruction) to xeen.cfg through the host. The original does not test the result. */
+ * by no instruction) to xeen.cfg through the host. The original does not test the result.
+ * Phase 384: the floppy's latch 1A408 writes word DS 3E82h = 1, then 1Ch bytes from DS 3E68h (the
+ * 28 read by 142FC). */
 void darkside_intro_write_cfg(Cinematic *cinematic)
 {
     cinematic->cfg[26] = 1;
     cinematic->cfg[27] = 0;
     if (cinematic->write_cfg) {
-        cinematic->cfg_written = cinematic->write_cfg(cinematic->cfg_user, cinematic->cfg, 30);
+        cinematic->cfg_written =
+            cinematic->write_cfg(cinematic->cfg_user, cinematic->cfg, cinematic->floppy ? 28u : 30u);
     }
 }

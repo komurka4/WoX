@@ -30,10 +30,25 @@
  *   - Zoom: 100% (the original's 10 x 8 cell, default), 50% (5 x 4) and the
  *     whole world (288 x 160); reduced images take each block's mean colour,
  *     mapped to the nearest mm4.pal entry. Mouse wheel (zoom at the
- *     pointer), PgUp/PgDn, + (or =) and -.
+ *     pointer), PgUp/PgDn, + (or =) and -, and the - and + buttons. Zooming
+ *     out by a key or the - button keeps the viewport's centre; zooming in by
+ *     a key or the + button puts the party's arrow in the centre when the map
+ *     shows it, as near as the image's edges allow (owner, 2026-12-01),
+ *     otherwise keeps the viewport's centre.
  *   - Pan: the arrow keys (4 cells at 100%) and a mouse drag.
- *   - Esc closes the world map and the M map at once (owner decision), as
- *     the original's Esc closes the M map.
+ *   - Esc, or the Esc button, closes the world map and the M map at once
+ *     (owner decision), as the original's Esc closes the M map.
+ *   - Phase 396 (owner, 2026-12-01: the world map usable with the mouse
+ *     alone): three buttons at the right of the title row, in add-on
+ *     spell_list_sort's style (drawn by this module): - at (250, 8), + at
+ *     (266, 8), both 14 x 10, Esc at (282, 8), 28 x 10. Raised: 193 on the
+ *     top and left edges, 167 on the bottom and right, fill 196, the label in
+ *     the reduced font with its 189 pixels in 187; pressed: the edge colours
+ *     swapped; disabled (+ at 100%, - at the whole world): the label in 167.
+ *     A click on an enabled button shows it pressed for one pass (the owner's
+ *     next answer, as the World Map button), then acts as its key (- PgDn,
+ *     + PgUp; Esc as Esc); a click on a
+ *     disabled one does nothing. A click on a button never starts a drag.
  *
  * Host-only: the M map's modal runs unchanged (its passes, its 1B503 scene,
  * its timer and blink); the add-on takes the answers listed above at the
@@ -108,8 +123,10 @@ int xeen_world_map_open_world(int owner, int world, const xeen_archive *state,
 int xeen_world_map_owner(void);
 /* An answer of the owner's poll while the world map is open: KEY (0:
  * none), the sampled pointer, CLICK this answer was a click, HELD a button
- * is still down. Returns 2 for Esc (the world map closed: the M map closes
- * too, the Quests dialog stays), otherwise 1 (stay open). */
+ * is still down. A button pressed by the previous answer acts first; a
+ * click on an enabled button presses it (it acts at the next answer).
+ * Returns 2 for Esc or the Esc button (the world map closed: the M map
+ * closes too, the Quests dialog stays), otherwise 1 (stay open). */
 int xeen_world_map_input(uint16_t key, uint16_t px, uint16_t py, int click, int held);
 /* The page to show instead of PAGE: PAGE itself while nothing is shown,
  * otherwise a copy with the button, or the world map screen (from the M map

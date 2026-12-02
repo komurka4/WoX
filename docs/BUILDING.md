@@ -42,7 +42,10 @@ To keep the data outside the source tree, generate it into another directory and
 a C compiler), unpacks the PKLITE-compressed `XEEN.DAT` and refuses any result other than the exact expected file.
 An already unpacked `XEEN.DAT` is copied unchanged. deark is not part of WoX or its packages. **GOG.com:** pass
 `WORLD\XEEN.DAT` from the installation folder; it is converted without deark (`tools/data/gog_xeen_dat.py`, see
-[src/data/README.md](../src/data/README.md#the-packed-xeendat)).
+[src/data/README.md](../src/data/README.md#the-packed-xeendat)). **Floppy edition:** its `XEEN.DAT` (also the one in
+a GOG.com installation's main folder) is not an input and is refused: the floppy edition's few differing texts and
+tables are part of the source ([src/data_floppy](../src/data_floppy/README.md)), and the program built from the CD
+edition's data plays both editions.
 
 ## 3. Third-party sources
 
@@ -90,11 +93,12 @@ tools/release/make_release.py --only linux     # one platform
 Output in `build/release/` (`--out DIR`), named after `WOX_VERSION` in `versions.cmake`:
 
 ```
-wox-1.0.0-windows-x64.zip  /  wox-1.0.0-linux-x64.tar.gz   (no enclosing folder: unpack into the folder you want)
+wox-1.1.0-windows-x64.zip  /  wox-1.1.0-linux-x64.tar.gz   (no enclosing folder: unpack into the folder you want)
   wox, setup and their libraries            (exactly the package's programs)
-  extras/README.md, extras/docs/            user documentation
+  extras/README.md, extras/CHANGELOG.md     the README and the changes of each version
+  extras/docs/                              user documentation
   extras/licenses/                          LICENSE, THIRD_PARTY_NOTICES.md, third-party licence texts
-  extras/source/wox-1.0.0-src.tar.gz        the complete source of this version
+  extras/source/wox-1.1.0-src.tar.gz        the complete source of this version
   extras/source/third-party/*.tar.gz        SDL 2.30.11, Munt 2.8.3, ymfm, Nuked-SC55 as used (pins re-checked)
   extras/source/SOURCE.txt                  what these are and how to rebuild
 ```

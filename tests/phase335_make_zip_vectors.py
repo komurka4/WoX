@@ -75,6 +75,35 @@ def bad_nlen_stream():
 mt32_nlen = raw_member_zip("MT32_CONTROL.ROM", bad_nlen_stream(), 3, zlib.crc32(b"abc"))
 
 
+def oversubscribed_stream():
+    """Phase 344: a final dynamic block whose code-length code is over-subscribed (three codes of length 1: symbols 0,
+    2 and 18). Read without that check, it decodes symbols 0 and 2 (bit 0, 1) and the block inflates to b"abc": the
+    258 lengths give 'a', 'b', 'c' and 256 two-bit codes (00, 01, 10, 11) and the one distance code length 0."""
+    bits = []
+    def num(v, n):  # header fields go least significant bit first
+        bits.extend((v >> i) & 1 for i in range(n))
+    def put(code, length):  # Huffman codes go most significant bit first
+        bits.extend((code >> (length - 1 - i)) & 1 for i in range(length))
+    num(1, 1); num(2, 2)              # BFINAL, BTYPE 10
+    num(0, 5); num(0, 5); num(12, 4)  # HLIT 257, HDIST 1, HCLEN 16 (the order up to symbol 2)
+    order = (16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2)
+    for sym in order:
+        num(1 if sym in (0, 2, 18) else 0, 3)
+    for i in range(258):
+        put(1 if i in (97, 98, 99, 256) else 0, 1)
+    for code in (0b00, 0b01, 0b10, 0b11):  # 'a', 'b', 'c', end of block
+        put(code, 2)
+    out = bytearray((len(bits) + 7) // 8)
+    for i, b in enumerate(bits):
+        out[i // 8] |= b << (i % 8)
+    return bytes(out)
+
+
+# Phase 344: the right size and CRC-32, so only the over-subscription check refuses it as damaged (without the check
+# it inflates and fails later, on the member count).
+mt32_oversubscribed = raw_member_zip("MT32_CONTROL.ROM", oversubscribed_stream(), 3, zlib.crc32(b"abc"))
+
+
 def types(zbytes):
     out = []
     with zipfile.ZipFile(io.BytesIO(zbytes)) as z:
@@ -93,5 +122,5 @@ def c_array(name, data):
 if __name__ == "__main__":
     print(types(sc55), types(mt32), len(sc55), len(mt32), file=sys.stderr)
     for name, data in (("sc55_zip", sc55), ("mt32_zip", mt32), ("mt32_one_zip", mt32_one), ("mt32_far_zip", mt32_far),
-                       ("mt32_nlen_zip", mt32_nlen)):
+                       ("mt32_nlen_zip", mt32_nlen), ("mt32_oversubscribed_zip", mt32_oversubscribed)):
         print(c_array(name, data))

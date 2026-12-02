@@ -58,6 +58,7 @@ struct xeen_audio_engine {
      * given to the driver's init. */
     int sbpro_family;
     unsigned config_8d4c;
+    unsigned music_init_bx; /* Phase 374: the options' music_init_bx, given to every driver init */
     XeenSynth *synth;
     xeen_audio_sc55_boot *sc55_boot; /* Phase 290: borrowed from the options during the open only */
     SynthStream *stream;
@@ -77,6 +78,7 @@ struct xeen_audio_engine {
     /* The CD channel. The worker (offline: render) owns the stream
      * and fills the ring; the callback consumes it under the device lock. */
     char cd_dir[1024], cd_error[1200];
+    const struct host_cue_sheet *cd_discs[2]; /* Phase 398: the CUE/BIN discs (both, or neither) */
     CdStream *cd;
     int16_t cd_ring[2u * CD_RING];
     unsigned cd_read, cd_fill, cd_rate, cd_phase, cd_percent;
@@ -378,7 +380,9 @@ static void cd_play(xeen_audio_engine *e, unsigned disc, unsigned track, int32_t
     CdStream *s;
     cd_reset(e);
     ++e->stats.cd_plays;
-    if (!(s = cd_stream_open(e->cd_dir, disc, track, from, to, why, sizeof why))) {
+    s = e->cd_discs[0] ? cd_stream_open_image(e->cd_discs[disc < 2u ? disc : 1u], disc, track, from, to, why, sizeof why)
+                       : cd_stream_open(e->cd_dir, disc, track, from, to, why, sizeof why);
+    if (!s) {
         cd_fail(e, why);
         return;
     }
@@ -507,7 +511,7 @@ static void apply_command(xeen_audio_engine *e, command *c)
             if (e->music) {
                 music_close(e->music, pit);
                 e->music = music_open_driver(&e->intro_drivers, xeen_music_system_driver(e->config.system),
-                                             e->config_8d4c, emit, e, pit);
+                                             e->config_8d4c, e->music_init_bx, emit, e, pit);
                 if (!e->music) {
                     snprintf(e->music_error, sizeof e->music_error, "the music driver did not restart");
                 }
@@ -848,7 +852,8 @@ static int open_music(xeen_audio_engine *e)
     e->sbpro_family = c->system == XEEN_MUSIC_SBPRO || c->system == XEEN_MUSIC_ADLIB || c->system == XEEN_MUSIC_SB ||
                       c->system == XEEN_MUSIC_PAS;
     if (e->intro_drivers.archive) {
-        e->music = music_open_driver(&e->intro_drivers, driver, e->config_8d4c, emit, e, now_pit(e));
+        e->music = music_open_driver(&e->intro_drivers, driver, e->config_8d4c, e->music_init_bx, emit, e,
+                                     now_pit(e));
     }
     if (!e->music) {
         snprintf(e->music_error, sizeof e->music_error, "INTRO.CC %s driver missing or of an unknown build", driver);
@@ -880,12 +885,15 @@ static void close_music(xeen_audio_engine *e)
 /**
  * Takes the CD rips' directory DIR (the options' cd_dir) into E, or records in E's CD error why the CD voice is
  * unavailable: no directory configured; a path too long for the engine, or one that is not a directory (both also
- * reported in D).
+ * reported in D). Phase 398: nothing to take when the CUE/BIN images supply the CD audio (E's cd_discs set).
  */
 static void open_cd_dir(xeen_audio_engine *e, const char *dir, char *d, size_t n)
 {
     struct stat st;
     char t[1200];
+    if (e->cd_discs[0]) {
+        return; /* Phase 398: the CUE/BIN images supply the CD audio; the rips' directory is not consulted (Q3) */
+    }
     if (!dir || !*dir) {
         snprintf(e->cd_error, sizeof e->cd_error, "CD tracks unavailable (no directory; [files] cd_tracks_dir)");
         return;
@@ -979,6 +987,7 @@ xeen_audio_engine *xeen_audio_engine_open(const xeen_audio_engine_options *o, ch
     e->config_8d4c = o->xeen_cfg && o->xeen_cfg_size >= XEEN_CFG_WORD_8D4C + 2u
                              ? xeen_get_le16(o->xeen_cfg + XEEN_CFG_WORD_8D4C)
                              : 1u;
+    e->music_init_bx = o->music_init_bx;
     e->voc_trim = o->voc_trim;
     e->voc_rate = o->voc_rate_hz;
     e->voc_none = o->voc_none;
@@ -986,6 +995,10 @@ xeen_audio_engine *xeen_audio_engine_open(const xeen_audio_engine_options *o, ch
     e->voc_driver = o->voc_driver;
     e->cd_percent = o->config->cd_volume;
     e->cd_end = 1;
+    if (o->cd_discs[0] && o->cd_discs[1]) {
+        e->cd_discs[0] = o->cd_discs[0];
+        e->cd_discs[1] = o->cd_discs[1];
+    }
     open_cd_dir(e, o->cd_dir, d, n);
     if (e->mode == XEEN_AUDIO_REALTIME && !open_device(e, d, n)) {
         free(e);

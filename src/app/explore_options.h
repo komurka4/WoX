@@ -20,6 +20,8 @@
 typedef struct explore_options {
     const char *cloud_save, *dark_save; /* --cloud-save, --dark-save: the two worlds' saves (NULL:
                                                DIR/XEEN01.WOX, DIR/DARK01.WOX, set by the host) */
+    int default_saves;                  /* Phase 362: the host chose them (the floppy edition's are
+                                               DIR/XEEN01.SAV, DIR/DARK01.SAV) */
     const char *data_override;          /* --data-dir: the game data directory, over wox.cfg's */
     const char *dir;                    /* the game's DOS directory in effect: --data-dir, else
                                                wox.cfg [files] data_dir, else "." (set by the host) */

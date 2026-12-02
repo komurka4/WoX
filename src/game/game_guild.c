@@ -631,6 +631,10 @@ xeen_status guild_confirmed(xeen_game *g, int answer)
     if (!answer) {
         return panel_set(g, GUILD_POLL, GUILD_POLL_BOUNDARY);
     }
+    const char *duplicate = xeen_prevent_duplicate_learning_guild(ds, g->guild_record, g->guild_choice);
+    if (duplicate) {
+        return scroll0_open(g, MESSAGE_GUILD_PAYMENT, duplicate);
+    }
     if (!party_pay(g, g->guild_cost)) {
         return scroll0_open(g, MESSAGE_GUILD_PAYMENT, ds_text(g, XEEN_DS_TEXT_BUFFER));
     }

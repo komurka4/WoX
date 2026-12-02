@@ -145,7 +145,6 @@ uint32_t dialog_open(xeen_game *g)
  * Original: 2ADDB (199B7 and the 5E1F lines, 1871B(19h), the first draw); from 2B4AB. */
 uint32_t dialog_slots(xeen_game *g)
 {
-    xeen_movement *m = &g->movement;
     unsigned i;
     g->menu_redraw = 0;
     g->menu_selected = 0;
@@ -167,7 +166,7 @@ uint32_t dialog_slots(xeen_game *g)
         (void)snprintf(g->save_slots[i].line, sizeof g->save_slots[i].line, ds_text(g, XEEN_TEXT_DIALOG_SLOT_MARK),
                        g->save_slots[i].header.preference ? 'W' : 'A', (unsigned)g->save_slots[i].header.level);
     }
-    xeen_window_open(m, XEEN_WINDOW_VIEW_DIALOG);
+    window_open(g, XEEN_WINDOW_VIEW_DIALOG);
     if (!dialog_text(g)) {
         return DIALOG_STOP_TEXT;
     }
@@ -213,7 +212,7 @@ xeen_status menu_no_saves(xeen_game *g)
     g->scroll_mode = m->ds[XEEN_DS_UI_MODE];
     m->ds[XEEN_DS_UI_MODE] = 0xff;
     (void)snprintf(text, sizeof text, ds_text(g, XEEN_DS_MESSAGE_FORMAT), ds_text(g, XEEN_TEXT_NO_SAVED_GAMES));
-    xeen_window_open(m, XEEN_WINDOW_SCROLL);
+    window_open(g, XEEN_WINDOW_SCROLL);
     menu_window_text(g, XEEN_WINDOW_SCROLL, WINDOW_FRAMED, text);
     if (xeen_presentation_update_window(g->presentation, XEEN_WINDOW_SCROLL) != XEEN_OK) {
         return menu_stop(g, LOAD_STOP_NO_SAVES_FRAME);
@@ -270,14 +269,14 @@ xeen_status menu_party(xeen_game *g)
                                            roster, XEEN_ROSTER_BYTES, &rn) ||
         rn != XEEN_ROSTER_BYTES ||
         !xeen_archive_extract_state_member(&cur, ds_text(g, XEEN_TEXT_STATE_PARTY_FILE), party, sizeof party, &pn) ||
-        (pn != XEEN_DARK_PARTY_BYTES && pn != XEEN_CLOUDS_PARTY_BYTES)) {
+        (pn != xeen_edition_party_bytes(g->edition, 1) && pn != XEEN_CLOUDS_PARTY_BYTES)) {
         free(roster);
         return menu_stop(g, LOAD_STOP_PARTY_FILES);
     }
     memcpy(m->ds + XEEN_DS_GAME_NAME, name, sizeof name);
     /* maze.pty to ED8C, then 43DA5 copies the members ED8E.. from the roster. */
-    if (xeen_party_restore(roster, rn, party, pn, pn == XEEN_DARK_PARTY_BYTES, m->ds,
-                           sizeof m->ds) != XP_OK) {
+    if (xeen_party_restore_sized(roster, rn, party, pn, pn == xeen_edition_party_bytes(g->edition, 1),
+                                 xeen_edition_party_bytes(g->edition, 1), m->ds, sizeof m->ds) != XP_OK) {
         free(roster);
         return menu_stop(g, LOAD_STOP_PARTY_RESTORE);
     }

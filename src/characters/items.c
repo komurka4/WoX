@@ -813,25 +813,6 @@ static void attribute_text(const xeen_movement *m, uint8_t material, char *out, 
                    (int)(int8_t)m->ds[(uint16_t)(XEEN_DS_ATTRIBUTE_BY_MATERIAL + material)],
                    far_string(m, DS_ATTRIBUTE_NAMES, xeen_combat_attribute_category(material)));
 }
-/* 3C96E(row, record, category). [BP-50h] (28h bytes, cleared):
- * for classes 0..9 that 46E56(class, id, 1, category) allows (no message),
- * the first two letters of DS:286A[class] and a space; exactly 30 letters
- * (all ten) become "All". The seven other fields start as "None" (6CFD).
- * The id is byte 1 (misc: byte 0). By category (CS:15D5):
- * - weapon: min = 2250[id], max = 2250[id] x 2273[id]; a material 37..58
- *   adds 20EF[material] to both and makes the hit "%+d" of 20D9[material]
- *   (signed); the damage "%d to %d" (min below 1 shows 0); a material
- *   below 36 with 20D9 != 0 "%+d %s Damage" (2896[2A26D]), else a
- *   material above 58 "%+d %s" of 211B (signed) and 28AE[2A29D]; the
- *   state's low six bits "x3 vs %s" (2620);
- * - armor: a material below 36 with 20B4 != 0 "%+d %s" (the resistance,
- *   2896[the first of 50D2:0..4 >= material, at most 5]), else above 58
- *   the attribute; then the AC "%+d" of 2242[id] (+ 2105[material],
- *   signed, for 37..58);
- * - accessory: the resistance or the attribute as armor, no AC;
- * - misc: a power: the spell name DS:[F868 + 4 x 28D6[power]].
- * The text is DS:6D2D with classes, hit, damage, elemental damage,
- * resistance, AC, attribute, special power. */
 /* The classes field's room: ten classes' "Kn " (30 bytes), the terminator and spare. */
 enum { CLASSES_BYTES = 40 };
 /* The details text's eight fields, each "None" unless the item has it. */
@@ -913,6 +894,25 @@ static void protection_details(const xeen_movement *m, unsigned kind, unsigned i
         (void)snprintf(t->armor_class, sizeof t->armor_class, ds_string(m, DS_FORMAT_SIGNED), ac);
     }
 }
+/* 3C96E(row, record, category). [BP-50h] (28h bytes, cleared):
+ * for classes 0..9 that 46E56(class, id, 1, category) allows (no message),
+ * the first two letters of DS:286A[class] and a space; exactly 30 letters
+ * (all ten) become "All". The seven other fields start as "None" (6CFD).
+ * The id is byte 1 (misc: byte 0). By category (CS:15D5):
+ * - weapon: min = 2250[id], max = 2250[id] x 2273[id]; a material 37..58
+ *   adds 20EF[material] to both and makes the hit "%+d" of 20D9[material]
+ *   (signed); the damage "%d to %d" (min below 1 shows 0); a material
+ *   below 36 with 20D9 != 0 "%+d %s Damage" (2896[2A26D]), else a
+ *   material above 58 "%+d %s" of 211B (signed) and 28AE[2A29D]; the
+ *   state's low six bits "x3 vs %s" (2620);
+ * - armor: a material below 36 with 20B4 != 0 "%+d %s" (the resistance,
+ *   2896[the first of 50D2:0..4 >= material, at most 5]), else above 58
+ *   the attribute; then the AC "%+d" of 2242[id] (+ 2105[material],
+ *   signed, for 37..58);
+ * - accessory: the resistance or the attribute as armor, no AC;
+ * - misc: a power: the spell name DS:[F868 + 4 x 28D6[power]].
+ * The text is DS:6D2D with classes, hit, damage, elemental damage,
+ * resistance, AC, attribute, special power. */
 int xeen_item_details(const xeen_movement *m, uint16_t record, unsigned row, unsigned category,
                       const char *spell, char *out, size_t n)
 {
@@ -925,13 +925,10 @@ int xeen_item_details(const xeen_movement *m, uint16_t record, unsigned row, uns
     detail_texts t;
     int written;
     class_initials(m, id, category, t.classes);
-    strcpy(t.hit, ds_string(m, DS_TEXT_NONE));
-    strcpy(t.damage, ds_string(m, DS_TEXT_NONE));
-    strcpy(t.element, ds_string(m, DS_TEXT_NONE));
-    strcpy(t.resistance, ds_string(m, DS_TEXT_NONE));
-    strcpy(t.armor_class, ds_string(m, DS_TEXT_NONE));
-    strcpy(t.attribute, ds_string(m, DS_TEXT_NONE));
-    strcpy(t.power, ds_string(m, DS_TEXT_NONE));
+    char *defaults[] = {t.hit, t.damage, t.element, t.resistance, t.armor_class, t.attribute, t.power};
+    for (size_t i = 0; i < sizeof defaults / sizeof defaults[0]; ++i) {
+        strcpy(defaults[i], ds_string(m, DS_TEXT_NONE));
+    }
     if (kind == XEEN_ITEMS_WEAPONS) {
         weapon_details(m, item, id, &t);
     } else if (kind != XEEN_ITEMS_MISC) {

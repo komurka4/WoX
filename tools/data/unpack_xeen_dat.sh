@@ -3,7 +3,9 @@
 #
 # CD-ROM release: XEEN.DAT (on the CD: GAME\XEEN.DAT) is compressed with PKLITE and is unpacked here.
 # GOG.com release: use WORLD\XEEN.DAT from the installation folder (not the XEEN.DAT beside the .GOG images, which is
-# a different build without the CD-ROM features); it is converted by tools/data/gog_xeen_dat.py (no download needed).
+# the floppy edition's program); it is converted by tools/data/gog_xeen_dat.py (no download needed).
+# The floppy edition's XEEN.DAT is not an input: building always needs the CD edition's program, and the floppy
+# edition's own data is part of the source (src/data_floppy).
 #
 # Uses deark 1.7.3 (Jason Summers, MIT licence, https://github.com/jsummers/deark), downloaded as the release archive
 # (SHA-256 checked) and built in DEPS/deark-1.7.3 the first time. deark is only a build-time tool: it is not part of
@@ -37,8 +39,9 @@ case "$in_sha" in
   "$GOG_WORLD_SHA")
     exec python3 -B "$ROOT/tools/data/gog_xeen_dat.py" "$IN" "$OUT" ;;
   "$GOG_ROOT_SHA")
-    echo "$IN is the GOG.com release's other XEEN.DAT, a different build (without the CD-ROM features) that WoX cannot use." >&2
-    echo "Use WORLD\\XEEN.DAT from the same installation folder instead." >&2
+    echo "$IN is the floppy edition's XEEN.DAT (also the one in the GOG.com installation's main folder)." >&2
+    echo "Building needs the CD edition's program: the CD's GAME\\XEEN.DAT, or WORLD\\XEEN.DAT of a GOG.com installation." >&2
+    echo "The floppy edition's data is already part of the source (src/data_floppy); the built game plays both editions." >&2
     exit 1 ;;
 esac
 

@@ -232,7 +232,7 @@ static int who_will_open(xeen_game *g, uint8_t *ds)
     if (!window_close_restore(g, XEEN_WINDOW_EVENT_TEXT) || !window_close_restore(g, XEEN_WINDOW_BOTTOM)) {
         return -1;
     }
-    xeen_window_open(&g->movement, XEEN_WINDOW_WHO_WILL);
+    window_open(g, XEEN_WINDOW_WHO_WILL);
     if (!hed_faces(g)) {
         return -1;
     }
@@ -251,8 +251,10 @@ static int who_will_tail(xeen_game *g, uint8_t *ds, uint16_t ax)
     }
     xeen_window_close(&g->movement, XEEN_WINDOW_WHO_WILL);
     xeen_native_audio_cd_stop(&g->audio); /* 2FC2C: 483B4 */
+    const uint16_t *window36 = xeen_presentation_window_rect(g->presentation, XEEN_WINDOW_WHO_WILL);
     for (unsigned row = 0; row < 80u; ++row) {
-        memcpy(g->presentation->framebuffer + (93u + row) * XEEN_PRESENT_WIDTH + 225u, g->who_saved + row * 94u, 94);
+        memcpy(g->presentation->framebuffer + (window36[1] + row) * XEEN_PRESENT_WIDTH + window36[0],
+               g->who_saved + row * 94u, 94);
     }
     if (xeen_presentation_update_window(g->presentation, XEEN_WINDOW_WHO_WILL) != XEEN_OK) {
         return -1;
@@ -293,8 +295,9 @@ int serve_who_will_prompt(xeen_game *g, const xeen_event_request *r, uint8_t *ds
     {
         int written =
                 snprintf((char *)ds + XEEN_DS_TEXT_BUFFER, XEEN_TEXT_BUFFER_BYTES,
-                         "\n\r\003c%s\n\nWho will\n%s?\n\v055F1 - F%u",
-                         (char *)title, verb, (unsigned)ds[XEEN_DS_PARTY_COUNT]);
+                         g->edition == XEEN_EDITION_FLOPPY ? ds_text(g, XEEN_TEXT_WHO_WILL_FORMAT)
+                                                          : "\n\r\003c%s\n\nWho will\n%s?\n\v055F1 - F%d",
+                         (char *)title, verb, (int)ds[XEEN_DS_PARTY_COUNT]);
         if (written < 0 || written >= (int)XEEN_TEXT_BUFFER_BYTES) {
             return -1;
         }

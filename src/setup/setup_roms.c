@@ -225,6 +225,14 @@ static int fixed(inflater *z)
     }
     return codes(z, &lit, &dist);
 }
+/**
+ * A dynamic block (RFC 1951 3.2.7). Its header: HLIT (5 bits, 257 + HLIT literal/length codes, at most 286), HDIST
+ * (5 bits, 1 + HDIST distance codes, at most 30) and HCLEN (4 bits, 4 + HCLEN code-length codes), then HCLEN + 4
+ * three-bit lengths of the code-length code in ORDER's symbol order. LIT holds that code-length code first; with it
+ * the HLIT + HDIST code lengths are read: a symbol 0..15 is a length; 16 repeats the previous length 3..6 times
+ * (2 extra bits); 17 writes 3..10 zeros (3 bits) and 18 writes 11..138 zeros (7 bits). A repeat may not run past the
+ * last length nor 16 come first. The end-of-block symbol 256 must have a code. 0 on any violation.
+ */
 static int dynamic(inflater *z)
 {
     static const unsigned char order[19] = {16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15};

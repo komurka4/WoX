@@ -50,6 +50,8 @@ src/
   bugfix/            owner-approved bug-fix family (off by default)
   data/              the program data, generated locally from the user's XEEN.DAT (data/README.md) and
                      turned into C at build time
+  data_floppy/       the floppy edition's differing texts and tables (committed; data_floppy/README.md), turned
+                     into C at build time and installed in the CD slots with floppy game files
   test_support/      Phase 284: the engine functions only the tests call, one file per module they came from
                      (<module>_test_support.c), built into the xeen_test_support library: every test program
                      links it, the game (wox) and the console (xeen_native) do not. Their declarations

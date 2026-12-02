@@ -1,10 +1,6 @@
 #include "xeen/events.h"
+#include "xeen/byte_order.h"
 #include <string.h>
-/** Interprets a byte as the original's signed value (CBW). */
-static int16_t signed_byte(uint8_t b)
-{
-    return (int16_t)(b < 128u ? (int)b : (int)b - 256);
-}
 xeen_event_status xeen_events_decode(const uint8_t *records, size_t size, const uint8_t *texts,
                                      size_t text_size, xeen_event_index *out)
 {
@@ -31,9 +27,9 @@ xeen_event_status xeen_events_decode(const uint8_t *records, size_t size, const 
             return XE_CAPACITY;
         }
         r = &next.records[next.record_count++];
-        r->field1 = signed_byte(records[offset + 1u]);
-        r->field2 = signed_byte(records[offset + 2u]);
-        r->field3 = signed_byte(records[offset + 3u]);
+        r->field1 = xeen_sign8(records[offset + 1u]);
+        r->field2 = xeen_sign8(records[offset + 2u]);
+        r->field3 = xeen_sign8(records[offset + 3u]);
         r->field4 = records[offset + 4u];
         r->offset = (uint16_t)offset;
         offset += length + 1u;

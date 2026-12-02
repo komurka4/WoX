@@ -188,7 +188,7 @@ uint16_t xeen_input_translate_key(xeen_native_key key, uint8_t modifiers)
     if (((unsigned)key & XKEY_CTRL) && command >= 0x40u) {
         command -= 0x40u;
     }
-    return (uint16_t)(command | ((uint16_t)modifiers << 8));
+    return (uint16_t)(command | (unsigned)((uint16_t)modifiers << 8));
 }
 /** Initializes an empty input queue. */
 void xeen_input_queue_init(xeen_input_queue *q)
@@ -390,10 +390,9 @@ static xeen_status load_pending_music(xeen_input_poll *p, xeen_movement *m,
     p->pending_music = 0;
     return XEEN_OK;
 }
-/* The installed gameplay button tables point into logical DS. Arbitrary far
- * UI tables (modal screens) require another owner and stop explicitly.
- * or into the installed frame image (xeen_input_poll_frame); a
- * table is then read as the frame's bytes (tb/tw), bounded by the frame. */
+/* A far table resolved by table_of: the installed gameplay button tables point into logical DS or into the installed
+ * frame image (xeen_input_poll_frame); table_byte/table_word read BYTES from BASE, bounded by LIMIT. Arbitrary far UI
+ * tables (modal screens) require another owner and stop explicitly. */
 typedef struct {
     const uint8_t *bytes;
     uint32_t base, limit;
@@ -687,6 +686,10 @@ static xeen_status key_buttons(xeen_input_poll *p, xeen_movement *m, xeen_presen
 /* The 18E34 far tables (not DS): the five combat monster columns' x
  * (57AB0) and widths (57AC0), image bytes 72,8,161,116,26 / 88,62,62,88,88. */
 static const uint8_t monster_x[5] = {72, 8, 161, 116, 26}, monster_w[5] = {88, 62, 62, 88, 88};
+/* The command a click on combat monster column n (0..4) answers: 0Eh + n, so 0Eh..12h (18E66 in the hit test 18C0C:
+ * `mov ax, si; add ax, 0Eh`). The combat command loop's key table (21 keys at 3667:2F7D) holds none of them, so
+ * there they take its unrecognised-key path (3934F); no static compare of F5FE with them was found (Phase 345). */
+#define MONSTER_COLUMN_COMMAND_BASE 0x0eu
 /** Sets *I to the first of add-on buttons B containing (X, Y) and returns 1; 0 when none does. */
 static int poll_button_at(const xeen_poll_buttons *b, int x, int y, unsigned *i)
 {
@@ -789,10 +792,10 @@ static xeen_status addon_click(const xeen_poll_buttons *b, unsigned i, const xee
  * 1. with the portrait clicks on (98D6), a party member's portrait: F1 + the member;
  * 2. an add-on button (owner-approved, not original): the extra set beside the tables, then the native set, which
  *    replaces the tables (no further test);
- * 3. with the default tables installed (98AC = DS:1BC4), command 1 wherever the click is;
+ * 3. with the empty set installed (98AC = DS:1BC4, EMPTY_BUTTON_X), command 1 wherever the click is;
  * 4. a live button: its key; an enabled one is first pressed, the queued clicks drained and released (feedback,
  *    which can stop the poll), a disabled one gives its key without feedback;
- * 5. in combat (9A1C 2), a monster column: 0Eh + the column.
+ * 5. in combat (9A1C 2), a monster column: MONSTER_COLUMN_COMMAND_BASE (0Eh) + the column.
  * Stops: the live tables unreadable (18C6B), a row unreadable or its key past the key table (18BFE), and the
  * feedback's own stops.
  * Original: 18C0C.
@@ -827,7 +830,7 @@ static xeen_status clicked_control(xeen_input_poll *p, xeen_movement *m,
         return addon_click(p->addon_buttons, i, provider, present, m, key, r);
     }
     if (xeen_read16(m, XEEN_DS_BUTTON_X_TABLE + 2u) == p->ds_segment &&
-        xeen_read16(m, XEEN_DS_BUTTON_X_TABLE) == 0x1bc4u) {
+        xeen_read16(m, XEEN_DS_BUTTON_X_TABLE) == XEEN_DS_EMPTY_BUTTON_X) {
         *key = 1;
         return XEEN_OK;
     }
@@ -856,7 +859,7 @@ static xeen_status clicked_control(xeen_input_poll *p, xeen_movement *m,
             break;
     }
     if (m->ds[XEEN_DS_UI_MODE] == XEEN_UI_MODE_COMBAT && monster_column_at(m, mouse_x, mouse_y, &i)) {
-        *key = (uint16_t)(0x0eu + i);
+        *key = (uint16_t)(MONSTER_COLUMN_COMMAND_BASE + i);
     }
     return XEEN_OK;
 }

@@ -95,20 +95,7 @@ static uint16_t rd_lodsw(rdrv *r, uint16_t *si)
  * AL only unless the count is a multiple of 8. */
 static uint16_t rd_1cc(uint16_t count, uint16_t *bp)
 {
-    unsigned al = 0, over = 0, i;
-    if (!count) {
-        return 0;
-    }
-    for (i = 1; i <= count; i++) {
-        unsigned bit = *bp >> 15;
-        *bp = (uint16_t)(*bp << 1 | bit);
-        al += bit;
-        if (al == 256u) {
-            al = 0;
-            over++;
-        }
-    }
-    return (uint16_t)(count % 8u ? al : al + 256u * over);
+    return (uint16_t)scaled_1cc(count, bp);
 }
 /* 4B224: the same by the memory mask 17C4; AL only. */
 static uint16_t rd_224(rdrv *r, uint16_t count)

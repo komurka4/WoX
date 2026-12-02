@@ -2,6 +2,7 @@
  * types and their part of the per-slot file ADDON%02d.WOX (the base block,
  * include/xeen/addon/slot_file.h); see include/xeen/addon/identify.h. */
 #include "xeen/addons.h"
+#include "xeen/byte_order.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -58,17 +59,12 @@ int xeen_addons_item_learn(xeen_addons *a,unsigned category,const uint8_t *row)
     return 1;
 }
 
-/** Writes V to P as a little-endian dword. */
-static void put32(uint8_t *p,uint32_t v){p[0]=(uint8_t)v;p[1]=(uint8_t)(v>>8);p[2]=(uint8_t)(v>>16);p[3]=(uint8_t)(v>>24);}
-/** Reads the little-endian dword at P. */
-static uint32_t get32(const uint8_t *p){return (uint32_t)p[0]|(uint32_t)p[1]<<8|(uint32_t)p[2]<<16|(uint32_t)p[3]<<24;}
-
 uint8_t *xeen_addons_serialize(const xeen_addons *a,size_t *size)
 {
     size_t count=a?a->count:0u,n=16u+4u*count,i;uint8_t *b;
     if(!size || !(b=malloc(n)))return NULL;
-    memcpy(b,magic,8);put32(b+8,1u);put32(b+12,(uint32_t)count);
-    for(i=0;i<count;++i)put32(b+16u+4u*i,a->known[i]);
+    memcpy(b,magic,8);xeen_put_le32(b+8,1u);xeen_put_le32(b+12,(uint32_t)count);
+    for(i=0;i<count;++i)xeen_put_le32(b+16u+4u*i,a->known[i]);
     *size=n;return b;
 }
 int xeen_addons_deserialize(xeen_addons *a,const uint8_t *b,size_t n)
@@ -76,11 +72,11 @@ int xeen_addons_deserialize(xeen_addons *a,const uint8_t *b,size_t n)
     uint32_t count,i;
     if(!a)return 0;
     a->count=0;
-    if(!b || n<16u || memcmp(b,magic,8) || get32(b+8)!=1u)return 0;
-    count=get32(b+12);
+    if(!b || n<16u || memcmp(b,magic,8) || xeen_get_le32(b+8)!=1u)return 0;
+    count=xeen_get_le32(b+12);
     if(count>(n-16u)/4u)return 0;
     for(i=0;i<count;++i){
-        uint32_t key=get32(b+16u+4u*i);uint8_t row[4]={(uint8_t)(key>>16),(uint8_t)(key>>8),(uint8_t)key,0};
+        uint32_t key=xeen_get_le32(b+16u+4u*i);uint8_t row[4]={(uint8_t)(key>>16),(uint8_t)(key>>8),(uint8_t)key,0};
         if(!xeen_addons_item_learn(a,key>>24,row)){a->count=0;return 0;}
     }
     return 1;

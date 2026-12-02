@@ -57,9 +57,9 @@ int train_text(xeen_game *g, char *out, size_t n)
     return k >= 0 && (size_t)k < n;
 }
 /* The temple's options text for the location's member into OUT (N bytes): the member's name, the Heal and Donate
- * prices, the Uncurse price ("%uk" above 999) and the party's gold, the prices computed by xeen_temple_prices_set
- * (which also leaves them in DS for the keys). Returns 0 when the text does not fit. Original: 2730E (273F3's prices;
- * AC0F = the 540E text). */
+ * prices, the Uncurse price ("%uk" above 999; the floppy edition above 9999, 275BB) and the party's gold, the prices
+ * computed by xeen_temple_prices_set (which also leaves them in DS for the keys). Returns 0 when the text does not
+ * fit. Original: 2730E (273F3's prices; AC0F = the 540E text). */
 int temple_text(xeen_game *g, char *out, size_t n)
 {
     xeen_movement *m = &g->movement;
@@ -69,7 +69,7 @@ int temple_text(xeen_game *g, char *out, size_t n)
     xeen_temple_prices price;
     xeen_temple_prices_set(m, ch, g->location_blessed, &price);
     location_amount(g, gold, sizeof gold, xeen_ds_read32(m, XEEN_DS_PARTY_GOLD));
-    xeen_temple_amount(uncurse, sizeof uncurse, price.uncurse);
+    xeen_temple_amount(uncurse, sizeof uncurse, price.uncurse, g->edition);
     w = snprintf(out, n, ds_text(g, XEEN_TEXT_TEMPLE_OPTIONS), ds_text(g, g->location_member),
                  (unsigned long)price.heal, (unsigned long)price.donation, uncurse, gold);
     return w >= 0 && (size_t)w < n;

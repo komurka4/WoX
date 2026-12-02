@@ -1,6 +1,7 @@
 #ifndef XEEN_TOWN_H
 #define XEEN_TOWN_H
 #include <stdint.h>
+#include "xeen/edition.h"
 #include "xeen/movement.h"
 /* The character advancement and temple rules of the 277E5
  * training grounds (kind 5) and temple (kind 4), over a 162h-byte member
@@ -45,9 +46,11 @@ typedef struct {
 } xeen_temple_prices;
 void xeen_temple_prices_set(xeen_movement *, const uint8_t *member, int blessed,
                             xeen_temple_prices *);
-/* 2692E: the uncurse column, "%uk" of the thousands above 999, else "%u"
- * (the low 16 bits). */
-void xeen_temple_amount(char *out, unsigned long size, uint32_t value);
+/* The uncurse column, "%uk" of the thousands (low 16 bits) above the
+ * edition's threshold, else "%u" (the low 16 bits): the CD's 2768C calls
+ * 2692E (above 999), the floppy's 275BB calls its 9999 twin 26817 (Phase
+ * 373, owner-approved after Phase 372). */
+void xeen_temple_amount(char *out, unsigned long size, uint32_t value, xeen_edition edition);
 /* 25722..25775 after a paid Heal: the six temporary resistances (138h..
  * 142h, even), +22h, +24h and the seven stat temporaries (15h..21h, odd)
  * cleared, HP = 2AAC2 (with the conditions still set), then every condition

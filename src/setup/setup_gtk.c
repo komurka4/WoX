@@ -1,6 +1,7 @@
 /* Phase 331: the setup tool's GTK 3 window (Linux). Shows and collects the values of setup_model.c; every rule is
  * there. Owner-approved host tool, not original behaviour. */
 #include "setup_model.h"
+#include "setup_layout.h" /* Phase 404: SETUP_ASPECT_NOTE, the flag windows' columns */
 #include "setup_title.h" /* SETUP_MAIN_TITLE: the main window title with SETUP_VERSION (Phase 338) */
 #include "xeen/wox_config.h"
 #include <glib/gstdio.h>
@@ -21,10 +22,17 @@ typedef struct {
     setup_cfg_state cfg_state;     /* the last read_cfg's state (Create default... for ABSENT and INVALID) */
     char cfg_dir_read[SETUP_PATH_MAX]; /* the XEEN.CFG location it was read from */
     GtkWidget *window, *dir_entry[SETUP_DIRS], *speech, *music, *cfg_note, *cfg_create, *rom_note, *rom_get;
+    /* Phase 373 (owner request): the data folder first; its edition decides XEEN.CFG's format and the audio lists */
+    GtkWidget *dir_browse[SETUP_DIRS], *edition_note, *audio_note, *speech_label, *music_label;
+    xeen_edition edition;          /* the data folder's edition (valid while data_ok) */
+    int data_ok;                   /* the data folder holds one edition's archives */
+    int list_edition;              /* the edition the lists hold (-1: none yet) */
+    char data_read[SETUP_PATH_MAX]; /* the data text the edition was detected from */
     GtkWidget *aspect_note;
+    GtkWidget *cd_images_note; /* Phase 398: in the CD tracks row while the data folder holds a CUE/BIN set (P403: or floppy data) */
     GtkWidget *fullscreen, *scale, *aspect, *locked;
     GtkSizeGroup *labels; /* the first column of the XEEN.CFG and Game files frames, aligned */
-    char data_before[SETUP_PATH_MAX]; /* the data text when XEEN.CFG's last followed it */
+    char data_before[SETUP_PATH_MAX]; /* the data text at the last data_field_done */
     /* a running ROM download (Phase 335): curl or wget writes the archive to a temporary file */
     int downloading;
     setup_rom_set download_set;
@@ -177,11 +185,10 @@ static void entry_text(app_state *a, setup_dir k, char *out, size_t n)
 {
     snprintf(out, n, "%s", gtk_entry_get_text(GTK_ENTRY(a->dir_entry[k])));
 }
-/** The Music list's choice (setup_music). */
+/** The card of the Music list's entry (setup_music_choice_card: the ROM warning, the download, System MIDI). */
 static setup_music music_choice(app_state *a)
 {
-    int i = gtk_combo_box_get_active(GTK_COMBO_BOX(a->music));
-    return i < 0 ? SETUP_MUSIC_NONE : (setup_music)i;
+    return setup_music_choice_card(a->edition, gtk_combo_box_get_active(GTK_COMBO_BOX(a->music)));
 }
 /** The settings with the ROM fields' current text. */
 static setup_settings rom_fields(app_state *a)
@@ -330,36 +337,116 @@ static void on_rom_get(GtkButton *b, gpointer user)
     download_tick(a);
     g_child_watch_add(pid, download_done, a);
 }
-/** (Re)reads XEEN.CFG from the location field: the lists follow it, or are disabled with the reason shown. OFFER_CREATE:
- * a folder without one offers the default first. */
+/** The Speech and Music lists for A's edition, with its row names (Phase 373: the floppy INSTALL.EXE's menus). */
+static void fill_lists(app_state *a)
+{
+    GtkListStore *store = GTK_LIST_STORE(gtk_combo_box_get_model(GTK_COMBO_BOX(a->music)));
+    int floppy = a->edition == XEEN_EDITION_FLOPPY;
+    if (a->list_edition == (int)a->edition) {
+        return;
+    }
+    a->list_edition = (int)a->edition;
+    gtk_combo_box_text_remove_all(GTK_COMBO_BOX_TEXT(a->speech));
+    for (unsigned i = 0; i < setup_speech_choices(a->edition); ++i) {
+        gtk_combo_box_text_append_text(GTK_COMBO_BOX_TEXT(a->speech), setup_speech_choice_label(a->edition, i));
+    }
+    gtk_list_store_clear(store);
+    for (unsigned i = 0; i < setup_music_choices(a->edition); ++i) {
+        const char *note = setup_music_choice_badge(a->edition, i);
+        char *markup = note ? g_markup_printf_escaped("<b>%s</b>", note) : g_strdup("");
+        GtkTreeIter it;
+        gtk_list_store_append(store, &it);
+        gtk_list_store_set(store, &it, 0, setup_music_choice_label(a->edition, i), 1, markup, -1);
+        g_free(markup);
+    }
+    gtk_widget_set_size_request(a->speech, floppy ? 220 : 90, -1);
+    gtk_label_set_text(GTK_LABEL(a->speech_label), floppy ? "Speech hardware" : "Speech");
+    gtk_label_set_text(GTK_LABEL(a->music_label), floppy ? "Music and effects" : "Music");
+}
+/** Phase 398 (owner decision Q3) and Phase 403 (owner decision 6): the CD tracks row's path and Browse... hidden, and
+ * NOTE (setup_cd_row_note: the CUE/BIN set supplies the CD audio, or the floppy edition has none) shown instead in the
+ * same grid cells; NULL shows them. The field's value is kept for wox.cfg. */
+static void show_cd_row(app_state *a, const char *note)
+{
+    if (note) {
+        gtk_label_set_text(GTK_LABEL(a->cd_images_note), note);
+    }
+    gtk_widget_set_visible(a->dir_entry[SETUP_DIR_CD], note == NULL);
+    gtk_widget_set_visible(a->dir_browse[SETUP_DIR_CD], note == NULL);
+    gtk_widget_set_visible(a->cd_images_note, note != NULL);
+}
+/** The data folder's source and edition (re-detected when its text changed, setup_data_source): its lines under the
+ * folder, the CD tracks row (show_cd_row), and XEEN.CFG's location enabled only with a detected edition. */
+static void read_data(app_state *a)
+{
+    char data[SETUP_PATH_MAX];
+    GtkStyleContext *style = gtk_widget_get_style_context(a->edition_note);
+    setup_data_info info;
+    entry_text(a, SETUP_DIR_DATA, data, sizeof data);
+    if (a->list_edition >= 0 && !strcmp(data, a->data_read)) {
+        return;
+    }
+    snprintf(a->data_read, sizeof a->data_read, "%s", data);
+    setup_data_source(a->exe_dir, data, &info);
+    a->data_ok = info.state == SETUP_DATA_CD || info.state == SETUP_DATA_FLOPPY;
+    if (a->data_ok) {
+        a->edition = info.state == SETUP_DATA_FLOPPY ? XEEN_EDITION_FLOPPY : XEEN_EDITION_CD;
+    }
+    gtk_label_set_text(GTK_LABEL(a->edition_note), info.note);
+    show_cd_row(a, setup_cd_row_note(&info));
+    if (a->data_ok) {
+        gtk_style_context_remove_class(style, "warning");
+        gtk_style_context_add_class(style, "dim-label");
+    } else {
+        gtk_style_context_remove_class(style, "dim-label");
+        gtk_style_context_add_class(style, "warning");
+    }
+    gtk_widget_set_visible(a->edition_note, TRUE);
+    gtk_widget_set_sensitive(a->dir_entry[SETUP_DIR_XEEN_CFG], a->data_ok);
+    gtk_widget_set_sensitive(a->dir_browse[SETUP_DIR_XEEN_CFG], a->data_ok);
+    fill_lists(a);
+}
+/** (Re)reads XEEN.CFG from the location field for the data folder's edition: the lists follow it, or are disabled
+ * with the reason shown (no edition detected: the data folder's line says why). OFFER_CREATE: a folder without one
+ * offers the default first. */
 static void read_cfg(app_state *a, int offer_create)
 {
-    char text[SETUP_PATH_MAX], dir[SETUP_PATH_MAX], note[1600], q[2400];
-    setup_cfg_state state;
+    char text[SETUP_PATH_MAX], dir[SETUP_PATH_MAX], note[1600], q[2400], speech_note[400], music_note[400];
+    setup_cfg_state state = SETUP_CFG_NO_FOLDER;
+    int speech = -1, music = -1;
+    read_data(a);
     entry_text(a, SETUP_DIR_XEEN_CFG, text, sizeof text);
     snprintf(a->cfg_dir_read, sizeof a->cfg_dir_read, "%s", text);
-    state = setup_xeen_cfg_locate(a->exe_dir, text, &a->cfg, dir, sizeof dir, note, sizeof note);
-    if (state == SETUP_CFG_ABSENT && offer_create) {
-        setup_create_question(dir, q, sizeof q);
+    *note = *speech_note = *music_note = 0;
+    if (a->data_ok) {
+        state = setup_xeen_cfg_locate(a->exe_dir, text, a->edition, &a->cfg, dir, sizeof dir, note, sizeof note);
+    }
+    if (a->data_ok && state == SETUP_CFG_ABSENT && offer_create) {
+        setup_create_question(dir, a->edition, q, sizeof q);
         if (ask(a->window, GTK_MESSAGE_QUESTION, "XEEN.CFG not found", q)) {
-            if (setup_xeen_cfg_create(dir, q, sizeof q)) {
-                state = setup_xeen_cfg_locate(a->exe_dir, text, &a->cfg, dir, sizeof dir, note, sizeof note);
+            if (setup_xeen_cfg_create(dir, a->edition, q, sizeof q)) {
+                state = setup_xeen_cfg_locate(a->exe_dir, text, a->edition, &a->cfg, dir, sizeof dir, note, sizeof note);
             } else {
                 tell(a->window, GTK_MESSAGE_ERROR, "XEEN.CFG", q);
             }
         }
     }
-    a->cfg_ok = state == SETUP_CFG_PROPER;
+    a->cfg_ok = a->data_ok && state == SETUP_CFG_PROPER;
     a->cfg_state = state;
+    if (a->cfg_ok) {
+        speech = setup_cfg_speech_choice(&a->cfg, speech_note, sizeof speech_note);
+        music = setup_cfg_music_choice(&a->cfg, a->s.system_midi, music_note, sizeof music_note);
+    }
     gtk_widget_set_sensitive(a->speech, a->cfg_ok);
     gtk_widget_set_sensitive(a->music, a->cfg_ok);
-    gtk_combo_box_set_active(GTK_COMBO_BOX(a->speech), !a->cfg_ok ? -1 : setup_xeen_cfg_speech(&a->cfg) ? 0 : 1);
-    gtk_combo_box_set_active(GTK_COMBO_BOX(a->music), !a->cfg_ok       ? -1
-                                                      : a->s.system_midi ? SETUP_MUSIC_SYSTEM
-                                                                         : (int)setup_xeen_cfg_music(&a->cfg));
-    gtk_label_set_text(GTK_LABEL(a->cfg_note), a->cfg_ok ? "" : note);
-    gtk_widget_set_visible(a->cfg_note, !a->cfg_ok);
-    gtk_widget_set_visible(a->cfg_create, state == SETUP_CFG_ABSENT || state == SETUP_CFG_INVALID);
+    gtk_combo_box_set_active(GTK_COMBO_BOX(a->speech), speech);
+    gtk_combo_box_set_active(GTK_COMBO_BOX(a->music), music);
+    snprintf(q, sizeof q, "%s%s%s", speech_note, *speech_note && *music_note ? "\n" : "", music_note);
+    gtk_label_set_text(GTK_LABEL(a->audio_note), q);
+    gtk_widget_set_visible(a->audio_note, *q != 0);
+    gtk_label_set_text(GTK_LABEL(a->cfg_note), a->cfg_ok || !a->data_ok ? "" : note);
+    gtk_widget_set_visible(a->cfg_note, a->data_ok && !a->cfg_ok);
+    gtk_widget_set_visible(a->cfg_create, a->data_ok && (state == SETUP_CFG_ABSENT || state == SETUP_CFG_INVALID));
     update_rom_note(a);
 }
 /** Create default...: the default XEEN.CFG where there is none, or (after a question) in place of an invalid one. */
@@ -374,9 +461,9 @@ static void on_create_cfg(GtkButton *b, gpointer user)
     }
     entry_text(a, SETUP_DIR_XEEN_CFG, text, sizeof text);
     setup_resolve(a->exe_dir, text, dir, sizeof dir);
-    setup_replace_question(dir, gtk_label_get_text(GTK_LABEL(a->cfg_note)), q, sizeof q);
+    setup_replace_question(dir, a->edition, gtk_label_get_text(GTK_LABEL(a->cfg_note)), q, sizeof q);
     if (ask(a->window, GTK_MESSAGE_WARNING, "XEEN.CFG", q)) {
-        if (!setup_xeen_cfg_replace(dir, q, sizeof q)) {
+        if (!setup_xeen_cfg_replace(dir, a->edition, q, sizeof q)) {
             tell(a->window, GTK_MESSAGE_ERROR, "XEEN.CFG", q);
         }
         read_cfg(a, 0);
@@ -391,15 +478,22 @@ static void cfg_field_done(app_state *a)
         read_cfg(a, 1);
     }
 }
-/** The Data field changed: an XEEN.CFG location that followed it (auto) keeps following it. */
+/** The Data field changed: its edition is detected again and XEEN.CFG re-read for it (Phase 373; the layout depends on
+ * the edition). Phase 403 (owner decision 7): the XEEN.CFG location no longer follows the data location: a non-empty
+ * field keeps its text (setup_xeen_cfg_after_data), and only an empty one takes the first data folder, which alone
+ * offers to create a missing XEEN.CFG; otherwise the field's note and Create default... apply. */
 static void data_field_done(app_state *a)
 {
     char data[SETUP_PATH_MAX], cfg[SETUP_PATH_MAX];
+    const char *now;
     entry_text(a, SETUP_DIR_DATA, data, sizeof data);
     entry_text(a, SETUP_DIR_XEEN_CFG, cfg, sizeof cfg);
-    if (strcmp(data, a->data_before) != 0 && !strcmp(cfg, a->data_before)) {
-        gtk_entry_set_text(GTK_ENTRY(a->dir_entry[SETUP_DIR_XEEN_CFG]), data);
-        read_cfg(a, 1);
+    if (strcmp(data, a->data_before) != 0) {
+        now = setup_xeen_cfg_after_data(a->data_before, data, cfg);
+        if (now != cfg) {
+            gtk_entry_set_text(GTK_ENTRY(a->dir_entry[SETUP_DIR_XEEN_CFG]), now);
+        }
+        read_cfg(a, now != cfg);
     }
     snprintf(a->data_before, sizeof a->data_before, "%s", data);
 }
@@ -473,20 +567,37 @@ static GtkWidget *key_label(const char *key)
     gtk_widget_set_halign(l, GTK_ALIGN_START);
     return l;
 }
-/** One checkbox row per flag of FLAGS (COUNT) from VALUES; a flag under a parent is indented and follows it. */
-static void add_flag_rows(GtkWidget *grid, flag_window *w, const setup_flag *flags, unsigned count, const int *values)
+/** One checkbox row per offered flag of FLAGS (COUNT) from VALUES (setup_flag_offered: a floppy-only flag only with
+ * FLOPPY data; a flag not offered has no row and keeps its value); a flag under a parent is indented and follows it.
+ * Phase 404: from setup_flag_split's index on, a second column (grid columns 3..5). Returns the rows the taller column
+ * takes. */
+static int add_flag_rows(GtkWidget *grid, flag_window *w, const setup_flag *flags, unsigned count, const int *values,
+                         int floppy)
 {
+    unsigned split = setup_flag_split(flags, count, floppy);
+    int row = 0, rows = 0, column = 0;
     for (unsigned i = 0; i < count; ++i) {
+        if (i == split) {
+            rows = row;
+            row = 0;
+            column = 3;
+        }
+        if (!setup_flag_offered(&flags[i], floppy)) {
+            w->check[i] = NULL;
+            continue;
+        }
         w->check[i] = gtk_check_button_new_with_label(flags[i].label);
         gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(w->check[i]), values[i]);
         gtk_widget_set_margin_start(w->check[i], flags[i].parent >= 0 ? 24 : 0);
-        gtk_grid_attach(GTK_GRID(grid), w->check[i], 0, (int)i, 2, 1);
-        gtk_grid_attach(GTK_GRID(grid), key_label(flags[i].key), 2, (int)i, 1, 1);
+        gtk_grid_attach(GTK_GRID(grid), w->check[i], column, row, 2, 1);
+        gtk_grid_attach(GTK_GRID(grid), key_label(flags[i].key), column + 2, row, 1, 1);
+        ++row;
         if (flags[i].parent >= 0) {
             g_signal_connect(w->check[flags[i].parent], "toggled", G_CALLBACK(on_parent_toggled), w->check[i]);
             gtk_widget_set_sensitive(w->check[i], values[flags[i].parent]);
         }
     }
+    return row > rows ? row : rows;
 }
 /** The three wizard_eye_plus style lists from row ROW on, enabled while the add-on's checkbox is on. */
 static void add_style_rows(GtkWidget *grid, flag_window *w, int row, const unsigned *styles)
@@ -522,21 +633,26 @@ static void flags_dialog(app_state *a, int addons)
     GtkWidget *intro = left_label(addons ? "Optional additions that are not part of the original game."
                                          : "Corrections of original game errors (not original behaviour).");
     flag_window w;
+    char data[SETUP_PATH_MAX];
+    int rows;
     memset(&w, 0, sizeof w);
+    entry_text(a, SETUP_DIR_DATA, data, sizeof data);
     gtk_container_set_border_width(GTK_CONTAINER(area), 14);
     gtk_box_pack_start(GTK_BOX(area), intro, FALSE, FALSE, 6);
     gtk_grid_set_row_spacing(GTK_GRID(grid), 4);
     gtk_grid_set_column_spacing(GTK_GRID(grid), 18);
-    add_flag_rows(grid, &w, flags, count, values);
+    rows = add_flag_rows(grid, &w, flags, count, values, addons && setup_data_floppy(a->exe_dir, data));
     if (addons) {
-        add_style_rows(grid, &w, (int)count, a->s.wizard_style);
+        add_style_rows(grid, &w, rows, a->s.wizard_style);
     }
     gtk_box_pack_start(GTK_BOX(area), grid, FALSE, FALSE, 6);
     gtk_dialog_set_default_response(GTK_DIALOG(d), GTK_RESPONSE_OK);
     gtk_widget_show_all(d);
     if (gtk_dialog_run(GTK_DIALOG(d)) == GTK_RESPONSE_OK) {
         for (unsigned i = 0; i < count; ++i) {
-            values[i] = gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(w.check[i]));
+            if (w.check[i]) {
+                values[i] = gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(w.check[i]));
+            }
         }
         for (unsigned k = 0; addons && k < SETUP_WIZARD_STYLES; ++k) {
             int v = gtk_combo_box_get_active(GTK_COMBO_BOX(w.style[k]));
@@ -620,8 +736,9 @@ static void on_save(GtkButton *b, gpointer user)
     if (!check_folders(a)) {
         return;
     }
-    if (!setup_save(a->wox_path, &a->doc, &a->s, a->cfg_ok ? &a->cfg : NULL,
-                    gtk_combo_box_get_active(GTK_COMBO_BOX(a->speech)) == 0, music_choice(a), err, sizeof err)) {
+    if (!setup_save_choices(a->wox_path, &a->doc, &a->s, a->cfg_ok ? &a->cfg : NULL,
+                            gtk_combo_box_get_active(GTK_COMBO_BOX(a->speech)),
+                            gtk_combo_box_get_active(GTK_COMBO_BOX(a->music)), err, sizeof err)) {
         tell(a->window, GTK_MESSAGE_ERROR, "Setup: not saved", err);
         return;
     }
@@ -717,6 +834,7 @@ static void path_row(app_state *a, GtkWidget *grid, int row, setup_dir k)
     g_signal_connect(b, "clicked", G_CALLBACK(on_browse), a);
     g_signal_connect(a->dir_entry[k], "activate", G_CALLBACK(on_entry_activate), a);
     g_signal_connect(a->dir_entry[k], "focus-out-event", G_CALLBACK(on_entry_focus_out), a);
+    a->dir_browse[k] = b;
     gtk_grid_attach(GTK_GRID(grid), aligned_label(a, dir_labels[k]), 0, row, 1, 1);
     gtk_grid_attach(GTK_GRID(grid), a->dir_entry[k], 1, row, 2, 1);
     gtk_grid_attach(GTK_GRID(grid), b, 3, row, 1, 1);
@@ -731,20 +849,13 @@ static GtkWidget *note_label(const char *css_class)
     gtk_widget_set_no_show_all(l, TRUE);
     return l;
 }
-/** The Music list: each card's label, and its note (setup_music_badge) right-aligned in bold (Phase 335). */
+/** The Music list: each entry's label, and its note (setup_music_choice_badge) right-aligned in bold (Phase 335); its
+ * entries are the edition's (fill_lists). */
 static GtkWidget *music_list(void)
 {
     GtkListStore *store = gtk_list_store_new(2, G_TYPE_STRING, G_TYPE_STRING);
     GtkWidget *combo;
     GtkCellRenderer *label = gtk_cell_renderer_text_new(), *badge = gtk_cell_renderer_text_new();
-    for (unsigned m = 0; m < SETUP_MUSIC_CHOICES; ++m) {
-        const char *note = setup_music_badge((setup_music)m);
-        char *markup = note ? g_markup_printf_escaped("<b>%s</b>", note) : g_strdup("");
-        GtkTreeIter it;
-        gtk_list_store_append(store, &it);
-        gtk_list_store_set(store, &it, 0, setup_music_label((setup_music)m), 1, markup, -1);
-        g_free(markup);
-    }
     combo = gtk_combo_box_new_with_model(GTK_TREE_MODEL(store));
     g_object_unref(store);
     gtk_cell_layout_pack_start(GTK_CELL_LAYOUT(combo), label, TRUE);
@@ -757,13 +868,20 @@ static GtkWidget *music_list(void)
 }
 static void build_window(app_state *a)
 {
-    GtkWidget *box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 12), *grid, *row, *b;
+    GtkWidget *box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8), *grid, *row, *b; /* Phase 404: 12 -> 8 */
     a->labels = gtk_size_group_new(GTK_SIZE_GROUP_HORIZONTAL);
     a->window = gtk_window_new(GTK_WINDOW_TOPLEVEL);
     gtk_window_set_title(GTK_WINDOW(a->window), SETUP_MAIN_TITLE);
     gtk_window_set_resizable(GTK_WINDOW(a->window), FALSE);
     gtk_container_set_border_width(GTK_CONTAINER(box), 14);
     g_signal_connect(a->window, "delete-event", G_CALLBACK(on_delete), a);
+    /* Game data (Phase 373, owner request: chosen first; its edition decides the rest) */
+    a->list_edition = -1;
+    gtk_box_pack_start(GTK_BOX(box), frame("Game data", &grid), FALSE, FALSE, 0);
+    path_row(a, grid, 0, SETUP_DIR_DATA);
+    a->edition_note = note_label("dim-label");
+    gtk_grid_attach(GTK_GRID(grid), a->edition_note, 1, 1, 3, 1);
+    snprintf(a->data_before, sizeof a->data_before, "%s", a->s.dir[SETUP_DIR_DATA]);
     /* XEEN.CFG */
     gtk_box_pack_start(GTK_BOX(box), frame("XEEN.CFG", &grid), FALSE, FALSE, 0);
     path_row(a, grid, 0, SETUP_DIR_XEEN_CFG);
@@ -774,32 +892,36 @@ static void build_window(app_state *a)
     gtk_grid_attach(GTK_GRID(grid), a->cfg_note, 1, 1, 2, 1);
     gtk_grid_attach(GTK_GRID(grid), a->cfg_create, 3, 1, 1, 1);
     a->speech = gtk_combo_box_text_new();
-    gtk_combo_box_text_append_text(GTK_COMBO_BOX_TEXT(a->speech), "on");
-    gtk_combo_box_text_append_text(GTK_COMBO_BOX_TEXT(a->speech), "off");
     a->music = music_list();
     g_signal_connect(a->music, "changed", G_CALLBACK(on_music_changed), a);
     gtk_widget_set_halign(a->speech, GTK_ALIGN_START);
     gtk_widget_set_size_request(a->speech, 90, -1);
     gtk_widget_set_halign(a->music, GTK_ALIGN_START);
-    gtk_grid_attach(GTK_GRID(grid), aligned_label(a, "Speech"), 0, 2, 1, 1);
+    a->speech_label = aligned_label(a, "Speech");
+    a->music_label = aligned_label(a, "Music");
+    gtk_grid_attach(GTK_GRID(grid), a->speech_label, 0, 2, 1, 1);
     gtk_grid_attach(GTK_GRID(grid), a->speech, 1, 2, 1, 1);
-    gtk_grid_attach(GTK_GRID(grid), aligned_label(a, "Music"), 0, 3, 1, 1);
+    gtk_grid_attach(GTK_GRID(grid), a->music_label, 0, 3, 1, 1);
     gtk_grid_attach(GTK_GRID(grid), a->music, 1, 3, 2, 1);
+    a->audio_note = note_label("warning");
+    gtk_grid_attach(GTK_GRID(grid), a->audio_note, 1, 4, 3, 1);
     a->rom_note = note_label("warning");
-    gtk_grid_attach(GTK_GRID(grid), a->rom_note, 1, 4, 3, 1);
+    gtk_grid_attach(GTK_GRID(grid), a->rom_note, 1, 5, 3, 1);
     /* Phase 335: left of the ROM warning, shown with it */
     a->rom_get = gtk_button_new_with_label("Download");
     gtk_widget_set_no_show_all(a->rom_get, TRUE);
     gtk_widget_set_halign(a->rom_get, GTK_ALIGN_START);
     gtk_widget_set_valign(a->rom_get, GTK_ALIGN_START);
     g_signal_connect(a->rom_get, "clicked", G_CALLBACK(on_rom_get), a);
-    gtk_grid_attach(GTK_GRID(grid), a->rom_get, 0, 4, 1, 1);
+    gtk_grid_attach(GTK_GRID(grid), a->rom_get, 0, 5, 1, 1);
     /* Game files */
     gtk_box_pack_start(GTK_BOX(box), frame("Game files", &grid), FALSE, FALSE, 0);
-    for (unsigned k = SETUP_DIR_DATA; k < SETUP_DIRS; ++k) {
-        path_row(a, grid, (int)k - 1, (setup_dir)k);
+    for (unsigned k = SETUP_DIR_SAVE; k < SETUP_DIRS; ++k) {
+        path_row(a, grid, (int)k - (int)SETUP_DIR_SAVE, (setup_dir)k);
     }
-    snprintf(a->data_before, sizeof a->data_before, "%s", a->s.dir[SETUP_DIR_DATA]);
+    a->cd_images_note = note_label("dim-label"); /* Phase 398: the CD tracks row's text with a CUE/BIN set */
+    gtk_label_set_text(GTK_LABEL(a->cd_images_note), SETUP_CD_FROM_IMAGES);
+    gtk_grid_attach(GTK_GRID(grid), a->cd_images_note, 1, (int)SETUP_DIR_CD - (int)SETUP_DIR_SAVE, 3, 1);
     /* Display */
     gtk_box_pack_start(GTK_BOX(box), frame("Display", &grid), FALSE, FALSE, 0);
     a->fullscreen = gtk_check_button_new_with_label("Fullscreen");
@@ -816,24 +938,18 @@ static void build_window(app_state *a)
         gtk_combo_box_text_append_text(GTK_COMBO_BOX_TEXT(a->scale), label);
     }
     gtk_combo_box_set_active(GTK_COMBO_BOX(a->scale), (int)a->s.scale - 1);
-    gtk_grid_attach(GTK_GRID(grid), left_label("Window scale"), 0, 1, 1, 1);
-    gtk_grid_attach(GTK_GRID(grid), a->scale, 1, 1, 1, 1);
+    /* Phase 404: the whole frame on one line (Fullscreen, Lock scale, Window scale, CRT aspect and its note) */
+    gtk_grid_attach(GTK_GRID(grid), left_label("Window scale"), 3, 0, 1, 1);
+    gtk_grid_attach(GTK_GRID(grid), a->scale, 4, 0, 1, 1);
     a->aspect = gtk_check_button_new_with_label("CRT aspect");
     gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(a->aspect), a->s.aspect);
     g_signal_connect(a->aspect, "toggled", G_CALLBACK(on_aspect_toggled), a);
-    gtk_grid_attach(GTK_GRID(grid), a->aspect, 2, 1, 1, 1);
+    gtk_grid_attach(GTK_GRID(grid), a->aspect, 5, 0, 1, 1);
     a->aspect_note = note_label("dim-label");
-    gtk_label_set_text(GTK_LABEL(a->aspect_note), "Recommended to set window scale to 5 or 10");
-    gtk_grid_attach(GTK_GRID(grid), a->aspect_note, 3, 1, 1, 1);
-    /* Enhancements */
-    gtk_box_pack_start(GTK_BOX(box), frame("Enhancements", &grid), FALSE, FALSE, 0);
-    b = gtk_button_new_with_label("Addons...");
-    g_signal_connect(b, "clicked", G_CALLBACK(on_addons), a);
-    gtk_grid_attach(GTK_GRID(grid), b, 0, 0, 1, 1);
-    b = gtk_button_new_with_label("Bugfixes...");
-    g_signal_connect(b, "clicked", G_CALLBACK(on_bugfixes), a);
-    gtk_grid_attach(GTK_GRID(grid), b, 1, 0, 1, 1);
-    /* Save, Cancel */
+    gtk_label_set_text(GTK_LABEL(a->aspect_note), SETUP_ASPECT_NOTE);
+    gtk_grid_attach(GTK_GRID(grid), a->aspect_note, 6, 0, 1, 1);
+    /* The bottom row: Initial setup..., Addons..., Bugfixes... on the left (Phase 404: the Enhancements frame's two
+     * buttons), Save and Cancel on the right */
     row = gtk_button_box_new(GTK_ORIENTATION_HORIZONTAL);
     gtk_button_box_set_layout(GTK_BUTTON_BOX(row), GTK_BUTTONBOX_END);
     gtk_box_set_spacing(GTK_BOX(row), 8);
@@ -841,6 +957,14 @@ static void build_window(app_state *a)
     g_signal_connect(b, "clicked", G_CALLBACK(on_rerun), a);
     gtk_container_add(GTK_CONTAINER(row), b);
     gtk_button_box_set_child_secondary(GTK_BUTTON_BOX(row), b, TRUE); /* on the left (Phase 335) */
+    b = gtk_button_new_with_label("Addons...");
+    g_signal_connect(b, "clicked", G_CALLBACK(on_addons), a);
+    gtk_container_add(GTK_CONTAINER(row), b);
+    gtk_button_box_set_child_secondary(GTK_BUTTON_BOX(row), b, TRUE);
+    b = gtk_button_new_with_label("Bugfixes...");
+    g_signal_connect(b, "clicked", G_CALLBACK(on_bugfixes), a);
+    gtk_container_add(GTK_CONTAINER(row), b);
+    gtk_button_box_set_child_secondary(GTK_BUTTON_BOX(row), b, TRUE);
     b = gtk_button_new_with_label("Save");
     g_signal_connect(b, "clicked", G_CALLBACK(on_save), a);
     gtk_container_add(GTK_CONTAINER(row), b);

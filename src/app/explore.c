@@ -9,12 +9,14 @@
 #include "xeen/world_entry.h"
 #include "xeen/post_action.h"
 #include "xeen/program_data.h"
+#include "xeen/text_window.h"
 #include "xeen/wox_config.h"
 #include "xeen/addons.h"
 #include "xeen/bugfixes.h" /* owner-approved bug fixes (not original; off by default) */
 #include "explore_options.h"
 #include "host_files.h"
 #include "host_iso.h"
+#include "host_cue.h"
 #include "host_evidence.h"
 #include "host_log.h"
 #include "stop_diagnostics.h"
@@ -34,6 +36,14 @@ static int dn_headless;
 /* add-on monster_difficulty: its icons first, the damage numbers
  * over them (each the page itself while off or showing nothing). */
 #define MD_PAGE(page) (xeen_monster_difficulty_on ? xeen_monster_difficulty_page(page) : (page))
+/* add-on broken_gear_icons: portrait indicators below damage_numbers. */
+#define BGI_PAGE(page) (xeen_broken_gear_icons_on ? xeen_broken_gear_icons_page(page) : (page))
+/* add-on quest_award_notices: its notice in the 3D view, over the other overlays but under world_map and the
+ * damage numbers; headless uses its developer clock (one BIOS tick per shown page). */
+#define QAN_PAGE(page)                                                                                     \
+    (xeen_quest_award_notices_on                                                                           \
+             ? xeen_quest_award_notices_page((page), dn_headless ? 0 : xeen_platform_now_ns()) \
+             : (page))
 /* add-on spell_short_description: its box first (outside the 3D
  * view and the portraits), then the icons and the numbers. */
 #define SSD_PAGE(page) \
@@ -52,8 +62,9 @@ static int dn_headless;
  * observed by the shown-page capture (XEEN_HOST_PAGE_CAPTURE, headless; host_shown_page returns it unchanged). */
 static const uint8_t *host_page(const uint8_t *page, const uint8_t *pal)
 {
-    return host_shown_page(page, WM_PAGE(DN_PAGE(MD_PAGE(SSD_PAGE(TI_PAGE(WEP_PAGE(CD_PAGE(QJ_PAGE(page)))))), pal)),
-                           pal);
+    const uint8_t *shown = MD_PAGE(SSD_PAGE(TI_PAGE(WEP_PAGE(CD_PAGE(QJ_PAGE(page))))));
+    shown = QAN_PAGE(BGI_PAGE(shown));
+    return host_shown_page(page, WM_PAGE(DN_PAGE(shown, pal)), pal);
 }
 #define HOST_PAGE(page, pal) host_page((page), (pal))
 #include <stdio.h>
@@ -62,6 +73,9 @@ static const uint8_t *host_page(const uint8_t *page, const uint8_t *pal)
 static int audio_deferred;
 static uint8_t *audio_deferred_cfg;
 static size_t audio_deferred_cfg_size;
+/* Phase 398 (owner-approved, 2026-12-01): the data directory's valid CUE/BIN set when the archives came from it
+ * (host_cc_select); its discs then supply the CD voice and [files] cd_tracks_dir is ignored (Q3). NULL otherwise. */
+static host_cue_set *cd_images;
 #if defined(XEEN_HAVE_AUDIO)
 #include "xeen/audio_engine.h"
 #include <sys/stat.h>
@@ -147,7 +161,11 @@ static void cap_cd_play(void *u, unsigned disc, unsigned track, int32_t from, in
     xeen_audio_engine_get_stats(audio_engine, &a);
     audio_inner->cd_play(u, disc, track, from, to);
     xeen_audio_engine_get_stats(audio_engine, &b);
-    (void)xeen_cd_track_file(disc, track, name, sizeof name);
+    if (cd_images) {
+        snprintf(name, sizeof name, "cue-bin"); /* Phase 398: read from the disc image, not a rip */
+    } else {
+        (void)xeen_cd_track_file(disc, track, name, sizeof name);
+    }
     fprintf(audio_log, "%lu cd-play disc=%u track=%u from=%ld to=%ld file=%s %s%s\n", ++audio_seq,
             disc + 1u, track, (long)from, (long)to, name,
             b.cd_errors != a.cd_errors ? "error " : "ok",
@@ -228,6 +246,8 @@ typedef struct {
     xeen_rng_time replay_time;
     int carry; /* the carry of the last draw, read by the raster's colour modes 2 and 5 (random_carry) */
 } random_source;
+/* Phase 362 (test control, observation only): XEEN_RNG_TRACE=FILE in a headless run logs every draw (random_draw). */
+static FILE *rng_trace;
 /**
  * RNG time source of the session: draws with the replay's fixed DOS time when one is set, else with
  * the host's local time of day; answers the draw bounded by the source's limit and keeps its carry.
@@ -269,6 +289,15 @@ static uint16_t random_draw(void *u, uint16_t incoming)
                 &r->state, incoming,
                 (xeen_rng_time){(uint8_t)h, (uint8_t)m, (uint8_t)s, (uint8_t)cs}, &t);
         r->carry = xeen_entity_rng_carry(&t);
+        if (rng_trace) {
+            /* Phase 362 test control (XEEN_RNG_TRACE, headless): the draw's raw core value, its answer and the seed
+             * words before and after, as little-endian bytes (the original's CS:16F8 / floppy CS:16F0 order) */
+            fprintf(rng_trace, "rng n=%u raw=%04x value=%u limit=%u before=%02x%02x%02x%02x%02x%02x after=%02x%02x%02x%02x%02x%02x\n",
+                    r->calls, raw, (unsigned)(raw % (r->limit + 1u)), r->limit, t.before.words[0] & 0xffu,
+                    t.before.words[0] >> 8, t.before.words[1] & 0xffu, t.before.words[1] >> 8,
+                    t.before.words[2] & 0xffu, t.before.words[2] >> 8, t.after.words[0] & 0xffu, t.after.words[0] >> 8,
+                    t.after.words[1] & 0xffu, t.after.words[1] >> 8, t.after.words[2] & 0xffu, t.after.words[2] >> 8);
+        }
         return (uint16_t)(raw % (r->limit + 1u));
     }
 }
@@ -635,7 +664,8 @@ static int program_ends(xeen_game *g, xeen_site_kind kind)
         report_cc_miss(0);
         return 1;
     }
-    /* The program's own exit ("Exit to DOS!"): its message, DOS exit code F606. */
+    /* The program's own exit ("Exit to DOS!"): F606 is reused scratch storage; here its low byte
+     * is the exit status passed to DOS by 1061F (16300/2C882). */
     if (kind == XEEN_SITE_PROGRAM_EXIT && xeen_game_program_exit(g)) {
         printf("%s\n", xeen_game_program_exit(g));
         host_report(HOST_INFO, "original program exit at 2c80d: %s (DOS exit code %u)",
@@ -1057,6 +1087,7 @@ enum { HOST_ARCHIVE_CLOUDS, HOST_ARCHIVE_DARK, HOST_ARCHIVE_STATE, HOST_ARCHIVES
 typedef struct host_resources {
     uint8_t *files[HOST_FILES];
     size_t sizes[HOST_FILES];
+    xeen_edition edition; /* Phase 362: the archives' release (load_inputs) */
     uint8_t *config, *intro;
     size_t config_size, intro_size;
     xeen_presentation *p;
@@ -1332,20 +1363,27 @@ static uint8_t *read_xeen_cfg(const explore_options *opt, size_t *n, char *where
  * with status 1); the buffers read so far stay in FILES/SIZES/CONFIG/INTRO for main's cleanup.
  */
 static int load_inputs(const explore_options *opt, uint8_t *files[HOST_FILES], size_t sizes[HOST_FILES],
-                       uint8_t **config, size_t *config_size, uint8_t **intro, size_t *intro_size)
+                       uint8_t **config, size_t *config_size, uint8_t **intro, size_t *intro_size,
+                       xeen_edition *edition)
 {
     /* The program data is compiled in; XEEN.DAT is never read. */
     const char *names[2] = {"XEEN.CC", "DARK.CC"};
+    static char floppy_saves[2][1100];
+    const char *cloud_save = opt->cloud_save, *dark_save = opt->dark_save;
     host_cc_set cc;
+    char why[200];
     int i;
-    if (!opt->menu_start) {
-        files[HOST_CLOUDS_SAVE] = host_read_file(opt->cloud_save, &sizes[HOST_CLOUDS_SAVE]);
-        files[HOST_DARK_SAVE] = host_read_file(opt->dark_save, &sizes[HOST_DARK_SAVE]);
-    }
-    /* Phase 287: the three archives as a unit: GAME1.GOG, else GAME2.GOG (a CD image holding all three), else the
-     * loose files (host_cc_select). The image is read member by member through one sector buffer and closed; the
-     * archives' bytes then live as the loose files' do, until main's end. */
+    /* Phase 287 and 398: the three archives as a unit: the CUE/BIN set of the two CDs, else GAME1.GOG, else GAME2.GOG
+     * (a CD image holding all three), else the loose files (host_cc_select). The image is read member by member
+     * through one sector buffer and closed; the archives' bytes then live as the loose files' do, until main's end. */
     host_cc_select(opt->dir, &cc);
+    if (cc.cue_rejected[0]) {
+        if (cc.source == HOST_CC_CUE) {
+            host_report(HOST_INFO, "note: CUE file ignored beside the CUE/BIN set: %s", cc.cue_rejected);
+        } else {
+            host_report(HOST_WARN, "note: CUE/BIN images not used: %s", cc.cue_rejected);
+        }
+    }
     for (i = 0; i < 2; i++) {
         if (cc.rejected[i][0]) {
             host_report(HOST_WARN, "note: archive image not used: %s", cc.rejected[i]);
@@ -1353,6 +1391,11 @@ static int load_inputs(const explore_options *opt, uint8_t *files[HOST_FILES], s
     }
     if (cc.image) {
         host_report(HOST_INFO, "note: game archives XEEN.CC, DARK.CC, INTRO.CC read from %s", cc.image_path);
+    }
+    if ((cd_images = host_cc_take_cue(&cc)) != NULL) {
+        host_report(HOST_INFO, "note: CD audio tracks read from the CUE/BIN images %s (CD1) and %s (CD2); [files] "
+                               "cd_tracks_dir is not used",
+                    cd_images->disc[0].sheet.cue, cd_images->disc[1].sheet.cue);
     }
     for (i = 0; i < 2; i++) {
         files[HOST_XEEN_CC + i] = cc.bytes[HOST_CC_XEEN + i];
@@ -1364,6 +1407,29 @@ static int load_inputs(const explore_options *opt, uint8_t *files[HOST_FILES], s
     *intro = cc.bytes[HOST_CC_INTRO];
     *intro_size = cc.sizes[HOST_CC_INTRO];
     register_cc_file(2u, *intro, *intro ? *intro_size : 0u, cc.where[HOST_CC_INTRO]);
+    /* Phase 362: the release from the archives (xeen/edition.h), before any save is read or any file written; mixed or
+     * unknown archives end the run. The floppy edition's default saves are its .SAV slot files. */
+    if (files[HOST_DARK_CC]) {
+        if (!xeen_edition_detect(files[HOST_XEEN_CC], sizes[HOST_XEEN_CC], files[HOST_DARK_CC], sizes[HOST_DARK_CC],
+                                 *intro, *intro_size, edition, why, sizeof why)) {
+            host_report(HOST_ERROR, "game archives refused: %s (in %s)", why, opt->dir);
+            return 0;
+        }
+        if (*edition == XEEN_EDITION_FLOPPY) { /* the CD's output is unchanged */
+            host_report(HOST_INFO, "note: game archives: the floppy edition (partial native support: title, menu, "
+                                   "saves, op 47, the movies)");
+        }
+        if (*edition == XEEN_EDITION_FLOPPY && opt->default_saves) {
+            snprintf(floppy_saves[0], sizeof floppy_saves[0], "%s/XEEN01.SAV", opt->dir);
+            snprintf(floppy_saves[1], sizeof floppy_saves[1], "%s/DARK01.SAV", opt->dir);
+            cloud_save = floppy_saves[0];
+            dark_save = floppy_saves[1];
+        }
+    }
+    if (!opt->menu_start && files[HOST_DARK_CC]) {
+        files[HOST_CLOUDS_SAVE] = host_read_file(cloud_save, &sizes[HOST_CLOUDS_SAVE]);
+        files[HOST_DARK_SAVE] = host_read_file(dark_save, &sizes[HOST_DARK_SAVE]);
+    }
     for (i = opt->menu_start ? HOST_XEEN_CC : HOST_CLOUDS_SAVE; i < HOST_FILES; i++) {
         if (!files[i]) {
             if (i >= HOST_XEEN_CC) {
@@ -1371,12 +1437,12 @@ static int load_inputs(const explore_options *opt, uint8_t *files[HOST_FILES], s
                                 "[files] data_dir)",
                         opt->dir, names[i - HOST_XEEN_CC]);
                 /* Phase 287: every source tried, in order. */
-                host_report(HOST_ERROR, "game archives tried: GAME1.GOG (%s), GAME2.GOG (%s), then the loose files",
+                host_report(HOST_ERROR, "game archives tried: %sGAME1.GOG (%s), GAME2.GOG (%s), then the loose files",
+                            cc.cue_rejected[0] ? "CUE/BIN (not usable: above), " : "", /* Phase 398 */
                             cc.rejected[0][0] ? "not usable: above" : "absent",
                             cc.rejected[1][0] ? "not usable: above" : "absent");
             } else {
-                host_report(HOST_ERROR, "cannot read the save %s",
-                        i == HOST_CLOUDS_SAVE ? opt->cloud_save : opt->dark_save);
+                host_report(HOST_ERROR, "cannot read the save %s", i == HOST_CLOUDS_SAVE ? cloud_save : dark_save);
             }
             host_report(HOST_ERROR, "original save/resources unavailable");
             return 0;
@@ -1397,35 +1463,32 @@ static int load_inputs(const explore_options *opt, uint8_t *files[HOST_FILES], s
 
     return 1;
 }
+/* One status model from environment variable NAME ("model" 1, "none" 0) into *MODE, unless an option chose it (*MODE
+ * not negative) or NAME is unset. Returns 0 after an invalid value (reported). */
+static int status_mode_from_environment(const char *name, int *mode)
+{
+    const char *e;
+    if (*mode >= 0 || !(e = getenv(name))) {
+        return 1;
+    }
+    if (!strcmp(e, "model")) {
+        *mode = 1;
+    } else if (!strcmp(e, "none")) {
+        *mode = 0;
+    } else {
+        host_report(HOST_ERROR, "%s takes model or none", name);
+        return 0;
+    }
+    return 1;
+}
 /**
  * Takes the CD and voice status models from XEEN_CD_STATUS / XEEN_VOICE_STATUS ("model" or "none")
  * when no option chose them. Returns 0 after an invalid value (the host exits with status 1).
  */
 static int status_modes_from_environment(void)
 {
-    if (cd_status_mode < 0 && getenv("XEEN_CD_STATUS")) {
-        const char *e = getenv("XEEN_CD_STATUS");
-        if (!strcmp(e, "model")) {
-            cd_status_mode = 1;
-        } else if (!strcmp(e, "none")) {
-            cd_status_mode = 0;
-        } else {
-            host_report(HOST_ERROR, "XEEN_CD_STATUS takes model or none");
-            return 0;
-        }
-    }
-    if (voice_status_mode < 0 && getenv("XEEN_VOICE_STATUS")) {
-        const char *e = getenv("XEEN_VOICE_STATUS");
-        if (!strcmp(e, "model")) {
-            voice_status_mode = 1;
-        } else if (!strcmp(e, "none")) {
-            voice_status_mode = 0;
-        } else {
-            host_report(HOST_ERROR, "XEEN_VOICE_STATUS takes model or none");
-            return 0;
-        }
-    }
-    return 1;
+    return status_mode_from_environment("XEEN_CD_STATUS", &cd_status_mode) &&
+           status_mode_from_environment("XEEN_VOICE_STATUS", &voice_status_mode);
 }
 /** Whether file PATH exists (can be opened for reading). */
 static int file_present(const char *path)
@@ -1500,7 +1563,12 @@ static const struct {
         {offsetof(xeen_wox_config, addon_world_map), "world_map"},
         {offsetof(xeen_wox_config, addon_quest_journal), "quest_journal"},
         {offsetof(xeen_wox_config, addon_please_wait_skip), "please_wait_skip"},
-        {offsetof(xeen_wox_config, addon_wizard_eye_plus), "wizard_eye_plus"}},
+        {offsetof(xeen_wox_config, addon_wizard_eye_plus), "wizard_eye_plus"},
+        {offsetof(xeen_wox_config, addon_prevent_duplicate_learning), "prevent_duplicate_learning"},
+        {offsetof(xeen_wox_config, addon_broken_gear_icons), "broken_gear_icons"},
+        {offsetof(xeen_wox_config, addon_protection_skip), "protection_skip"},
+        {offsetof(xeen_wox_config, addon_quest_award_notices), "quest_award_notices"},
+        {offsetof(xeen_wox_config, addon_pointer_overscan), "pointer_overscan"}},
   window_bugfixes[] = {{offsetof(xeen_wox_config, bugfix_spell_description), "spell_description"},
                        {offsetof(xeen_wox_config, bugfix_left_clip_colors), "left_clip_colors"},
                        {offsetof(xeen_wox_config, bugfix_sprite_width_trim), "sprite_width_trim"},
@@ -1571,9 +1639,16 @@ static void fill_audio_options(xeen_audio_engine_options *o, xeen_wox_config *wo
     o->cc[1] = &archives[HOST_ARCHIVE_DARK];
     o->mode = mode;
     o->cd_dir = cd_tracks_dir(wox);
+    if (cd_images) { /* Phase 398: the CUE/BIN discs, cd_tracks_dir ignored (Q3) */
+        o->cd_discs[0] = &cd_images->disc[0].sheet;
+        o->cd_discs[1] = &cd_images->disc[1].sheet;
+        o->cd_dir = NULL;
+    }
     xeen_audio_engine_voice_options(o, voice_kind, voice_trim, speech.audible); /* the driver's layout, [audio] speech */
     o->xeen_cfg = xeen_cfg;
     o->xeen_cfg_size = xeen_cfg_size;
+    /* Phase 374: the program start's BX at the music driver's init (only the floppy canmus reads it) */
+    o->music_init_bx = xeen_startup_compare_bx(xeen_cfg, xeen_cfg_size);
 }
 #endif
 /**
@@ -1590,7 +1665,7 @@ static void open_window_audio(const explore_options *opt, xeen_wox_config *wox,
         char why[600];
         fill_audio_options(&o, wox, archives, xeen_cfg, xeen_cfg_size, XEEN_AUDIO_REALTIME);
         o.sc55_boot = sc55_boot; /* Phase 290: the booted SC-55 (NULL: the open boots it) */
-        if (!o.cd_dir) {
+        if (!o.cd_dir && !o.cd_discs[0]) {
             host_report(HOST_WARN,
                     "note: CD voice tracks not found (%s; [files] cd_tracks_dir); CD speech is "
                     "silent",
@@ -1598,7 +1673,8 @@ static void open_window_audio(const explore_options *opt, xeen_wox_config *wox,
         }
         xeen_archive_miss_clear();
         audio_engine = xeen_audio_engine_open(&o, why, sizeof why);
-        cd_status_window = audio_engine && o.cd_dir; /* A drive with its discs */
+        /* A drive with its discs: the rips, or the CUE/BIN images (Phase 398) */
+        cd_status_window = audio_engine && (o.cd_dir || o.cd_discs[0]);
         voice_status_window = audio_engine != NULL;  /* The engine plays voices */
         if (!audio_engine) {
             host_report(HOST_WARN, "%s; the game runs silent", why);
@@ -1839,6 +1915,17 @@ static void report_addons(void)
         host_report(HOST_INFO, "add-on mouse_scroll enabled (not original behavior): the mouse wheel "
                         "scrolls the lists");
     }
+    if (host_addons.prevent_duplicate_learning) {
+        host_report(HOST_INFO, "add-on prevent_duplicate_learning enabled (not original behavior): refuse duplicate lessons");
+    }
+    if (host_addons.broken_gear_icons) {
+        host_report(HOST_INFO, "add-on broken_gear_icons enabled (not original behavior): broken gear icons "
+                               "on the character portraits");
+    }
+    if (host_addons.quest_award_notices) {
+        host_report(HOST_INFO, "add-on quest_award_notices enabled (not original behavior): notices for "
+                               "quests given or finished and titles received");
+    }
     if (host_addons.town_icons) {
         host_report(HOST_INFO, "add-on town_icons enabled (not original behavior): icons for the town "
                         "places on the map and the minimap");
@@ -1864,6 +1951,19 @@ static void report_addons(void)
         host_report(HOST_INFO, "add-on please_wait_skip enabled (not original behavior): the map load's "
                         "\"Please Wait...\" box is not shown");
     }
+    if (host_addons.protection_skip) {
+        host_report(HOST_INFO, "add-on protection_skip enabled (not original behavior): the floppy edition's "
+                        "manual-word check passes without input (no effect on the CD edition)");
+    }
+    if (host_addons.pointer_overscan) {
+        host_report(HOST_INFO, "add-on pointer_overscan enabled (not original behavior): the mouse cursor may move "
+                               "past the right and bottom edges until one pixel is visible (clicks act as at the "
+                               "original's edge)");
+        if (authentic_cursor) {
+            host_report(HOST_INFO, "add-on pointer_overscan: no visible effect with [display] authentic_cursor = on "
+                                   "(the original's cursor in the pages stays whole on the screen)");
+        }
+    }
     if (xeen_bugfix_spell_description_on) {
         host_report(HOST_INFO, "bug fix spell_description enabled (not original behavior): corrected "
                         "spell descriptions");
@@ -1883,7 +1983,7 @@ static void report_addons(void)
 }
 /**
  * Starts the add-ons that must exist before the first scene: mouse_scroll's and world_map's wheel keys (in
- * PROVIDER), please_wait_skip's flag (before the first map load), town_icons and wizard_eye_plus. A failed start
+ * PROVIDER), please_wait_skip's and protection_skip's flags (before the first map load), town_icons, wizard_eye_plus and broken_gear_icons. A failed start
  * leaves that add-on off: mouse_scroll silently, the others with a warning (world_map also clears its flag).
  */
 static void start_host_addons(xeen_platform *platform, xeen_input_provider *provider, xeen_game **g)
@@ -1894,7 +1994,14 @@ static void start_host_addons(xeen_platform *platform, xeen_input_provider *prov
             xeen_platform_set_wheel(platform, 0);
         }
     }
+    if (host_addons.broken_gear_icons) {
+        xeen_broken_gear_icons_start();
+    }
+    if (host_addons.prevent_duplicate_learning) {
+        xeen_prevent_duplicate_learning_start();
+    }
     xeen_please_wait_skip_on = host_addons.please_wait_skip; /* add-on: before the first map load */
+    xeen_protection_skip_on = host_addons.protection_skip; /* add-on: read only by the floppy op 47 */
     if (host_addons.town_icons && !xeen_town_icons_start()) { /* Before the first scene */
         host_report(HOST_WARN, "add-on town_icons: out of memory; the add-on is off");
     }
@@ -1914,12 +2021,24 @@ static void start_host_addons(xeen_platform *platform, xeen_input_provider *prov
 }
 /**
  * Starts the add-ons that draw with the session's fonts (damage_numbers, monster_difficulty,
- * spell_short_description, character_details, quest_journal) and binds the ones that draw into the game to G. A
+ * spell_short_description, character_details, quest_journal, quest_award_notices) and binds the ones that draw into
+ * the game to G, including the font-independent broken_gear_icons. A
  * missing font turns one off with a warning; monster_difficulty loads its sprites later and its start refuses only
  * without SPRITE_ARCHIVES (then it stays unbound, without a warning).
  */
 static void bind_session_addons(xeen_game *g, const xeen_sprite_archives *sprite_archives)
 {
+    if (xeen_broken_gear_icons_on) {
+        xeen_broken_gear_icons_bind(g);
+    }
+    if (host_addons.quest_award_notices) {
+        if (xeen_quest_award_notices_start(sprite_archives)) {
+            xeen_quest_award_notices_bind(g);
+        } else {
+            host_report(HOST_WARN, "add-on quest_award_notices: the font, view.icn, back.raw, global.icn or "
+                                   "award.bin is missing; the add-on is off");
+        }
+    }
     if (host_addons.damage_numbers &&
         !xeen_damage_numbers_start(host_addons.damage_numbers_stack, sprite_archives)) {
         host_report(HOST_WARN, "add-on damage_numbers: the font (fnt) is missing; the add-on is off");
@@ -1980,9 +2099,8 @@ static int commit_save_output(const char *save_output, xeen_game *g, uint8_t *fi
                                      sizeof error)) {
         host_report(HOST_ERROR, "save commit failed: %s", error);
         return 0;
-    } else {
-        printf("SAVE committed %s/XEEN.WOX %s/DARK.WOX\n", save_output, save_output);
     }
+    printf("SAVE committed %s/XEEN.WOX %s/DARK.WOX\n", save_output, save_output);
     return 1;
 }
 /**
@@ -2012,12 +2130,16 @@ static void stop_host_addons(void)
     xeen_monster_difficulty_stop();
     xeen_spell_short_description_stop();
     xeen_mouse_scroll_stop();
+    xeen_broken_gear_icons_stop();
+    xeen_quest_award_notices_stop();
+    xeen_prevent_duplicate_learning_stop();
     xeen_town_icons_stop();
     xeen_wizard_eye_plus_stop();
     xeen_character_details_stop();
     xeen_world_map_stop();
     xeen_quest_journal_stop();
     xeen_please_wait_skip_on = 0;
+    xeen_protection_skip_on = 0;
     xeen_addons_free(&host_addons);
 }
 /**
@@ -2582,6 +2704,14 @@ static host_flow feed_menu_command(const host_pass_state *s)
         *s->result = 0;
         return HOST_BREAK;
     }
+    if (ch == '~') { /* Phase 377 (a test input): this poll session answered with no key (the frames' animation) */
+        if (!menu_before(s)) {
+            return HOST_DONE;
+        }
+        ++replay->command_index;
+        replay->menu_armed = 0;
+        return HOST_NEXT;
+    }
     switch (menu_input(s->opt->commands + replay->command_index, &key)) {
         case REPLAY_PREFIXED:
             ++replay->command_index;
@@ -2855,19 +2985,23 @@ static host_flow feed_combat_command(const host_pass_state *s)
     }
     return feed_combat_key(s);
 }
+/* The modal feeder queues its next key afresh: nothing queued, its visits counted from 0 again. */
+static void restart_modal_feed(explore_replay *replay)
+{
+    replay->modal_queued = 0;
+    replay->modal_visits = 0;
+}
 /* A new presentation inside the wait, or a yes/no key it ignored (2937A goes on polling), lets the modal feeder queue
  * the next key afresh: its visits start again. */
 static void restart_modal_visits(explore_replay *replay, const xeen_game_view *v)
 {
     if (v->presentations != replay->modal_presentations) {
         replay->modal_presentations = v->presentations;
-        replay->modal_queued = 0;
-        replay->modal_visits = 0;
+        restart_modal_feed(replay);
     }
     if (v->confirm_ignored_keys != replay->modal_ignored) {
         replay->modal_ignored = v->confirm_ignored_keys;
-        replay->modal_queued = 0;
-        replay->modal_visits = 0;
+        restart_modal_feed(replay);
     }
 }
 /* A window's first modal pass: the "modal-pending" record and the frame and DS snapshots (in that order), once. 0
@@ -3009,14 +3143,14 @@ static host_flow report_stopped(const host_pass_state *s)
         !host_write_snapshot(s->opt->evidence, "stopped-frame", s->res->background, XEEN_PRESENT_PIXELS)) {
         return HOST_DONE;
     }
-    if (xeen_game_driver_exit(g)) {
-        *s->result = 2;
-    }
-    if (xeen_game_program_exit(g)) {
-        *s->result = xeen_game_ds(g)[0xf606];
-    }
+    /* One exit status, by precedence: the XEEN.EXE hand-off, the program exit (its DOS code), a driver exit. */
     if (xeen_game_handoff(g)) {
         *s->result = 3;
+    } else if (xeen_game_program_exit(g)) {
+        /* F606 holds the exit status here; 1061F passes its low byte to DOS (16300/2C882). */
+        *s->result = xeen_game_ds(g)[0xf606];
+    } else if (xeen_game_driver_exit(g)) {
+        *s->result = 2;
     }
     return HOST_DONE;
 }
@@ -3098,6 +3232,7 @@ static int resolve_startup_config(explore_options *opt, const char *argv0, xeen_
     } else {
         opt->xeen_cfg_dir = opt->dir;
     }
+    opt->default_saves = !opt->cloud_save && !opt->dark_save;
     if (!opt->cloud_save) {
         snprintf(cloud, sizeof cloud, "%s/XEEN01.WOX", opt->dir);
         opt->cloud_save = cloud;
@@ -3199,14 +3334,15 @@ static int prepare_host_resources(host_resources *res, const explore_options *op
     }
     return 1;
 }
-/* The music of the run (xeen_music_resolve over wox.cfg and the XEEN.CFG image CFG): WOX's music system; the PC
- * speaker voice's block clock (Phase 287: the original music driver ibmsnd's block chains to, only when XEEN.CFG
- * selects an unsupported one) and its log (headless runs); music_override = auto reports its resolution ("audio: ..."), a
- * warning when unsupported or without XEEN.CFG. */
-static void resolve_host_music(const explore_options *opt, xeen_wox_config *wox, const uint8_t *cfg, size_t cfg_size)
+/* The music of the run (xeen_music_resolve over wox.cfg, the archives' EDITION and the XEEN.CFG image CFG): WOX's
+ * music system; the PC speaker voice's block clock (Phase 287: the original music driver ibmsnd's block chains to,
+ * only when XEEN.CFG selects an unsupported one) and its log (headless runs); music_override = auto reports its
+ * resolution ("audio: ..."), a warning when unsupported or without XEEN.CFG. */
+static void resolve_host_music(const explore_options *opt, xeen_wox_config *wox, xeen_edition edition,
+                               const uint8_t *cfg, size_t cfg_size)
 {
     xeen_music_resolution r;
-    xeen_music_resolve(wox, cfg, cfg_size, &r, music_resolution, sizeof music_resolution);
+    xeen_music_resolve(wox, edition, cfg, cfg_size, &r, music_resolution, sizeof music_resolution);
     wox->system = r.system;
     voice_block_clock_stands = r.from_xeen_cfg && r.unsupported;
     voice_block_log = opt->headless;
@@ -3277,7 +3413,7 @@ static int configure_host(const explore_options *opt, xeen_wox_config *wox, host
         char where[1200];
         audio_cfg = audio_cfg_own = read_xeen_cfg(opt, &audio_cfg_size, where, sizeof where); /* Phase 287 */
     }
-    resolve_host_music(opt, wox, audio_cfg, audio_cfg_size);
+    resolve_host_music(opt, wox, res->edition, audio_cfg, audio_cfg_size);
     resolve_host_speech(wox, audio_cfg, audio_cfg_size);
     if (opt->headless) {
         cd_status_log = stdout;
@@ -3312,6 +3448,9 @@ static void bind_host_platform(const explore_options *opt, xeen_platform *platfo
     }
     if (opt->headless) { /* the headless observation switches (reads only) */
         host_refresh_capture_set(getenv("XEEN_REFRESH_CAPTURE"));
+        if (getenv("XEEN_RNG_TRACE") && !rng_trace && !(rng_trace = fopen(getenv("XEEN_RNG_TRACE"), "w"))) {
+            host_report(HOST_WARN, "note: XEEN_RNG_TRACE %s cannot be written", getenv("XEEN_RNG_TRACE"));
+        }
         host_shown_capture_set(getenv("XEEN_HOST_PAGE_CAPTURE")); /* Phase 329 */
         skip_invalid = getenv("XEEN_TEST_SKIP_INVALID_KEYS") != NULL;
         modal_typeahead = getenv("XEEN_MODAL_TYPEAHEAD") != NULL;
@@ -3330,6 +3469,9 @@ static void bind_host_platform(const explore_options *opt, xeen_platform *platfo
     if (platform && (!opt->headless || click_count)) {
         pointer_platform = platform;
         host_cursor = !opt->headless && !authentic_cursor;
+        /* add-on pointer_overscan (Phase 403, not original): only the platform's drawn cursor passes the INT 33h
+         * range; every position the game reads stays in it (without a host cursor nothing is drawn by the platform) */
+        xeen_platform_set_pointer_overscan(platform, host_addons.pointer_overscan);
         if (opt->headless) {
             (void)xeen_platform_mouse_event(platform, (int)(XEEN_PRESENT_WIDTH / 2u * opt->scale),
                                             (int)(XEEN_PRESENT_HEIGHT / 2u * opt->scale), 0, 0); /* the centre */
@@ -3338,10 +3480,16 @@ static void bind_host_platform(const explore_options *opt, xeen_platform *platfo
 }
 /**
  * Binds G (or NULL, to unbind) to the add-ons that keep the game between passes: monster_difficulty,
- * spell_short_description and character_details, each only when it is on.
+ * spell_short_description, character_details, broken_gear_icons and quest_award_notices, each only when it is on.
  */
 static void bind_game_addons(xeen_game *g)
 {
+    if (xeen_broken_gear_icons_on) {
+        xeen_broken_gear_icons_bind(g);
+    }
+    if (xeen_quest_award_notices_on) {
+        xeen_quest_award_notices_bind(g);
+    }
     if (xeen_monster_difficulty_on) {
         xeen_monster_difficulty_bind(g); /* add-on */
     }
@@ -3695,8 +3843,7 @@ static void rearm_modal_feed(explore_replay *replay, const xeen_game_view *v)
 {
     if (v->event_status == XEE_DONE && v->steps != replay->modal_steps) {
         replay->modal_steps = v->steps;
-        replay->modal_queued = 0;
-        replay->modal_visits = 0;
+        restart_modal_feed(replay);
         replay->logged_modal = 0;
     }
 }
@@ -3718,12 +3865,18 @@ static int snapshot_dispatched_command(explore_replay *replay, const explore_opt
 }
 /**
  * After a normal end: the host-shutdown record, the CD counters, and the final-ds, frame and
- * palette snapshots. Returns 0 when a snapshot fails (main's status becomes 1).
+ * palette snapshots; with XEEN_EVIDENCE_FINAL_CURS set (Phase 363, a test control: observation only) also both
+ * in-memory CURs as final-xeen-cur / final-dark-cur. Returns 0 when a snapshot fails (main's status becomes 1).
  */
 static int write_final_evidence(const explore_options *opt, xeen_game *g, host_resources *res)
 {
+    save_directory none;
+    memset(&none, 0, sizeof none);
     host_print_record(g, res->p, "host-shutdown", res->random.calls);
     print_cd_counters(opt, g);
+    if (getenv("XEEN_EVIDENCE_FINAL_CURS") && !host_snapshot_saves(opt->evidence, "final", g, &none, 0)) {
+        return 0;
+    }
     return host_write_snapshot(opt->evidence, "final-ds", xeen_game_ds(g), 65536) &&
            host_write_snapshot(opt->evidence, "frame", res->background, XEEN_PRESENT_PIXELS) &&
            host_write_snapshot(opt->evidence, "palette", res->p->palette, DISPLAY_PALETTE_BYTES);
@@ -3741,6 +3894,8 @@ static void free_host_resources(host_resources *res)
     for (i = 0; i < HOST_FILES; i++) {
         free(res->files[i]);
     }
+    free(cd_images); /* Phase 398: after the audio engine that borrowed its discs (close_host) */
+    cd_images = NULL;
 }
 /**
  * The exploration host (main). Its stages, in order:
@@ -3780,6 +3935,10 @@ static void free_host_resources(host_resources *res)
  * Quit) ends the session normally: HOST_BREAK with status 0; otherwise HOST_NEXT. */
 static host_flow open_pass(host_pass_state *s)
 {
+    /* Host-only metadata: copy at the game-thread boundary, never read DS from the UI thread. */
+    const uint8_t *ds = xeen_game_ds(s->g);
+    xeen_platform_set_screenshot_title(s->platform, (const char *)ds + XEEN_DS_GAME_NAME,
+                                       XEEN_GAME_NAME_SIDE);
     xeen_platform_pump(s->platform);
     if (xeen_damage_numbers_on) {
         xeen_damage_numbers_bind(s->g); /* add-on */
@@ -4011,7 +4170,11 @@ static xeen_movie_outcome play_movie(const explore_options *opt, const xeen_wox_
     c.data_dir = opt->dir;
     c.cue = wox->movie.cue[0] ? wox->movie.cue : NULL;
     c.cd_last_track = wox->movie.cd_num_tracks;
+    if (!c.cd_last_track && !c.cue && cd_images) {
+        c.cd_last_track = cd_images->disc[0].sheet.tracks; /* Phase 398: CD1 of the CUE/BIN set in the drive */
+    }
     c.headless = opt->headless;
+    c.floppy_edition = res->edition == XEEN_EDITION_FLOPPY;
     c.developer = &opt->movie;
     if (opt->headless) {
         queue_movie_keys(opt, platform, ordinal);
@@ -4137,7 +4300,8 @@ static int open_host(host_run *run, int argc, char **argv)
     if (configure_save_directory(opt, &run->wox)) {
         return 0;
     }
-    if (!load_inputs(opt, res->files, res->sizes, &res->config, &res->config_size, &res->intro, &res->intro_size) ||
+    if (!load_inputs(opt, res->files, res->sizes, &res->config, &res->config_size, &res->intro, &res->intro_size,
+                     &res->edition) ||
         !prepare_host_resources(res, opt)) {
         return 0;
     }
@@ -4165,6 +4329,14 @@ static int open_platform(host_run *run)
         host_report(HOST_ERROR, "%s", error);
         return 0;
     }
+    xeen_text_window screenshot_font = {0};
+    for (unsigned world = 0; world < 2 && !screenshot_font.loaded; ++world) {
+        (void)xeen_text_window_load(&screenshot_font, &res->archives[world]);
+    }
+    if (screenshot_font.loaded) {
+        xeen_platform_set_screenshot_font(run->platform, screenshot_font.font, sizeof screenshot_font.font);
+    }
+    xeen_platform_set_screenshot_title(run->platform, NULL, 0);
     xeen_platform_set_aspect(run->platform, opt->aspect);
     xeen_platform_set_locked_scale(run->platform, opt->locked_scale);
     if (xeen_platform_scale(run->platform) < opt->scale) { /* Phase 335: shrunk to fit the screen */
@@ -4199,14 +4371,26 @@ static int start_program(host_run *run)
     xeen_archive_miss_clear(); /* the session's creation and start (report_cc_miss) */
     if (opt->menu_start) {
         xeen_dos_clock now;
-        run->g = xeen_game_create_menu(res->files[HOST_XEEN_CC], res->sizes[HOST_XEEN_CC], res->files[HOST_DARK_CC],
-                                       res->sizes[HOST_DARK_CC], res->config, res->config_size,
-                                       host_save_clock(&res->directory, &now) ? &now : NULL, error, sizeof error);
+        /* Phase 377: the edition's program start (the floppy title menu: game_menu.c) */
+        run->g = xeen_game_create_menu_edition(res->files[HOST_XEEN_CC], res->sizes[HOST_XEEN_CC],
+                                               res->files[HOST_DARK_CC], res->sizes[HOST_DARK_CC], res->config,
+                                               res->config_size, host_save_clock(&res->directory, &now) ? &now : NULL,
+                                               res->edition, error, sizeof error);
     } else {
-        run->g = xeen_game_create_saved(res->files[HOST_CLOUDS_SAVE], res->sizes[HOST_CLOUDS_SAVE],
-                                        res->files[HOST_DARK_SAVE], res->sizes[HOST_DARK_SAVE],
-                                        res->files[HOST_XEEN_CC], res->sizes[HOST_XEEN_CC], res->files[HOST_DARK_CC],
-                                        res->sizes[HOST_DARK_CC], error, sizeof error);
+        run->g = xeen_game_create_saved_edition(res->files[HOST_CLOUDS_SAVE], res->sizes[HOST_CLOUDS_SAVE],
+                                                res->files[HOST_DARK_SAVE], res->sizes[HOST_DARK_SAVE],
+                                                res->files[HOST_XEEN_CC], res->sizes[HOST_XEEN_CC],
+                                                res->files[HOST_DARK_CC], res->sizes[HOST_DARK_CC], res->edition, error,
+                                                sizeof error);
+        /* Phase 362: the program start's play-time base (15CF3; floppy 15D39), which a menu start sets itself */
+        xeen_dos_clock now;
+        if (run->g && host_save_clock(&res->directory, &now)) {
+            (void)xeen_game_set_play_clock_start(run->g, &now);
+        }
+        /* Phase 381: the start-up's key feedback flag 8C76 (15D9B..15E0F), which a menu start sets itself */
+        if (run->g) {
+            (void)xeen_game_set_key_feedback_start(run->g);
+        }
     }
     if (!run->g) {
         host_report(HOST_ERROR, "%s startup rejected: %s", opt->menu_start ? "menu" : "saved", error);
@@ -4254,6 +4438,7 @@ static void hand_off(host_run *run, char *command, size_t n)
     explore_replay next = fresh_replay();
     char where[1100];
     snprintf(command, n, "%s", eq ? eq + 1 : h);
+    xeen_platform_set_screenshot_title(run->platform, NULL, 0); /* movies have no current save title */
     xeen_game_destroy(run->g);
     run->g = NULL;
     run->opt.menu_start = 1;
@@ -4265,6 +4450,27 @@ static void hand_off(host_run *run, char *command, size_t n)
     host_clean_end = 0;
     free(run->res.config);
     run->res.config = read_xeen_cfg(&run->opt, &run->res.config_size, where, sizeof where);
+}
+/* Phase 384: whether the floppy XEEN.EXE's movie for COMMAND (NULL: the program's start; the developer's first
+ * command or sequence applies to ordinal 0) is reconstructed: the Darkside intro (17A8C = the CD's 17B8D) and the
+ * Clouds logo and intro (14DB0 = 14E76: Other Options C's XEENINTRO). Phase 386 (owner decision O1 after Phase 385):
+ * also the Darkside ending (ENDGAME2: 1A711 = the CD's 1A81E, equal to the floppy original read by read). Phase 387
+ * (owner decision Q1 after Phase 386): also the Clouds ending (ENDGAME: 15A80 = the CD's 15B48, equal to the floppy
+ * original read by read with its omitted helmet-caption reset). Phase 388 (owner decision Q1 after Phase 387): also
+ * the World ending (WORLDEND: 1CC5C = the CD's 1CD99, equal to the floppy original read by read). Every sequence the
+ * player names is then reconstructed; a sequence it does not name (an unknown developer --movie-sequence, or a
+ * command xeen_movie_command_sequence refuses) still answers 0 and stops in run_program. */
+static int floppy_movie_reconstructed(const explore_options *opt, const char *command, unsigned ordinal)
+{
+    const char *sequence;
+    if (ordinal == 0 && opt->movie.sequence) {
+        sequence = opt->movie.sequence;
+    } else {
+        sequence = xeen_movie_command_sequence(ordinal == 0 && opt->movie.command ? opt->movie.command : command);
+    }
+    return sequence && (!strcmp(sequence, "darkside") || !strcmp(sequence, "clouds") || !strcmp(sequence, "clouds-logo") ||
+                        !strcmp(sequence, "darkside-ending") || !strcmp(sequence, "clouds-ending") ||
+                        !strcmp(sequence, "world-ending"));
 }
 /**
  * Phase 308: the original's program flow in one process. XEEN.EXE runs first (XEENCOMMAND absent: the Darkside
@@ -4283,6 +4489,19 @@ static void run_program(host_run *run)
     const char *movie_command = NULL;
     char movie_command_text[160];
     for (;;) {
+        if (movie_pending && run->res.edition == XEEN_EDITION_FLOPPY &&
+            !floppy_movie_reconstructed(opt, movie_command, movie_ordinal)) {
+            /* Phase 362: the floppy XEEN.EXE's endings are not reconstructed: no CD movie instead. Phase 384: its
+             * start-up (the Darkside intro, also Other Options D's DARKINTRO) and the Clouds logo and intro (Other
+             * Options C's XEENINTRO) play (owner decision Q-A = B; D-1 removed). Phase 386 (O1): the Darkside ending
+             * plays. Phase 387 (owner Q1 after Phase 386): the Clouds ending (ENDGAME, the floppy's 15A80) plays.
+             * Phase 388 (owner Q1 after Phase 387): the World ending (WORLDEND, the floppy's 1CC5C) plays; only a
+             * sequence floppy_movie_reconstructed does not name still stops here. */
+            host_report(HOST_ERROR, "the floppy edition's XEEN.EXE movies are not reconstructed yet (requested: %s)",
+                        movie_command ? movie_command : "(absent)");
+            run->result = 1;
+            return;
+        }
         if (movie_pending) {
             xeen_movie_outcome mo =
                     play_movie(opt, &run->wox, &run->res, run->platform, &run->g, movie_command, movie_ordinal++);

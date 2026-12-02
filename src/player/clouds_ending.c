@@ -70,10 +70,14 @@ static unsigned clouds_ending_select_frame(Cinematic *cinematic, unsigned minimu
 /* Reset the first helmet caption baseline to avoid a counter stall until
  * the BIOS low word wraps. The timer-quirk option deliberately preserves the
  * original omitted reset; the shared clock itself is unchanged.
+ * CD only (owner O2 after Phase 385: the CD's counter starts at 1 at 16044, so the omitted reset can stall).
+ * Phase 387 (owner Q1 after Phase 386): the floppy keeps the original's omitted reset: its counter starts at 0
+ * (15F7A; the caption selected at 15AC0), so no stall is possible there, and the reset would end the helmet
+ * dialogue after one frame.
  */
 static int clouds_ending_start_caption_timer(Cinematic *cinematic)
 {
-    if (cinematic->approximate && cinematic->subtitles && !cinematic->original_timer_quirks) {
+    if (cinematic->approximate && cinematic->subtitles && !cinematic->original_timer_quirks && !cinematic->floppy) {
         return cine_secondary_reset(cinematic);
     }
     return 1;
@@ -92,6 +96,9 @@ static int clouds_ending_show_helmet(Cinematic *cinematic, const Blob *helmet, c
     unsigned frame;
     char asset_name[96];
     int ok = 0;
+    /* Phase 385: the vortex frame's cue (160D7..160EC, 1ED30) follows the mouth's random
+     * selection (29DAC at 160C2, its DOS-time read) and precedes the caption (1EAEB at 160F7). */
+    clouds_ending_vortex_cue(cinematic, next_vortex + 1);
 
     int catalogue =
         cinematic->dump && !cinematic->approximate && getenv("XEEN_ENDING_SELECTOR_CATALOG");
@@ -242,7 +249,7 @@ static int clouds_ending_castle(Cinematic *cinematic, CC *archive, CloudsEndingA
         snprintf(work->asset_name, sizeof(work->asset_name), "clouds-ending-castle-%02u",
                  work->bank_index);
         if (work->bank_index == 1) {
-            if (!cine_present(cinematic, "clouds-ending-initial", "clouds-ending-initial") ||
+            if (!cine_flip(cinematic, "clouds-ending-initial", "clouds-ending-initial") ||
                 !cine_fade(cinematic, 1, 4, "clouds-ending-castle-in")) {
                 return 0;
             }
@@ -262,7 +269,7 @@ static int clouds_ending_castle(Cinematic *cinematic, CC *archive, CloudsEndingA
             cine_music(cinematic, 34);
         }
         if (!cine_wait_fire_ticks(cinematic, 3) ||
-            !cine_present(cinematic, work->asset_name, work->asset_name)) {
+            !cine_flip(cinematic, work->asset_name, work->asset_name)) {
             return 0;
         }
     }
@@ -334,7 +341,7 @@ static int clouds_ending_vortex_hold(Cinematic *cinematic, CC *archive, CloudsEn
         snprintf(work->asset_name, sizeof(work->asset_name), "clouds-ending-vortex-%03u",
                  work->serial++);
         if (!cine_wait_fire_ticks(cinematic, 3) ||
-            !cine_present(cinematic, work->asset_name, work->asset_name)) {
+            !cine_flip(cinematic, work->asset_name, work->asset_name)) {
             return 0;
         }
     }
@@ -405,7 +412,7 @@ static int clouds_ending_castle_fall(Cinematic *cinematic, CloudsEndingAssets *a
             snprintf(work->asset_name, sizeof(work->asset_name),
                      "clouds-ending-castle-fall-%u-%02u", work->bank_index, work->frame_index);
             if (!cine_wait_fire_ticks(cinematic, 3) ||
-                !cine_present(cinematic, work->asset_name, work->asset_name)) {
+                !cine_flip(cinematic, work->asset_name, work->asset_name)) {
                 return 0;
             }
         }
@@ -439,7 +446,7 @@ static int clouds_ending_helmet_appear(Cinematic *cinematic, CloudsEndingAssets 
         snprintf(work->asset_name, sizeof(work->asset_name), "clouds-ending-helmet-appear-%02u",
                  work->bank_index);
         if (!cine_wait_fire_ticks(cinematic, 3) ||
-            !cine_present(cinematic, work->asset_name, work->asset_name)) {
+            !cine_flip(cinematic, work->asset_name, work->asset_name)) {
             return 0;
         }
     }
@@ -459,9 +466,12 @@ static int clouds_ending_helmet_dialogue(Cinematic *cinematic, CC *archive,
     cine_music_volume(cinematic, 75);
     if (!cine_load(archive, "special.bin", &assets->pool) ||
         !cine_load(archive, "fnt", &assets->font) || !cine_load(archive, "box.vga", &assets->box) ||
-        !subtitles_select(&assets->text, &assets->pool, 8, 1, 0)) {
+        !subtitles_select(&assets->text, &assets->pool, 8, cinematic->floppy ? 0u : 1u, 0)) {
         return 0;
     }
+    /* Phase 386: the CD selects the caption here (13E30/1EADA at 1601A) with the counter 1 (16044); the floppy selected
+     * it at the routine's start (13CE5/1E6A3 at 15AC0: a text copy and its length, no clock) and clears the counter
+     * (15F7A: [4CF4] = 0), so its caption makes one step more. */
     if (!clouds_ending_start_caption_timer(cinematic)) {
         return 0;
     }
@@ -478,7 +488,7 @@ static int clouds_ending_helmet_dialogue(Cinematic *cinematic, CC *archive,
             memcpy(cinematic->pixels, assets->vortex + work->vortex_frame * XEEN_PIXELS,
                    XEEN_PIXELS);
             work->vortex_frame = (work->vortex_frame + 1) % 20;
-            clouds_ending_vortex_cue(cinematic, work->vortex_frame + 1);
+            /* The vortex cue: in clouds_ending_show_helmet, after the mouth's selection. */
             if (!clouds_ending_show_helmet(cinematic, &assets->helmet[2], &assets->font,
                                            &assets->text, work->serial++, work->vortex_frame) ||
                 !cine_wait_ticks(cinematic, 3, 0)) {
@@ -523,7 +533,7 @@ static int clouds_ending_helmet_disappear(Cinematic *cinematic, CloudsEndingAsse
         snprintf(work->asset_name, sizeof(work->asset_name), "clouds-ending-helmet-disappear-%02u",
                  work->bank_index);
         if (!cine_wait_fire_ticks(cinematic, 3) ||
-            !cine_present(cinematic, work->asset_name, work->asset_name)) {
+            !cine_flip(cinematic, work->asset_name, work->asset_name)) {
             return 0;
         }
     }
@@ -557,12 +567,7 @@ static int clouds_ending_later_scenes(Cinematic *cinematic, CC *archive,
             !clouds_ending_final_royal(cinematic, archive)) {
             return 0;
         }
-        /* Cleanup presents the final image before stopping sound. */
-        if (!cine_present(cinematic, "clouds-ending-cleanup-14cf7",
-                          "clouds-ending-cleanup-14cf7")) {
-            return 0;
-        }
-        cine_stop_voice(cinematic);
+        /* The common cleanup's flip 14CF9 (player_dispatch) shows the final image. */
         cinematic->result = XEEN_COMPLETED;
     } else if (!clouds_ending_creatures_legacy_prefix(cinematic, archive, work->score,
                                                       &work->sky_offset)) {

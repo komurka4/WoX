@@ -128,7 +128,7 @@ static void newgame_please_wait(xeen_game *g)
 {
     uint8_t *ds = g->movement.ds;
     ds[XEEN_DS_UI_MODE] = 0xff;
-    xeen_window_open(&g->movement, XEEN_WINDOW_WAIT);
+    window_open(g, XEEN_WINDOW_WAIT);
     wait_box_present(g, XEEN_TEXT_PLEASE_WAIT);
     ++g->scene_returns;
     ds[XEEN_DS_UI_MODE] = 0;

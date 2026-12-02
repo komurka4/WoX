@@ -612,7 +612,8 @@ static void items_row_icons(xeen_game *g)
 }
 /* The action a row already chosen in MODE goes on to at once: option_begin's (3BAEE's) action argument, which
  * item_cost also takes as its skill, 0 in Buy, 1 in Sell, 2 in Identify, 3 in Fix; -1 in the other modes, which wait
- * for a key. */
+ * for a key. These are numbers, not enum option_action names: no "which item?" prompt shows them (the row is
+ * chosen). */
 static int items_row_option(int mode)
 {
     switch (mode) {
@@ -902,7 +903,8 @@ static xeen_status items_key(xeen_game *g, uint16_t key)
         case 'A':
         case 'C':
         case 'M':
-            g->items_cat = key == 'W' ? 0 : key == 'A' ? 1 : key == 'C' ? 2 : 3;
+            g->items_cat = key == 'W' ? XEEN_ITEMS_WEAPONS : key == 'A' ? XEEN_ITEMS_ARMOR
+                         : key == 'C' ? XEEN_ITEMS_ACCESSORIES : XEEN_ITEMS_MISC;
             return items_full(g);
         case 'B':
             return items_shop_mode(g, ITEMS_BUY, XEEN_DS_SCRATCH_RECORD);
@@ -915,27 +917,27 @@ static xeen_status items_key(xeen_game *g, uint16_t key)
         case 'E':
             if ((mode == ITEMS_OWN || mode == ITEMS_ENCHANT || mode == ITEMS_GOLD) &&
                 g->items_cat != XEEN_ITEMS_MISC) {
-                return option_begin(g, mode == ITEMS_ENCHANT ? 4 : 0);
+                return option_begin(g, mode == ITEMS_ENCHANT ? OPTION_ENCHANT : OPTION_EQUIP);
             }
             break;
         case 'R':
             if (mode == ITEMS_OWN || mode == ITEMS_RECHARGE) {
-                return option_begin(g, mode == ITEMS_RECHARGE ? 5 : 1);
+                return option_begin(g, mode == ITEMS_RECHARGE ? OPTION_RECHARGE : OPTION_REMOVE);
             }
             break;
         case 'G':
             if (mode == ITEMS_GOLD) {
-                return option_begin(g, 6);
+                return option_begin(g, OPTION_GOLD);
             }
             break;
         case 'U':
             if (mode == ITEMS_OWN && g->items_cat == XEEN_ITEMS_MISC) {
-                return option_begin(g, 2);
+                return option_begin(g, OPTION_USE);
             }
             break;
         case 'D':
             if (mode == ITEMS_OWN) {
-                return option_begin(g, 3);
+                return option_begin(g, OPTION_DISCARD);
             }
             break;
         case 'Q':
@@ -1055,10 +1057,10 @@ xeen_status shop_resume(xeen_game *g, xeen_timer_bios bios, void *user)
             if (!key) {
                 return XEEN_SERVICE_REQUIRED;
             }
-            if (key == 1u && xeen_character_details_on &&
-                xeen_character_details_click(g)) { /* add-on character_details: */
+            if (xeen_character_details_on && ((key == 1u && xeen_character_details_click(g)) ||
+                                              xeen_character_details_key(g, key))) { /* add-on character_details: */
                 return panel_set(g, DETAILS_POLL,
-                                 DETAILS_POLL_BOUNDARY); /* the click is its own; the poll again */
+                                 DETAILS_POLL_BOUNDARY); /* the click or arrow is its own; the poll again */
             }
             return details_end(g);
         case AWARDS_POLL: /* 41914 */

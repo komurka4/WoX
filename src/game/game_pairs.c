@@ -157,8 +157,10 @@ static uint32_t pair_carry_clouds(xeen_game *g)
     xeen_movement *m = &g->movement;
     uint8_t *f[2] = {NULL, NULL}, nam[XEEN_GAME_NAME_BYTES], *roster = NULL;
     size_t n[2] = {0, 0}, at[2] = {0, 0};
-    static const size_t need[2] = {XEEN_GAME_NAME_BYTES + XEEN_ROSTER_BYTES + XEEN_CLOUDS_PARTY_BYTES,
-                                   XEEN_GAME_NAME_BYTES + XEEN_ROSTER_BYTES + XEEN_DARK_PARTY_BYTES};
+    /* Phase 362: the Darkside party's length is the edition's (floppy 17E69: 5F8h zeros, 5F8h written) */
+    const size_t dark_party = xeen_edition_party_bytes(g->edition, 1);
+    const size_t need[2] = {XEEN_GAME_NAME_BYTES + XEEN_ROSTER_BYTES + XEEN_CLOUDS_PARTY_BYTES,
+                            XEEN_GAME_NAME_BYTES + XEEN_ROSTER_BYTES + dark_party};
     char names[2][16];
     unsigned w;
     uint32_t stop = 0;
@@ -183,7 +185,7 @@ static uint32_t pair_carry_clouds(xeen_game *g)
         nam[XEEN_GAME_NAME_PAIR_ID] = m->ds[XEEN_DS_PAIR_ID];
         memcpy(roster, f[0] + at[0] + XEEN_GAME_NAME_BYTES, XEEN_ROSTER_BYTES);
         cap_carried_levels(roster);
-        memset(m->ds + XEEN_DS_PARTY_FILE, 0, XEEN_DARK_PARTY_BYTES);
+        memset(m->ds + XEEN_DS_PARTY_FILE, 0, dark_party);
         memcpy(m->ds + XEEN_DS_PARTY_FILE, f[0] + at[0] + XEEN_GAME_NAME_BYTES + XEEN_ROSTER_BYTES,
                XEEN_CLOUDS_PARTY_BYTES);
         memcpy(f[0] + at[0], nam, sizeof nam);
@@ -196,8 +198,7 @@ static uint32_t pair_carry_clouds(xeen_game *g)
     memcpy(f[1] + at[1], nam, sizeof nam);
     memcpy(f[1] + at[1] + XEEN_GAME_NAME_BYTES, roster, XEEN_ROSTER_BYTES);
     xeen_item_regenerate_wares(m, newgame_draw, g);
-    memcpy(f[1] + at[1] + XEEN_GAME_NAME_BYTES + XEEN_ROSTER_BYTES, m->ds + XEEN_DS_PARTY_FILE,
-           XEEN_DARK_PARTY_BYTES);
+    memcpy(f[1] + at[1] + XEEN_GAME_NAME_BYTES + XEEN_ROSTER_BYTES, m->ds + XEEN_DS_PARTY_FILE, dark_party);
     if (!g->save_files->write(g->save_files->user, names[1], f[1], n[1])) {
         stop = PAIR_CARRY_STOP_WRITE_DARK;
     }

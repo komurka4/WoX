@@ -335,7 +335,9 @@ enum name_owner {
     NAME_GAME = 0,      /* the game's name: 20 characters (Original: A827, heading 4772) */
     NAME_CHARACTER = 1, /* a new character's name: 10 characters (create_name; Original: 3FF1C, heading 7418) */
     NAME_AMOUNT = 2,    /* an amount: digits (amount_key; Original: 28ABA) */
-    NAME_WORD = 3       /* operation 21's word: 30 characters under the script's title line (Original: 2E8E5, AC0F) */
+    NAME_WORD = 3,      /* operation 21's word: 30 characters under the script's title line (Original: 2E8E5, AC0F) */
+    NAME_PROTECTION = 4 /* the floppy op 47's word: 20 characters in window 0Bh under its prompt (floppy 251BE's
+                         * 1806:0816 at 25292, its own [BP-28h]; Phase 363, game_protection.c) */
 };
 /* xeen_game.amount_owner: who takes an amount the line entry read (amount_key). Original: 28ABA. */
 enum amount_owner {
@@ -600,9 +602,12 @@ struct xeen_game {
     int rest_starving;                         /* the party woke starving. Original: 2907C's DI and [BP-4] */
     xeen_timer_elapsed_state rest_elapsed;     /* the dream's wait on the frame timer */
     uint8_t dream_screen[XEEN_PRESENT_PIXELS]; /* the screen under the dream, restored after it (186B2 of page 8C90) */
-    /* The member last chosen at a Who-will prompt, plus 1 (0: none since the program started; a prompt answered with
-     * no member leaves it): the member a treasure's items go to first. Original: 57C9:0008 (outside DS), written at
-     * 2FC12, read by 2ED15. */
+    /* The member last chosen at a Who-will prompt, plus 1 (0: none since the program started or since the last
+     * event dispatch began; a prompt answered with no member leaves it): the member a treasure's items go to first.
+     * Original: 57C9:0008 (outside DS; floppy 46D2:0008), written at 2FC12, read by 2ED15, cleared by every dispatch's
+     * head 310D2 (Phase 396); nothing else writes it, so it is carried across every session rebuild (the panel's
+     * Load, the menu's Load, New Game, the inn's way out: xeen_game_session, Phase 399, owner C1) and is 0 only in a
+     * new program (the program start and each start after an XEEN.EXE movie hand-off). */
     uint8_t who_will_member;
     /* The event text buffer (XEEN_DS_TEXT_BUFFER) as it stood when the treasure dialog opened. The dialog's native
      * window staging writes that buffer, so the text is put back after the opening, after a key that is not an
@@ -722,6 +727,9 @@ struct xeen_game {
     xeen_timer_elapsed_state modal_elapsed; /* the modal poll's frame clock read (game_modal_poll.c's waits) */
     uint8_t backing[65535], resident[65535], texts[65535];
     uint8_t world;
+    /* Phase 362: the release of the session's archives (xeen/edition.h; 0 the CD): the party file's length, the
+     * slot files' names (DS texts), XEEN.CFG's length, the panel's T/P and op 47 follow it. */
+    xeen_edition edition;
     uint16_t map_id;
     xeen_game_phase phase;
     xeen_slice_navigation_result navigation;
@@ -1037,7 +1045,13 @@ struct xeen_game {
     int name_owner;
     unsigned long characters_created;
     creation_die dice[3]; /* character creation's three bouncing dice, reset at every creation entry (create_begin) */
-    char word[31]; /* Operation 21's 2894F word (2E8E5's BP-22h) */
+    char word[31]; /* Operation 21's 2894F word (2E8E5's BP-22h); the floppy op 47's (251BE's BP-28h, 20 characters) */
+    /* The floppy op 47 check (game_protection.c; floppy 251BE): the attempt being typed (0..2: 251BE's SI), the DS
+     * offset of the record the draw selected (BP-6), and the "Incorrect!" wait's elapsed state (25304..2530E). */
+    unsigned protection_attempt;
+    uint16_t protection_record;
+    xeen_timer_elapsed_state protection_elapsed;
+    int protection_marked; /* the wait's frame clock is marked (252FF) */
     /* A model of the DOS memory block the original reaches through one far pointer (the native has no such block):
      * it holds what was last loaded there, the first f42c_known bytes being established. The program start loads
      * laff1.voc into it; a location's voices, operation 50's text and the mirror's table load over its start; freeing
@@ -1332,7 +1346,8 @@ enum {
     PANEL_NAME_SCENE,
     PANEL_NAME_TICK,
     PANEL_CONFIRM,
-    PANEL_PREFERENCE /* The menu's 2B44D game preference poll */
+    PANEL_PREFERENCE, /* The menu's 2B44D game preference poll */
+    PANEL_PROTECTION_WAIT /* the floppy op 47's "Incorrect!" wait (25304..2530E; game_protection.c) */
 };
 
 /*
@@ -1363,6 +1378,9 @@ enum {
 #define PANEL_NAME_POLL_BOUNDARY         0x288c4u /* the name entry's (28876) key poll */
 #define PANEL_NAME_TICK_BOUNDARY         0x2890cu /* the name entry's cursor tick */
 #define PANEL_PREFERENCE_BOUNDARY        0x2b44du /* the new game's preference choice's key poll */
+/* The floppy op 47's "Incorrect!" wait: its input poll (floppy 25304's 1881A, returning at 25309; a floppy analysis
+ * address, Phase 363: the CD has no such wait). Its polls take no replay key (no new poll session: protection_wait). */
+#define PROTECTION_WAIT_BOUNDARY         0x25309u
 #define LOCATION_END_WAIT_BOUNDARY       0x2808bu /* a location's leaving voice: 28086's 187E9(1, 0) loop */
 #define LOCATION_POLL_BOUNDARY 0x26e65u /* the 26E60 loop's 189E3 */
 #define LOCATION_TICK_BOUNDARY 0x26e73u /* its 4EA1C */
@@ -1834,7 +1852,7 @@ int menu_load_word(xeen_game *g, uint16_t word, const char *name);
 
 /* game_window_text.c: the window text layer (4F6F8 frames, 4E38C text, 4F1BE borders) and the 28876 input line */
 void layout_carry(xeen_game *g, const xeen_text_layout *was, int cursor);
-void confirm_text(xeen_game *g, const char *text);
+void window_frame(xeen_game *g, uint16_t window);
 void input_cursor_step(xeen_game *g);
 void text_cursor_carry(xeen_game *g, const uint16_t inner[4]);
 /* menu_window_text's FRAMED: draw the window's frame first (4F6F8; a window not yet open also gets 1871B's font and
@@ -1847,6 +1865,12 @@ void menu_window_text(xeen_game *g, uint16_t window, int framed, const char *tex
 void menu_window_text_on(xeen_game *g, uint16_t window, const char *text);
 void input_line(xeen_game *g, uint16_t window, const char *line);
 void text_frame_reset(xeen_game *g);
+void window_open_in(xeen_game *g, xeen_movement *m, unsigned n);
+void window_open(xeen_game *g, unsigned n);
+void text_entry_trace(unsigned window, const xeen_text_layout *l, const uint8_t *text, size_t size);
+void window38_entry_trace(const xeen_game *g, const uint8_t *text, size_t size);
+xeen_status window38_text(xeen_game *g, const uint8_t *text, size_t size);
+void who_will_entry(const xeen_game *g, const uint16_t window36[4], xeen_text_layout *l);
 
 /*
  * game_menu.c: the main menu (1660E), Load Saved Game, the outer loop to the loaded game's 19E82,
@@ -1966,6 +1990,20 @@ uint32_t inn_save_files(xeen_game *g);
  * the name and the stat exchange 3F9C4
  */
 xeen_status create_named(xeen_game *g);
+/* The floppy op 47 manual-word check (game_protection.c): its start at the interpreter's XEEN_EVENT_PROTECTION, the
+ * entered word (the line entry's owner NAME_PROTECTION) and the "Incorrect!" wait's stage. */
+xeen_status protection_begin(xeen_game *g);
+xeen_status protection_entered(xeen_game *g);
+xeen_status protection_wait(xeen_game *g, xeen_timer_bios bios, void *user);
+/* The line entry's start (game_name_entry.c): the buttons routed to it and its prompt shown with the empty line. */
+int entry_prompt_shown(xeen_game *g);
+/* Whether WORD equals TEXT (its first KNOWN bytes readable) by the case-folded compare 14CDF (floppy 14CC7); a
+ * compare that would read past KNOWN is no match. */
+int entry_word_matches(const char *word, const uint8_t *text, size_t known);
+/* Phase 381: the mirror word's row search (game_name_entry.c): the edition's rows (the floppy's one fewer, owner
+ * decision Q-E after Phase 380) over the file block; 1 with *AX the answer (row + 1, 0 none), 0 past the known bytes. */
+int mirror_word_search(int floppy, uint8_t world, uint8_t party_map, const uint8_t *block, uint32_t known,
+                       const char *word, uint16_t *ax);
 xeen_status create_begin(xeen_game *g);
 xeen_status create_resume(xeen_game *g, xeen_timer_bios bios, void *user);
 

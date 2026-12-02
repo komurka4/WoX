@@ -39,7 +39,11 @@
  * An original defect (the record table is kept as bytes to reproduce it); the bends themselves are not stopped. */
 #define FM1_SWEEP_TICKS 400u
 
-enum { OPL_LEVEL = 0x40, OPL_FNUMBER_LOW = 0xa0, OPL_KEY_BLOCK = 0xb0, OPL_FEEDBACK = 0xc0 };
+/* Operator register groups, as in the two-bank sequence backend. */
+enum {
+    OPL_CHARACTER = 0x20, OPL_LEVEL = 0x40, OPL_ATTACK_DECAY = 0x60, OPL_SUSTAIN_RELEASE = 0x80,
+    OPL_FNUMBER_LOW = 0xa0, OPL_KEY_BLOCK = 0xb0, OPL_FEEDBACK = 0xc0, OPL_WAVEFORM = 0xe0
+};
 #define FM1_KEY_ON 0x2000u
 /* The word's block and F-number (its bits 0..12): the frequency without the key-on bit. */
 #define FM1_BLOCK_FNUM 0x1fffu
@@ -155,7 +159,7 @@ static unsigned fm1_note(const Fm1Sequence *s, unsigned note)
  * as the driver's. */
 static int fm1_instrument(Fm1Sequence *s, unsigned ch, const uint8_t *data, size_t size, unsigned at)
 {
-    static const uint8_t regs[5] = {0x20, 0x40, 0x60, 0x80, 0xe0};
+    static const uint8_t regs[5] = {OPL_CHARACTER, OPL_LEVEL, OPL_ATTACK_DECAY, OPL_SUSTAIN_RELEASE, OPL_WAVEFORM};
     unsigned mod = s->overlay[FM1_MODULATOR + ch], car = s->overlay[FM1_CARRIER + ch];
     if (at > size || size - at < 11u) {
         fm1_fail(s, "FM instrument outside resource");
@@ -165,14 +169,14 @@ static int fm1_instrument(Fm1Sequence *s, unsigned ch, const uint8_t *data, size
     for (unsigned i = 0; i < 5u; i++) {
         fm1_opl(s, regs[i] + mod, data[i]);
     }
-    fm1_opl(s, 0x20u + car, data[5]);
+    fm1_opl(s, OPL_CHARACTER + car, data[5]);
     {
         uint8_t raw = data[6], add = (uint8_t)((uint8_t)(0x7fu - s->volume) >> 1), level = (uint8_t)(raw + add);
         s->carrier[ch] = raw;
         if (level > 0x3fu) {
             level = s->fade ? s->fade_left : 0x3fu;
         }
-        fm1_opl(s, 0x40u + car, level);
+        fm1_opl(s, OPL_LEVEL + car, level);
     }
     for (unsigned i = 2; i < 5u; i++) {
         fm1_opl(s, regs[i] + car, data[5 + i]);
@@ -651,7 +655,13 @@ static const struct fm1_build {
     unsigned cue_table, level_selector;
     int admus; /* the pitch-sweep defect and the effect program's voice test */
 } fm1_builds[] = {
-    {FM1_BLASTMUS_BYTES, FM1_BLASTMUS_CUES, 5u, 0}, /* blastmus (= specmus) */
+    /* blastmus (= specmus). Phase 374, owner decision Q-A after Phase 373: the floppy INTRO.CC's specmus (6202 bytes,
+     * the same entry jumps) is accepted and plays this model, the CD build's events. Its original differs only in
+     * (1) the OPL port, its init's first argument (XEEN.CFG's music port word) instead of the fixed 388h, and (2) the
+     * SB Pro mixer register 04h written 00h instead of 99h with 8D4C: hardware routing the native does not model (the
+     * renderer has no ports and does not apply mixer 04h). CTest phase374_floppy_drivers pins the acceptance and the
+     * CD build's events (xeen_dat_evidence/phase373/w3/specmus_norm.json, phase374/w1/gen_floppy.json). */
+    {FM1_BLASTMUS_BYTES, FM1_BLASTMUS_CUES, 5u, 0},
     {FM1_ADMUS_BYTES, FM1_ADMUS_CUES, 2u, 1},
 };
 /**

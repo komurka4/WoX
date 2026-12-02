@@ -191,7 +191,7 @@ static int lifecycle(void)
         c.music_auto = 1;
         memset(cfg, 0, sizeof cfg);
         cfg[4] = (uint8_t)auto_music;
-        xeen_music_resolve(&c, cfg, sizeof cfg, &r, text, sizeof text);
+        xeen_music_resolve(&c, XEEN_EDITION_CD, cfg, sizeof cfg, &r, text, sizeof text);
         CHECK(r.system == want[auto_music]);
         CHECK(xeen_audio_sc55_backed(r.system) == (auto_music == 5 || auto_music == 8 || auto_music == 9));
     }

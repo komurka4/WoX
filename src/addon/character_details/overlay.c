@@ -12,6 +12,7 @@
 #include "xeen/ds_globals.h"
 #include "xeen/party.h"
 #include "xeen/game.h"
+#include "xeen/input_poll.h"
 #include "xeen/resources.h"
 #include "xeen/sprites.h"
 #include "xeen/text_window.h"
@@ -186,5 +187,27 @@ int xeen_character_details_click(const xeen_game *g)
     n=entries(ds,v.record,v.stat,list);
     if(line<1u || line>n || list[line-1u]<0)return 0;
     cd.sel=list[line-1u];cd.sel_stat=v.stat;cd.sel_record=v.record;
+    return 1;
+}
+/* Phase 396 (owner, 2026-12-01): Up and Down choose a line as a click does (the first line with a detail when none is
+ * chosen; clamped at the ends, no wrap). */
+int xeen_character_details_key(const xeen_game *g,uint16_t key)
+{
+    xeen_game_details_view v;const uint8_t *ds;int list[20],at=-1,first=-1,to=-1,k;unsigned n;
+    if(!cd.started || !g || (key!=XEEN_KEY_UP && key!=XEEN_KEY_DOWN))return 0;
+    if(!xeen_game_details(g,&v) || (v.stat!=CD_STAT_SKILLS && v.stat!=CD_STAT_CONDITIONS))return 0;
+    if(!(ds=xeen_game_ds(g)) || (uint32_t)v.record+XEEN_CHARACTER_BYTES>0x10000u)return 0;
+    n=entries(ds,v.record,v.stat,list);
+    for(k=0;k<(int)n;++k){
+        if(list[k]<0)continue;                                           /* "None", "Good": never chosen */
+        if(first<0)first=k;
+        if(cd.sel>=0 && list[k]==cd.sel && cd.sel_stat==v.stat && cd.sel_record==v.record)at=k;
+    }
+    if(first<0)return 0;                                                 /* nothing to choose: the original closes */
+    if(at<0)to=first;
+    else if(key==XEEN_KEY_DOWN){for(k=at+1;k<(int)n && to<0;++k)if(list[k]>=0)to=k;}
+    else for(k=at-1;k>=0 && to<0;--k)if(list[k]>=0)to=k;
+    if(to<0)to=at;                                                       /* at an end: stays */
+    cd.sel=list[to];cd.sel_stat=v.stat;cd.sel_record=v.record;
     return 1;
 }

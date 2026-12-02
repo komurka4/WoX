@@ -366,8 +366,8 @@ int explore_version_requested(int argc, char **argv)
 static void print_usage(FILE *out, const char *argv0)
 {
     fprintf(out,
-            "usage: %s [--data-dir DIR (the game data directory: XEEN.CC, DARK.CC; default wox.cfg "
-            "[files] data_dir, auto = the working directory)] [--fullscreen (overrides [display] "
+            "usage: %s [--data-dir DIR (the game data directory: the CDs' CUE/BIN images, else GAME1.GOG / "
+            "GAME2.GOG, else XEEN.CC, DARK.CC; default wox.cfg [files] data_dir, auto = the working directory)] [--fullscreen (overrides [display] "
             "fullscreen; a window otherwise)] [--menu | --no-menu (a window starts at the main "
             "menu, --no-menu loads the saves; headless loads the saves unless --menu)] "
             "[--cloud-save FILE --dark-save FILE (default DIR/XEEN01.WOX, DIR/DARK01.WOX)] "
@@ -396,7 +396,7 @@ static void print_usage(FILE *out, const char *argv0)
             "exploration, combat and modal waits)] [--rng-time HH:MM:SS.CS] [--evidence "
             "PREFIX] [--save-output NEW_DIR] (at "
             "a main menu, input continues after '|': L S C O V and digits are its keys, A "
-            "Enter, X Esc) [--save-dir WRITABLE_DIR (created when missing; overrides wox.cfg [files] save_dir, "
+            "Enter, X Esc, ~ a poll with no key) [--save-dir WRITABLE_DIR (created when missing; overrides wox.cfg [files] save_dir, "
             "whose auto is a window's working directory)] [--dos-date YYYY-MM-DD] "
             "[--frontend-input (replay keys through the window "
             "key path)] [--boss-each-key (Phase161 host test control: an F10 boss-screen "
@@ -418,7 +418,9 @@ static void print_usage(FILE *out, const char *argv0)
             "(P) at the training grounds shows the levels, costs and limits, "
             "damage_numbers = damage, healing and misses shown as numbers over the "
             "portraits and the monsters, damage_numbers.stack = with damage_numbers, one "
-            "running total per target, monster_difficulty = a difficulty icon over each "
+            "running total per target, prevent_duplicate_learning = refuse duplicate skill and spell lessons, "
+            "broken_gear_icons = broken weapon, armor and "
+            "accessory icons on the character portraits, monster_difficulty = a difficulty icon over each "
             "monster (sword, crossed swords, shield, skull; none for trivial ones), "
             "spell_short_description = a short description of the ready or highlighted "
             "spell in a box under the Cast Spell dialog, mouse_scroll = the mouse wheel "
@@ -428,20 +430,24 @@ static void print_usage(FILE *out, const char *argv0)
             "Castleview's pyramid and Ellinger's Tower) and the Skyroad's tents on the map "
             "(M) and the minimap where the map shows "
             "their cell, character_details = the character view's stat popups explain the "
-            "values, a click on a skill or a condition shows what it does, spell_list_sort "
+            "values, a click, or Up/Down, on a skill or a condition shows what it does, spell_list_sort "
             "= a button (O) above the spell lists switches a character's list between A-Z "
             "and grouped by type (kept per save slot in ADDONnn.WOX), world_map = in the map "
             "(M), W "
             "or the World Map button shows the whole world's surface on one screen (arrows "
-            "or a drag pan, the wheel or PgUp/PgDn zoom 100%%/50%%/the whole world, Esc "
-            "closes), quest_journal = in the Quests dialog (V) a number or a click on a quest "
+            "or a drag pan, the - and + buttons, PgUp/PgDn, + and - or the wheel zoom "
+            "100%%/50%%/the whole world, the Esc button or Esc closes), quest_journal = in the Quests dialog (V) a number or a click on a quest "
             "item shows its description (Space closes it), and with world_map a quest's or a "
             "note's number shows its place on the world map, please_wait_skip = the "
             "\"Please Wait...\" box of a map load is not shown, ");
     /* Phase 318: a second literal (C99's 4095-character limit). */
     fprintf(out, "wizard_eye_plus = while Wizard Eye is on and the minimap is clicked on (= automap), the cells "
                  "not yet seen show what is there through a checkerboard (wox.cfg wizard_eye_plus.indoor, "
-                 ".outdoor, .sky = 1px, 2px or black; default black))] ");
+                 ".outdoor, .sky = 1px, 2px or black; default black), protection_skip = the floppy edition's "
+                 "manual-word check passes without input, no effect on the CD, quest_award_notices = a notice "
+                 "slides into the 3D view when a quest is given or finished or a title is received, "
+                 "pointer_overscan = the mouse cursor may move past the right and bottom edges until one pixel "
+                 "is visible (clicks act as at the original's edge; window cursor only, not authentic_cursor))] ");
     /* The bug fixes' part is a second string: one literal would pass C99's 4095-character limit. */
     fprintf(out,
             "[--bugfix NAME... "

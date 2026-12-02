@@ -69,7 +69,10 @@ int xeen_save_header_read(const uint8_t *f, size_t n, int full, xeen_save_header
     party = roster + XEEN_ROSTER_BYTES; /* the maze.pty block from XEEN_DS_PARTY_FILE */
     out->preference = party[XEEN_PARTY_FILE_OFFSET(XEEN_DS_GAME_PREFERENCE)];
     count = party[XEEN_PARTY_FILE_OFFSET(XEEN_DS_PARTY_COUNT)];
-    for (i = 0; i < count && i < 0x5f8u; ++i) {
+    /* 199B7 reads the party block (5FAh bytes, 19A78) and loops while the member index is below its count byte
+     * (19ADE). COUNT is that byte (at most FFh), so the indices stay inside the block's 5F8h member bytes and the
+     * size check above covers every member read. */
+    for (i = 0; i < count; ++i) {
         /* 19A95: roster + id*162h, unsigned id; a record past the roster
          * buffer is refused. */
         const uint8_t *ch;
@@ -81,7 +84,9 @@ int xeen_save_header_read(const uint8_t *f, size_t n, int full, xeen_save_header
         }
         ch = roster + (size_t)party[XEEN_PARTY_FILE_OFFSET(XEEN_DS_PARTY_MEMBERS) + i] * XEEN_CHARACTER_BYTES;
         level = xeen_character_current_level(ch);
-        if (ch[0] && out->level < level) {
+        /* 19AC8 tests the record's byte +00h, the first of its NUL-padded name (docs/coverage/
+         * CHARACTER_RECORD_LAYOUT.md +00h): a member without a name gives no level. */
+        if (ch[0] != '\0' && out->level < level) {
             out->level = (uint8_t)level;
         }
     }

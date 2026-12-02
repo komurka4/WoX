@@ -261,12 +261,8 @@ static xeen_status rest_wake(xeen_game *g)
         XEEN_DAMAGE_NUMBERS(hp_restore(m->ds,
                                        XEEN_PARTY_RECORD(i),
                                        xeen_combat_max_hp(m, ch))); /* add-on hook */
-        xeen_write16(m,
-                     (uint16_t)(XEEN_PARTY_RECORDS + i * XEEN_CHARACTER_BYTES + XEEN_CHARACTER_HP),
-                     xeen_combat_max_hp(m, ch));
-        xeen_write16(m,
-                     (uint16_t)(XEEN_PARTY_RECORDS + i * XEEN_CHARACTER_BYTES + XEEN_CHARACTER_SP),
-                     xeen_combat_max_sp(m, ch));
+        xeen_write16(m, (uint16_t)(XEEN_PARTY_RECORD(i) + XEEN_CHARACTER_HP), xeen_combat_max_hp(m, ch));
+        xeen_write16(m, (uint16_t)(XEEN_PARTY_RECORD(i) + XEEN_CHARACTER_SP), xeen_combat_max_sp(m, ch));
     }
     if (g->presentation) {
         (void)xeen_world_entry_party_bar(m, g->presentation,

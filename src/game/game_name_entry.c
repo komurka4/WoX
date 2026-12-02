@@ -22,6 +22,9 @@ enum {
     MIRROR_STOP_TABLE = 0x2ea2a,             /* a destination past the loaded table */
     MIRROR_STOP_SOUND = 0x2ea3e              /* the transport's effect */
 };
+/* The entry line's field width in pixels: the C8h that 2E8E5, 3FF1C and 16332 pass to 2894F, which formats it into the
+ * line's 04nnn background box (DS:5871 / 587F). */
+enum { ENTRY_FIELD_WIDTH = 0xc8 };
 /* TEXT's first 1000 bytes in hex, the observers' evidence form, in a static buffer that the next call overwrites. */
 static const char *hex_text(const char *text)
 {
@@ -37,15 +40,23 @@ static const char *hex_text(const char *text)
  * the game's name (the event text buffer A827). The amount entry has none (amount_key keeps its digits). */
 static uint8_t *entry_buffer(xeen_game *g)
 {
-    return g->name_owner == NAME_WORD ? (uint8_t *)g->word
+    return g->name_owner == NAME_WORD || g->name_owner == NAME_PROTECTION ? (uint8_t *)g->word
            : g->name_owner            ? (uint8_t *)g->create_name
                                       : g->movement.ds + XEEN_DS_TEXT_BUFFER;
 }
-/* The most characters the entry takes: 30 for the word, 10 for a character's name, 20 for the game's name (the
- * lengths 2E8E5, 3FF1C and 16332 pass to 2894F). */
+/* The most characters the entry takes: 30 for the word, 10 for a character's name, 20 for the game's name and the
+ * floppy op 47's word (the lengths 2E8E5, 3FF1C, 16332 and the floppy 251BE pass to 2894F / floppy 28876). */
 static unsigned entry_limit(const xeen_game *g)
 {
-    return g->name_owner == NAME_WORD ? 30u : g->name_owner ? 10u : 20u;
+    return g->name_owner == NAME_WORD         ? 30u
+           : g->name_owner == NAME_PROTECTION ? XEEN_PROTECTION_INPUT_LIMIT
+           : g->name_owner                    ? 10u
+                                              : 20u;
+}
+/* The window the entry types in: 0Bh for the floppy op 47 (251BE passes 0Bh), else the scroll window 6. */
+static uint16_t entry_window(const xeen_game *g)
+{
+    return g->name_owner == NAME_PROTECTION ? XEEN_WINDOW_VIEW : XEEN_WINDOW_SCROLL;
 }
 /**
  * Draws the name entry line (a character's name, operation 21's word or the game's name) with its cursor; EMPTY
@@ -60,9 +71,16 @@ static void name_text(xeen_game *g, int empty)
      * operation 21's word (2E8E5: AC0F, the title line). */
     const char *name = (const char *)entry_buffer(g);
     if (empty) {
-        (void)snprintf(line, sizeof line, ds_text(g, XEEN_TEXT_ENTRY_FIELD), 0xc8);
+        (void)snprintf(line, sizeof line, ds_text(g, XEEN_TEXT_ENTRY_FIELD), ENTRY_FIELD_WIDTH);
     } else {
-        (void)snprintf(line, sizeof line, ds_text(g, XEEN_TEXT_ENTRY_FIELD_TEXT), 0xc8, name);
+        (void)snprintf(line, sizeof line, ds_text(g, XEEN_TEXT_ENTRY_FIELD_TEXT), ENTRY_FIELD_WIDTH, name);
+    }
+    if (g->name_owner == NAME_PROTECTION) {
+        /* The floppy op 47: the empty line alone in window 0Bh at the carried write position (floppy 28876's 288AE
+         * 4D4CE(0Bh)); 251BE drew the prompt once (25271), and after a failure the "Incorrect!" texts (252E1, 252EF). */
+        menu_window_text_on(g, XEEN_WINDOW_VIEW, line);
+        input_line(g, XEEN_WINDOW_VIEW, line);
+        return;
     }
     (void)snprintf(text, sizeof text, "%s%s",
                    ds_text(g, g->name_owner == NAME_WORD ? XEEN_DS_TEXT_BUFFER_2
@@ -74,16 +92,32 @@ static void name_text(xeen_game *g, int empty)
                                       hex_text(text)); /* Evidence: 2E8E5's 4E38C(6) */
     }
     menu_window_text(g, XEEN_WINDOW_SCROLL, WINDOW_FRAMED, text);
-    input_line(g, 6, line);
+    input_line(g, XEEN_WINDOW_SCROLL, line);
+}
+/* After an edit, 2894F draws the entry line alone (the 587F line with the text typed so far) where the last text left
+ * the write position, in the entry's window (entry_window); the title or prompt above it is not drawn again. A redraw
+ * of the title would start from the justification the line's closing 03 'c' leaves (C0C), and its wrapped first line
+ * would move by a pixel. Original: 28A28..28A55: 14BBA(587F), 4E38C(window), 50BF6(window); the floppy op 47's
+ * line entry, floppy 28876: 2894F..2897C: 14BA2(5C5F), 4D4CE(0Bh), 1840C(0Bh). */
+static void name_line(xeen_game *g)
+{
+    char line[96];
+    (void)snprintf(line, sizeof line, ds_text(g, XEEN_TEXT_ENTRY_FIELD_TEXT), ENTRY_FIELD_WIDTH,
+                   (const char *)entry_buffer(g));
+    if (g->name_owner == NAME_WORD) {
+        xeen_presentation_trace_extra("wordtext 6 %s", hex_text(line)); /* Evidence: 28A4F's 4E38C(6) */
+    }
+    menu_window_text_on(g, entry_window(g), line);
+    input_line(g, entry_window(g), line);
 }
 /* Routes the keys to the entry (the button tables pushed, the defaults installed) and shows its prompt with the
- * empty line in the scroll; 0 when the scroll could not be presented. */
-static int entry_prompt_shown(xeen_game *g)
+ * empty line in its window (entry_window); 0 when the window could not be presented. */
+int entry_prompt_shown(xeen_game *g)
 {
     xeen_button_stack(g->movement.ds, XEEN_BUTTON_PUSH, XEEN_DS_SEGMENT);
     button_defaults(&g->movement);
     name_text(g, 1);
-    return xeen_presentation_update_window(g->presentation, XEEN_WINDOW_SCROLL) == XEEN_OK;
+    return xeen_presentation_update_window(g->presentation, entry_window(g)) == XEEN_OK;
 }
 /** Starts the name entry (2894F): routes the keys to the menu and draws the empty line. */
 xeen_status name_begin(xeen_game *g)
@@ -162,6 +196,7 @@ static void entry_capitalise(uint8_t *buf, unsigned length)
  * line. Enter ends the entry with the text, Escape with none; either clears the key code and the entry flag, pops
  * the entry's button set and goes on to its owner (word_done, create_named or name_done). Any other key keeps
  * polling.
+ * Original: 2894F's loop: 289B4..28A87 (the edit, the capitalisation), 28A28 (the line, name_line).
  */
 static xeen_status name_key(xeen_game *g, uint8_t ch)
 {
@@ -174,8 +209,8 @@ static xeen_status name_key(xeen_game *g, uint8_t ch)
     ds[XEEN_DS_SIGN_SHOWN] = g->panel_name_sign_shown;
     if (entry_edit(buf, &length, entry_limit(g), ch)) {
         entry_capitalise(buf, length);
-        name_text(g, 0);
-        (void)xeen_presentation_update_window(g->presentation, XEEN_WINDOW_SCROLL);
+        name_line(g);
+        (void)xeen_presentation_update_window(g->presentation, entry_window(g));
         ++g->scene_returns;
     }
     g->panel_name_length = length;
@@ -189,7 +224,10 @@ static xeen_status name_key(xeen_game *g, uint8_t ch)
     xeen_write16(&g->movement, XEEN_DS_INPUT_CODE, 0);
     ds[XEEN_DS_TEXT_ENTRY] = 0;
     xeen_button_stack(ds, XEEN_BUTTON_POP, XEEN_DS_SEGMENT);
-    return g->name_owner == NAME_WORD ? word_done(g) : g->name_owner ? create_named(g) : name_done(g);
+    return g->name_owner == NAME_WORD         ? word_done(g)
+           : g->name_owner == NAME_PROTECTION ? protection_entered(g)
+           : g->name_owner                    ? create_named(g)
+                                              : name_done(g);
 }
 /* Asks the party for a word, for the script's operation 21 (a password, or the mirror's destination when the record's
  * type is 0) or 55: the speech window closed first when open; the title (the record's text, "What's the Password?"
@@ -273,23 +311,54 @@ static enum word_match word_match(const char *word, const uint8_t *text, size_t 
         }
     }
 }
+int entry_word_matches(const char *word, const uint8_t *text, size_t known)
+{
+    return word_match(word, text, known) == WORD_MATCHES;
+}
+/* The mirror's row search over the file block BLOCK (KNOWN bytes known), 32 bytes a row, from row 26h on Clouds above
+ * map 32 (else from 0): a row whose name matches WORD (case folded) answers the row + 1 in *AX (0: no match) and ends
+ * the search. A preserved quirk: the loop's test lets it also compare the row at its limit (the CD's 3Eh on Clouds,
+ * 24h on Darkside), past both files' ends: the block's older bytes (on Clouds the voice whereto.voc left there, whose
+ * "&" matches). The floppy edition's (FLOPPY) tables are one row shorter (61 and 35 rows) and its loop's limit and the
+ * row a match sets are one lower (3Dh, 23h): the same quirk, one row past its own tables (owner decision Q-E after
+ * Phase 380). Returns 1, or 0 when a comparison reaches a byte past the known part (the table's stop).
+ * Original: 2E9AC (SI = 26h when DS 94 = 0 and ED99 > 20h); 14CDF; DI, SI = 3Eh; the test 2EA53 (floppy 31309:
+ * 313D6 SI = 26h; 14CC7; 31455 SI = 3Dh; the test 3146F with 31467 23h / 3146C 3Dh). */
+int mirror_word_search(int floppy, uint8_t world, uint8_t party_map, const uint8_t *block, uint32_t known,
+                       const char *word, uint16_t *ax)
+{
+    /* the rows: CD Clouds 62 (3Eh; from row 26h above map 20h), Darkside 36 (24h): the files' 1984 and 1152 bytes;
+     * floppy 61 (3Dh) and 35 (23h): 1952 and 1120 bytes */
+    const unsigned last = floppy ? 0x3du : 0x3eu; /* the Clouds limit, and the row a match sets in either world */
+    unsigned mirror_row = !world && party_map > 32u ? 0x26u : 0u,
+             limit = world ? (floppy ? 0x23u : 0x24u) : last, dx;
+    *ax = 0;
+    do {
+        /* 14CDF over the block: the word against the row's name; a byte outside the known part is a stop. */
+        uint32_t at = MIRROR_ROW_BYTES * mirror_row;
+        enum word_match match = at < known ? word_match(word, block + at, known - at) : WORD_PAST_KNOWN;
+        if (match == WORD_PAST_KNOWN) {
+            return 0;
+        }
+        if (match == WORD_MATCHES) {
+            *ax = (uint16_t)(mirror_row + 1u);
+            mirror_row = last;
+        }
+        dx = mirror_row++;
+    } while (limit > dx);
+    return 1;
+}
 /* The mirror's word: the world's destination table (xeenmirr.txt or darkmirr.txt, both in DARK.CC, loaded into the
- * file block) is searched row by row, 32 bytes a row, from row 26h on Clouds above map 32 (else from 0): a row whose
- * name matches the word (case folded) answers the row + 1, with the transport sound, and ends the search. A
- * preserved quirk: the loop's test lets it also compare the row at its limit (3Eh on Clouds, 24h on Darkside),
- * past both files' ends: the block's older bytes (on Clouds the voice whereto.voc left there, whose "&" matches).
- * Returns 1 with *AX (0: no match), or 0 with *ST the stop: no memory for the table, a comparison past the block's
- * known bytes, the sound.
- * Original: 2E9AC (SI = 26h when DS 94 = 0 and ED99 > 20h); F5E8 = DS:614C with DS:9E / DS:9A; 191DE(1),
- * 18975(F5E8) into F42C (8582 the size), 191DE(94); 14CDF; DI, SI = 3Eh and 1880E(33h); the test 2EA53. */
+ * file block) searched for the word in the edition's rows (mirror_word_search); a match plays the transport sound
+ * (the search's end: no row follows it). Returns 1 with *AX (0: no match), or 0 with *ST the stop: no memory for the
+ * table, a comparison past the block's known bytes, the sound.
+ * Original: 2E9AC; F5E8 = DS:614C with DS:9E / DS:9A; 191DE(1), 18975(F5E8) into F42C (8582 the size), 191DE(94);
+ * the loop 2EA15..2EA58 with 1880E(33h) at a match (floppy 31309: 3142F..31474, 18644(33h)). */
 static int word_mirror(xeen_game *g, uint16_t *ax, xeen_status *st)
 {
     xeen_movement *m = &g->movement;
     uint8_t *ds = m->ds;
     uint8_t world = ds[XEEN_DS_WORLD];
-    /* the rows: Clouds 62 (3Eh; from row 26h above map 20h), Darkside 36 (24h): the files' 1984 and 1152 bytes */
-    unsigned mirror_row = !world && ds[XEEN_DS_PARTY_MAP] > 32u ? 0x26u : 0u,
-             limit = world ? 0x24u : 0x3eu, dx;
     char file[16];
     size_t n = 0;
     uint8_t *b;
@@ -305,28 +374,15 @@ static int word_mirror(xeen_game *g, uint16_t *ax, xeen_status *st)
     }
     f42c_load(g, b, n);
     free(b);
-    *ax = 0;
-    do {
-        /* 14CDF over the block: the word against the row's name; a byte outside the known part is a stop. */
-        uint32_t at = MIRROR_ROW_BYTES * mirror_row;
-        enum word_match match = at < g->f42c_known
-                                        ? word_match(g->word, g->f42c + at, g->f42c_known - at)
-                                        : WORD_PAST_KNOWN;
-        if (match == WORD_PAST_KNOWN) {
-            *st = panel_stop(g, MIRROR_STOP_TABLE);
-            return 0;
-        }
-        if (match == WORD_MATCHES) {
-            *ax = (uint16_t)(mirror_row + 1u);
-            mirror_row = 0x3e;
-            if (sound_effect(g, XEEN_CUE_TRANSPORTED) !=
-                XEEN_OK) {
-                *st = panel_stop(g, MIRROR_STOP_SOUND);
-                return 0;
-            }
-        }
-        dx = mirror_row++;
-    } while (limit > dx);
+    if (!mirror_word_search(g->edition == XEEN_EDITION_FLOPPY, world, ds[XEEN_DS_PARTY_MAP], g->f42c, g->f42c_known,
+                            g->word, ax)) {
+        *st = panel_stop(g, MIRROR_STOP_TABLE);
+        return 0;
+    }
+    if (*ax && sound_effect(g, XEEN_CUE_TRANSPORTED) != XEEN_OK) {
+        *st = panel_stop(g, MIRROR_STOP_SOUND);
+        return 0;
+    }
     return 1;
 }
 /* The word was entered (Enter or Escape): an empty word answers 0; the mirror's (type 0) answers its row
@@ -397,7 +453,7 @@ static xeen_status name_done(xeen_game *g)
         memcpy(g->save_slots[slot - 1u].line, line, k);
         g->save_slots[slot - 1u].line[k] = 0;
     }
-    xeen_window_open(m, XEEN_WINDOW_VIEW_DIALOG);
+    window_open(g, XEEN_WINDOW_VIEW_DIALOG);
     if (!dialog_text(g)) {
         return panel_stop(g, DIALOG_STOP_TEXT);
     }

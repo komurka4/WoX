@@ -63,6 +63,8 @@ enum {
     FM_EVENT_WAIT = 1,        /* the channel nibble, or when it is 0 the operand byte */
     FM_EVENT_INSTRUMENT = 2,  /* the channel's instrument record (22 effect, 26 song bytes) */
     FM_EVENT_LEVEL = 3,       /* effect: (3 or 4 = bank, level), as the song's kind 10 */
+    FM_EVENT_IGNORED_4 = 4,   /* song: two operand bytes the driver passes over */
+    FM_EVENT_IGNORED_5 = 5,   /* song: as kind 4 */
     FM_EVENT_FREQUENCY = 6,   /* effect: the note's frequency, the key unchanged */
     FM_EVENT_KEY_OFF = 7,     /* effect: clears the key-on bit */
     FM_EVENT_NOTE_OFF = 8,    /* song: key off at the remembered frequency; effect: note, no key */
@@ -74,6 +76,9 @@ enum {
     FM_EVENT_BEND_ON = 14,    /* rate, delta high, delta low */
     FM_EVENT_END = 15         /* FFh: return from a call, or restart; any other: the stream ends */
 };
+/* The instrument slots of each table (song, effect: kind 2 stores, kind 12 loads by slot) and the bytes of one
+ * instrument record (fm_instrument's two operator banks of 11). */
+enum { FM_INSTRUMENT_SLOTS = 16, FM_INSTRUMENT_BYTES = 22 };
 
 struct SBProSequence {
     uint8_t *overlay;
@@ -83,7 +88,7 @@ struct SBProSequence {
     void *context;
     uint64_t now, next;
     unsigned pos[2], start, wait[2], active[2];
-    unsigned instruments[2][16], returns[16], depth;
+    unsigned instruments[2][FM_INSTRUMENT_SLOTS], returns[16], depth;
     uint8_t frequency[18];
     uint8_t carrier[2][9], level[2][9];
     uint8_t bend_on[9], bend_rate[9], bend_phase[9];
@@ -244,12 +249,12 @@ static unsigned fm_operand_bytes(unsigned kind, unsigned channel, unsigned effec
         case FM_EVENT_WAIT:
             return channel ? 0 : 1;
         case FM_EVENT_INSTRUMENT:
-            return effect ? 22 : 26;
+            return effect ? FM_INSTRUMENT_BYTES : 26;
         case FM_EVENT_LEVEL:
             return effect ? 2 : 0;
         case FM_EVENT_CALL:
-        case 4:
-        case 5:
+        case FM_EVENT_IGNORED_4:
+        case FM_EVENT_IGNORED_5:
         case FM_EVENT_CONTROL:
             return effect ? 0 : 2;
         case FM_EVENT_NOTE_ON:
@@ -260,6 +265,10 @@ static unsigned fm_operand_bytes(unsigned kind, unsigned channel, unsigned effec
             return 1;
         case FM_EVENT_BEND_ON:
             return 3;
+        case FM_EVENT_KEY_OFF:
+        case FM_EVENT_SYSEX:
+        case FM_EVENT_BEND_OFF:
+        case FM_EVENT_END:
         default:
             return 0;
     }
@@ -321,7 +330,7 @@ static int fm_channel_refused(const SBProSequence *s, const FmEvent *e, unsigned
  * full. */
 static int fm_call(SBProSequence *s, const uint8_t *data, unsigned *p)
 {
-    if (s->depth == 16) {
+    if (s->depth == sizeof s->returns / sizeof s->returns[0]) {
         fm_fail(s, "FM call stack overflow");
         return 0;
     }
@@ -334,13 +343,13 @@ static int fm_call(SBProSequence *s, const uint8_t *data, unsigned *p)
  * skipped before). 0 when the slot is past 15 or its record is missing or past the resource. */
 static int fm_program(SBProSequence *s, const FmEvent *e, unsigned effect, const uint8_t *data, size_t size)
 {
-    if (e->a >= 16) {
+    if (e->a >= FM_INSTRUMENT_SLOTS) {
         fm_fail(s, "FM instrument slot outside range");
         return 0;
     }
     if (effect || e->channel <= 6) {
         unsigned at = s->instruments[effect][e->a];
-        if (!at || at > size || size - at < 22) {
+        if (!at || at > size || size - at < FM_INSTRUMENT_BYTES) {
             fm_fail(s, "FM instrument outside resource");
             return 0;
         }

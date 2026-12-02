@@ -14,8 +14,9 @@
 #include <stdlib.h>
 #include <string.h>
 
-/* Caption presentation waits for retrace even inside a tight sound-busy
- * loop. Keep that advance local to captions so voice-only timing is preserved.
+/* Caption presentation waits for retrace even inside a tight sound-busy loop. Phase 384: the
+ * caption routine 1EAEB flips in both speech modes (its speech branch 1EB7F clears the counter, then
+ * the flip 2A7AE at 1EB88), so the voice mode's present is the same flip.
  */
 static int darkside_present_subtitles(Cinematic *cinematic, Subtitles *s, const Blob *font,
                                       const Blob *box, const char *name)
@@ -23,7 +24,7 @@ static int darkside_present_subtitles(Cinematic *cinematic, Subtitles *s, const 
 
     if (cinematic->approximate && !cinematic->subtitles) {
         s->counter = 0;
-        return cine_retrace(cinematic) && cine_present(cinematic, name, name);
+        return cine_flip(cinematic, name, name); /* 1EAEB ends in the flip 2A7AE (1EB88) */
     }
     if (cinematic->approximate) {
         uint64_t elapsed = cine_secondary_elapsed(cinematic);
@@ -56,7 +57,7 @@ static int darkside_present_subtitles(Cinematic *cinematic, Subtitles *s, const 
         !text_draw_subtitle(font, s->window, cinematic->pixels)) {
         return 0;
     }
-    return cine_retrace(cinematic) && cine_present(cinematic, name, name);
+    return cine_flip(cinematic, name, name); /* 1EAEB ends in the flip 2A7AE (1EB88) */
 }
 
 /* Keep presenting the current Darkside composition while the primary timer is below the
@@ -155,7 +156,9 @@ static const int DARKSIDE_BALL_REVEAL_CLAW_Y[32] = {
 static int darkside_scene_load_opening(Cinematic *cinematic, CC *archive,
                                        DarksideOpeningAssets *assets, DarksideOpeningWork *work)
 {
-    if (cinematic->dump) {
+    /* Phase 384: only when the player has not opened the dump's event list already (reopening it
+     * truncated the selector's line and leaked the first stream; a dump-only diagnostic). */
+    if (cinematic->dump && !cinematic->events) {
         {
             char path[4096];
             if (snprintf(path, sizeof(path), "%s/events.csv", cinematic->dump) >=
@@ -207,10 +210,10 @@ static int darkside_scene_nwc_logo(Cinematic *cinematic, DarksideOpeningAssets *
                                    DarksideOpeningWork *work)
 {
     cine_restore(cinematic, 0);
-    /* Show the background before fading it in. Legacy retains its separate
+    /* Show the background before fading it in (the flip at 17C8E). Legacy retains its separate
      * diagnostic presentation stream.
      */
-    if (cinematic->approximate && !cine_present(cinematic, "nwc-initial", "nwc-initial")) {
+    if (cinematic->approximate && !cine_flip(cinematic, "nwc-initial", "nwc-initial")) {
         return 0;
     }
     if (!cine_fade(cinematic, 1, 4, "nwc-fade-in")) {
@@ -226,7 +229,7 @@ static int darkside_scene_nwc_logo(Cinematic *cinematic, DarksideOpeningAssets *
         }
         snprintf(work->asset_name, sizeof(work->asset_name), "frame%03u", work->frame);
         snprintf(work->frame_label, sizeof(work->frame_label), "%u", work->frame);
-        if (!cine_present(cinematic, work->asset_name, work->frame_label)) {
+        if (!cine_flip(cinematic, work->asset_name, work->frame_label)) {
             return 0;
         }
 
@@ -258,7 +261,7 @@ static int darkside_scene_nwc_logo(Cinematic *cinematic, DarksideOpeningAssets *
         }
         snprintf(work->asset_name, sizeof(work->asset_name), "frame%03u", work->frame + 55);
         snprintf(work->frame_label, sizeof(work->frame_label), "%u", work->frame + 55);
-        if (!cine_present(cinematic, work->asset_name, work->frame_label)) {
+        if (!cine_flip(cinematic, work->asset_name, work->frame_label)) {
             return 0;
         }
         if (work->frame == 3) {
@@ -311,7 +314,7 @@ static int darkside_scene_jvc(Cinematic *cinematic, CC *archive, DarksideOpening
         return 0;
     }
     memcpy(cinematic->pixels, assets->jvc.data, XEEN_PIXELS);
-    if (!cine_present(cinematic, "jvc-black", "jvc-black")) {
+    if (!cine_flip(cinematic, "jvc-black", "jvc-black")) {
         return 0;
     }
     /* Keep the public diagnostic label while loading the selected game resource. */
@@ -389,7 +392,7 @@ static int darkside_scene_pyramid_reveal(Cinematic *cinematic, CC *archive,
                 title_frame = (title_frame + 1) % 10;
             }
             snprintf(work->asset_name, sizeof(work->asset_name), "pyramid-reveal%03u", iteration++);
-            if (!cine_present(cinematic, work->asset_name, work->asset_name)) {
+            if (!cine_flip(cinematic, work->asset_name, work->asset_name)) {
                 return 0;
             }
             /* Derive the increment once from elapsed work. Virtual drawing adds no
@@ -420,7 +423,7 @@ static int darkside_scene_pyramid_reveal(Cinematic *cinematic, CC *archive,
     cine_restore_vertical(cinematic, 200);
 
     memcpy(cinematic->background[0], cinematic->pixels, XEEN_PIXELS);
-    if (!cine_present(cinematic, "pyramid-reveal-end", "pyramid-reveal-end")) {
+    if (!cine_flip(cinematic, "pyramid-reveal-end", "pyramid-reveal-end")) {
         return 0;
     }
     cine_reset(cinematic);
@@ -456,17 +459,11 @@ static int darkside_scene_pyramid_zoom(Cinematic *cinematic, DarksideOpeningAsse
                 return 0;
             }
             snprintf(work->asset_name, sizeof(work->asset_name), "pyramid-zoom%02d", 14 - scale);
-            if (!cine_present(cinematic, work->asset_name, work->asset_name)) {
+            if (!cine_flip(cinematic, work->asset_name, work->asset_name)) {
                 return 0;
             }
             if (scale == 2) {
-                /* This diagnostic label is part of the output format; the music
-                 * operation is a volume change rather than an effect cue.
-                 */
-                if (cinematic->events) {
-                    fprintf(cinematic->events, "music,48,%llu\n",
-                            (unsigned long long)cinematic->now);
-                }
+                /* A volume change, not an effect cue (Phase 384: the dump lists it as a volume). */
                 cine_music_volume(cinematic, 48);
             }
             if (!cine_poll(cinematic) || !cine_wait_ticks(cinematic, 2, 0)) {
@@ -529,7 +526,7 @@ static int darkside_scene_pharaoh(Cinematic *cinematic, CC *archive, DarksideOpe
             if (!(cinematic->subtitles
                       ? darkside_present_subtitles(cinematic, &assets->subtitle, &assets->font,
                                                    &assets->text_box, work->asset_name)
-                      : cine_present(cinematic, work->asset_name, work->asset_name)) ||
+                      : cine_flip(cinematic, work->asset_name, work->asset_name)) ||
                 !cine_poll(cinematic)) {
                 work->result = cinematic->result;
                 return 0;
@@ -626,7 +623,7 @@ static int darkside_panorama_present(Cinematic *cinematic, DarksideOpeningAssets
 {
     return cinematic->subtitles
                ? darkside_present_subtitles(cinematic, &assets->subtitle, &assets->font, &assets->text_box, label)
-               : cine_present(cinematic, label, label);
+               : cine_flip(cinematic, label, label);
 }
 
 /* The panorama's resources: the three room images (all loaded and size-checked although only 2room and 3room are
@@ -784,7 +781,7 @@ static int darkside_panorama_tail(Cinematic *cinematic, DarksideOpeningAssets *a
         cine_restore_horizontal(cinematic, 0);
         if (!cine_draw_effect(cinematic, &assets->dragon, 0, DARKSIDE_PANORAMA_X[walk->position],
                               DARKSIDE_PANORAMA_Y[walk->position], 0x0800) ||
-            !cine_present(cinematic, "panorama-tail", "panorama-tail")) {
+            !cine_flip(cinematic, "panorama-tail", "panorama-tail")) {
             return 0;
         }
         if (!cine_wait_cycles(cinematic, cinematic->voice_end, 0)) {
@@ -868,7 +865,7 @@ static int darkside_scene_ball_reveal(Cinematic *cinematic, CC *archive,
             return 0;
         }
         snprintf(work->asset_name, sizeof(work->asset_name), "ball-reveal%02u", work->frame);
-        if (!cine_present(cinematic, work->asset_name, work->asset_name)) {
+        if (!cine_flip(cinematic, work->asset_name, work->asset_name)) {
             return 0;
         }
         if (!work->frame && !cine_fade(cinematic, 1, 4, "ball-fade-in")) {
@@ -935,7 +932,7 @@ static int darkside_scene_ball_appearance(Cinematic *cinematic, DarksideOpeningA
         if (!(cinematic->subtitles && work->frame > 6
                   ? darkside_present_subtitles(cinematic, &assets->subtitle, &assets->font,
                                                &assets->text_box, work->asset_name)
-                  : cine_present(cinematic, work->asset_name, work->asset_name)) ||
+                  : cine_flip(cinematic, work->asset_name, work->asset_name)) ||
             !cine_poll(cinematic) || !cine_wait_ticks(cinematic, 3, 0)) {
             work->result = cinematic->result;
             return 0;
@@ -1094,7 +1091,7 @@ static int darkside_scene_queen(Cinematic *cinematic, CC *archive, DarksideOpeni
             if (!(cinematic->subtitles
                       ? darkside_present_subtitles(cinematic, &assets->subtitle, &assets->font,
                                                    &assets->text_box, work->asset_name)
-                      : cine_present(cinematic, work->asset_name, work->asset_name)) ||
+                      : cine_flip(cinematic, work->asset_name, work->asset_name)) ||
                 !cine_poll(cinematic) || !cine_wait_ticks(cinematic, 3, 0)) {
                 work->result = cinematic->result;
                 return 0;
@@ -1186,6 +1183,12 @@ int darkside_play(Cinematic *cinematic, CC *archive)
     work.result = XEEN_COMPLETED;
     goto done;
 done:
+    if (work.result == XEEN_SKIPPED) {
+        /* Phase 385 (owner Q1 after Phase 384): every Escape test of the intro jumps to the
+         * exit path that the normal end falls into (CD 1A785, floppy 1A678: push 0, call
+         * 1ED30), which sends entry 9's cue 0; the abort leaves without it (1EC89). */
+        cine_music(cinematic, 0);
+    }
     free(assets.font.data);
     free(assets.text_pool.data);
     free(assets.text_box.data);

@@ -49,7 +49,8 @@ static int snapshot_valid(const xeen_save_snapshot *s)
         s->map != s->party[PTY(XEEN_DS_PARTY_MAP)] || s->x != s->party[PTY(XEEN_DS_PARTY_X)] ||
         s->y != s->party[PTY(XEEN_DS_PARTY_Y)] ||
         s->direction != s->party[PTY(XEEN_DS_PARTY_DIRECTION)] || s->direction > 3 || !s->map ||
-        (s->party_size != XEEN_CLOUDS_PARTY_BYTES && s->party_size != XEEN_DARK_PARTY_BYTES) ||
+        (s->party_size != xeen_edition_party_bytes(s->edition, 0) &&
+         s->party_size != xeen_edition_party_bytes(s->edition, 1)) ||
         s->party[PTY(XEEN_DS_PARTY_COUNT)] > 8 ||
         s->party[PTY(XEEN_DS_PARTY_COUNT)] != s->party[PTY(XEEN_DS_SAVED_PARTY_COUNT)]) {
         return 0;
@@ -68,6 +69,11 @@ static int snapshot_valid(const xeen_save_snapshot *s)
 }
 int xeen_save_read(xeen_save_snapshot *out, const uint8_t *bytes, size_t n, char *error, size_t en)
 {
+    return xeen_save_read_edition(out, bytes, n, XEEN_EDITION_CD, error, en);
+}
+int xeen_save_read_edition(xeen_save_snapshot *out, const uint8_t *bytes, size_t n, xeen_edition edition, char *error,
+                           size_t en)
+{
     xeen_archive a;
     xeen_save_snapshot s;
     size_t hn = 0, rn = 0;
@@ -78,6 +84,7 @@ int xeen_save_read(xeen_save_snapshot *out, const uint8_t *bytes, size_t n, char
         return set_error(error, en, "unsupported original save archive directory");
     }
     memset(&s, 0, sizeof s);
+    s.edition = edition;
     if (!xeen_archive_extract_state_member(&a, "maze.nam", s.header, sizeof s.header, &hn) ||
         hn != sizeof s.header ||
         !xeen_archive_extract_state_member(&a, "maze.chr", s.roster, sizeof s.roster, &rn) ||
@@ -108,8 +115,9 @@ int xeen_save_restore(const xeen_save_snapshot *s, uint8_t *ds, size_t n, char *
     }
     /* Profile, not selected world, controls payload size. Reuse the original
      * active-copy implementation without changing its legacy CUR contract. */
-    if (xeen_party_restore(s->roster, sizeof s->roster, s->party, s->party_size,
-                           s->party_size == XEEN_DARK_PARTY_BYTES, ds, n) != XP_OK) {
+    if (xeen_party_restore_sized(s->roster, sizeof s->roster, s->party, s->party_size,
+                                 s->party_size == xeen_edition_party_bytes(s->edition, 1),
+                                 xeen_edition_party_bytes(s->edition, 1), ds, n) != XP_OK) {
         return set_error(error, en, "unsupported original save party");
     }
     memcpy(ds + XEEN_DS_GAME_NAME, s->header, sizeof s->header);

@@ -68,8 +68,8 @@ static int clouds_scene_startup(Cinematic *cinematic, CC *archive, CloudsOpening
     memcpy(cinematic->pixels, assets->jvc.data, XEEN_PIXELS);
     memcpy(cinematic->palette, assets->pal.data, XEEN_PALETTE_BYTES);
 
-    if (cinematic->approximate &&
-        !cine_present(cinematic, "clouds-jvc-black", "clouds-jvc-black")) {
+    if (cinematic->approximate && /* Phase 384: the flip at 150C1 */
+        !cine_flip(cinematic, "clouds-jvc-black", "clouds-jvc-black")) {
         return 0;
     }
     if (!cine_fade(cinematic, 1, 4, "clouds-jvc-in")) {
@@ -129,7 +129,7 @@ static int clouds_scene_stars_reveal(Cinematic *cinematic, CC *archive, CloudsOp
             }
         }
         snprintf(work->label, sizeof(work->label), "clouds-stars-%03u", work->serial++);
-        if (!cine_present(cinematic, work->label, work->label) || !cine_poll(cinematic)) {
+        if (!cine_flip(cinematic, work->label, work->label) || !cine_poll(cinematic)) { /* 15290 */
             return 0;
         }
         /* Derive the pan increment from the first iteration's elapsed BIOS ticks,
@@ -203,7 +203,7 @@ static int clouds_scene_lake_reveal(Cinematic *cinematic, CloudsOpeningAssets *a
                 return 0;
             }
             snprintf(work->label, sizeof(work->label), "clouds-lake-%03u", work->serial++);
-            if (!cine_present(cinematic, work->label, work->label) || !cine_poll(cinematic) ||
+            if (!cine_flip(cinematic, work->label, work->label) || !cine_poll(cinematic) || /* 153BD */
                 !cine_wait_ticks(cinematic, 1, 0)) {
                 return 0;
             }
@@ -234,8 +234,8 @@ static int clouds_scene_lake_hold(Cinematic *cinematic, CloudsOpeningAssets *ass
                 return 0;
             }
             snprintf(work->label, sizeof(work->label), "clouds-lake-hold-%03u", work->serial++);
-            if (!cine_present(cinematic, work->label, work->label) || !cine_retrace(cinematic) ||
-                !cine_poll(cinematic)) {
+            /* Phase 384: the flip at 1543E (its retrace, then the page shown) */
+            if (!cine_flip(cinematic, work->label, work->label) || !cine_poll(cinematic)) {
                 return 0;
             }
             work->lake_frame = (work->lake_frame + 1) % 43;
@@ -296,8 +296,8 @@ static int clouds_scene_tower_zoom(Cinematic *cinematic, CloudsOpeningAssets *as
                 }
                 snprintf(work->label, sizeof(work->label), "clouds-tower-zoom-%02d-%02u", scale,
                          sub++);
-                if (!cine_present(cinematic, work->label, work->label) ||
-                    !cine_retrace(cinematic) || !cine_poll(cinematic)) {
+                /* Phase 384: the flip at 154E5 (its retrace, then the page shown) */
+                if (!cine_flip(cinematic, work->label, work->label) || !cine_poll(cinematic)) {
                     return 0;
                 }
             } while (cine_elapsed_before(cinematic, 1));
@@ -327,7 +327,7 @@ static int clouds_scene_tower(Cinematic *cinematic, CloudsOpeningAssets *assets,
             return 0;
         }
         snprintf(work->label, sizeof(work->label), "clouds-tower-%02u", work->index);
-        if (!cine_present(cinematic, work->label, work->label)) {
+        if (!cine_flip(cinematic, work->label, work->label)) { /* Phase 384: the flip at 15576 */
             return 0;
         }
         cine_reset(
@@ -368,7 +368,7 @@ static int clouds_scene_credits(Cinematic *cinematic, CC *archive, CloudsOpening
     }
     cine_music_volume(cinematic, 75);
     memcpy(cinematic->background[0], cinematic->pixels, XEEN_PIXELS);
-    if (!cine_present(cinematic, "clouds-narration-initial", "clouds-narration-initial")) {
+    if (!cine_flip(cinematic, "clouds-narration-initial", "clouds-narration-initial")) { /* 15665 */
         return 0;
     }
     return 1;
@@ -394,12 +394,7 @@ static int clouds_scene_narration_and_closing(Cinematic *cinematic, CC *archive,
         return 0;
     }
 
-    /* Cleanup presents once more before stopping sound; retain this separate
-     * presentation even though the hands helper has already shown its tail.
-     */
-    if (!cine_present(cinematic, "clouds-cleanup-14cf7", "clouds-cleanup-14cf7")) {
-        return 0;
-    }
+    /* Phase 384: the cleanup's flip (14CF7 at 14CF9) is the player's (player.c), for every return. */
     cinematic->result = XEEN_COMPLETED;
     return 1;
 }
@@ -450,10 +445,9 @@ done:
      * diagnostic stop must remain a failure and must not request a handoff.
      */
     if (cinematic->result == XEEN_SKIPPED) {
-        /* A live wait can end early. Synchronize command time before cleanup so
-         * the sequencer cannot receive an earlier timestamp.
+        /* Phase 384: 15A9A: cue 0, the song control 50 (1EE18), the closing hands (140F2), with no
+         * timer reset (the Escape's key read has synchronized the clock: 272C8's 2727C).
          */
-        cine_reset(cinematic);
         cine_music(cinematic, 0);
         cine_music_control(cinematic, 50);
         if (!clouds_closing(cinematic, archive, 0)) {

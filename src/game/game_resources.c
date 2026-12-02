@@ -362,6 +362,10 @@ int xeen_game_load_program_data(xeen_game *g)
         }
     }
     memcpy(g->movement.ds, image, XEEN_PROGRAM_DS_SIZE);
+    /* The edition's original data rows in the native CD-layout slots (nothing for the CD). */
+    if (!xeen_edition_apply_data(g->edition, g->movement.ds, sizeof g->movement.ds)) {
+        return 0;
+    }
     g->program_data = 1;
     return 1;
 }

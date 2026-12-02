@@ -10,6 +10,7 @@
 #define COBJMACROS
 #define WIN32_LEAN_AND_MEAN
 #include "setup_model.h"
+#include "setup_layout.h" /* Phase 404: the settings window's compact geometry */
 #include "setup_title.h" /* SETUP_MAIN_TITLE_W: the main window title with SETUP_VERSION (Phase 338) */
 #include "xeen/wox_config.h"
 #include <windows.h>
@@ -54,6 +55,13 @@ typedef struct {
     setup_cfg_state cfg_state; /* the last read_cfg's state (Create default... for ABSENT and INVALID) */
     char cfg_dir_read[SETUP_PATH_MAX], data_before[SETUP_PATH_MAX];
     HWND window, edit[SETUP_DIRS], speech, music, cfg_note, cfg_create, rom_note, rom_get, aspect_note;
+    /* Phase 373 (owner request): the data folder first; its edition decides XEEN.CFG's format and the audio lists */
+    HWND edition_note, audio_note, speech_label, music_label;
+    HWND cd_images_note; /* Phase 398: in the CD tracks row while the data folder holds a CUE/BIN set (P403: or floppy data) */
+    xeen_edition edition;          /* the data folder's edition (valid while data_ok) */
+    int data_ok;                   /* the data folder holds one edition's archives */
+    int list_edition;              /* the edition the lists hold (-1: none yet) */
+    char data_read[SETUP_PATH_MAX]; /* the data text the edition was detected from */
     HWND fullscreen, scale, aspect, locked;
     HFONT font, bold, big;
     int dpi;
@@ -198,13 +206,36 @@ static void modal_loop(HWND window, HWND owner, const int *done)
  * where a note was hidden (Phase 333). */
 static HWND top_window(const wchar_t *cls, const wchar_t *title, int w, int h, HWND owner, void *data)
 {
-    RECT r = {0, 0, px(w), px(h)};
+    RECT r = {0, 0, px(w), px(h)}, work;
     DWORD style = WS_CAPTION | WS_SYSMENU | WS_POPUP;
+    MONITORINFO mi;
+    int ww, wh, x, y;
     AdjustWindowRectEx(&r, style, FALSE, WS_EX_DLGMODALFRAME);
-    return CreateWindowExW(WS_EX_DLGMODALFRAME | WS_EX_CONTROLPARENT, cls, title, style,
-                           (GetSystemMetrics(SM_CXSCREEN) - (r.right - r.left)) / 2,
-                           (GetSystemMetrics(SM_CYSCREEN) - (r.bottom - r.top)) / 3, r.right - r.left,
-                           r.bottom - r.top, owner, NULL, GetModuleHandleW(NULL), data);
+    ww = r.right - r.left;
+    wh = r.bottom - r.top;
+    /* Phase 404: placed inside the work area (the screen less the taskbar) of the owner's monitor, or the primary
+     * one: centred, a third of the free height above it, and never above the work area's top (the title bar stays
+     * reachable when the window is taller than the work area). */
+    mi.cbSize = sizeof mi;
+    if (GetMonitorInfoW(owner ? MonitorFromWindow(owner, MONITOR_DEFAULTTOPRIMARY)
+                              : MonitorFromPoint((POINT){0, 0}, MONITOR_DEFAULTTOPRIMARY),
+                        &mi)) {
+        work = mi.rcWork;
+    } else {
+        work.left = work.top = 0;
+        work.right = GetSystemMetrics(SM_CXSCREEN);
+        work.bottom = GetSystemMetrics(SM_CYSCREEN);
+    }
+    x = work.left + (work.right - work.left - ww) / 2;
+    y = work.top + (work.bottom - work.top - wh) / 3;
+    if (x < work.left) {
+        x = work.left;
+    }
+    if (y < work.top) {
+        y = work.top;
+    }
+    return CreateWindowExW(WS_EX_DLGMODALFRAME | WS_EX_CONTROLPARENT, cls, title, style, x, y, ww, wh, owner, NULL,
+                           GetModuleHandleW(NULL), data);
 }
 
 /* ------------------------------------------------------------------ modal windows: the choices and the flag lists */
@@ -256,7 +287,9 @@ static void flags_ok(modal_state *m)
     int *values = m->addons ? app.s.addon : app.s.bugfix;
     unsigned count = m->addons ? setup_addon_count : setup_bugfix_count;
     for (unsigned i = 0; i < count; ++i) {
-        values[i] = SendMessageW(m->check[i], BM_GETCHECK, 0, 0) == BST_CHECKED;
+        if (m->check[i]) { /* a flag not offered (setup_flag_offered) keeps its value */
+            values[i] = SendMessageW(m->check[i], BM_GETCHECK, 0, 0) == BST_CHECKED;
+        }
     }
     for (unsigned k = 0; m->addons && k < SETUP_WIZARD_STYLES; ++k) {
         LRESULT v = SendMessageW(m->style[k], CB_GETCURSEL, 0, 0);
@@ -270,7 +303,7 @@ static void flags_follow(modal_state *m)
         return;
     }
     for (unsigned i = 0; i < setup_addon_count; ++i) {
-        if (setup_addons[i].parent >= 0) {
+        if (setup_addons[i].parent >= 0 && m->check[i]) {
             EnableWindow(m->check[i],
                          SendMessageW(m->check[setup_addons[i].parent], BM_GETCHECK, 0, 0) == BST_CHECKED);
         }
@@ -394,26 +427,55 @@ static void flags_window(int addons)
     const setup_flag *flags = addons ? setup_addons : setup_bugfixes;
     unsigned count = addons ? setup_addon_count : setup_bugfix_count;
     const int *values = addons ? app.s.addon : app.s.bugfix;
-    int height = 70 + (int)count * 26 + (addons ? 3 * 30 + 10 : 0) + 46, y = 40;
+    char data[SETUP_PATH_MAX];
+    int floppy, rows[2] = {0, 0}, columns, width, height, y;
+    unsigned split;
     modal_state m;
     HWND w;
+    get_text(app.edit[SETUP_DIR_DATA], data, sizeof data);
+    floppy = addons && setup_data_floppy(app.exe_dir, data);
+    /* Phase 404: two columns from SETUP_LAYOUT_FLAG_COLUMNS_FROM offered flags (setup_flag_split), so the Addons window
+     * stays within 900 pixels at 150 % scaling; each column a check box and its wox.cfg key */
+    split = setup_flag_split(flags, count, floppy);
+    for (unsigned i = 0; i < count; ++i) {
+        rows[i >= split] += setup_flag_offered(&flags[i], floppy) != 0;
+    }
+    columns = split < count ? 2 : 1;
+    width = 18 + columns * SETUP_LAYOUT_FLAG_COLUMN_W + 8;
+    if (width < 640) {
+        width = 640;
+    }
+    height = 70 + (rows[0] > rows[1] ? rows[0] : rows[1]) * SETUP_LAYOUT_FLAG_ROW + (addons ? 3 * 30 + 10 : 0) + 46;
     memset(&m, 0, sizeof m);
     m.flag_list = 1;
     m.addons = addons;
-    w = top_window(modal_class, addons ? L"Addons" : L"Bugfixes", 700, height, app.window, &m);
+    w = top_window(modal_class, addons ? L"Addons" : L"Bugfixes", width, height, app.window, &m);
     gray_text(w, addons ? L"Optional additions that are not part of the original game."
                         : L"Corrections of original game errors (not original behaviour).",
               18, 14, 600, 18);
-    for (unsigned i = 0; i < count; ++i, y += 26) {
+    y = 40;
+    for (unsigned i = 0; i < count; ++i) {
         wchar_t label[200], key[80];
-        int indent = flags[i].parent >= 0 ? 24 : 0;
+        int indent = flags[i].parent >= 0 ? 24 : 0, x = 18;
+        if (i == split) {
+            y = 40; /* the second column's top */
+        }
+        if (i >= split) {
+            x += SETUP_LAYOUT_FLAG_COLUMN_W;
+        }
+        if (!setup_flag_offered(&flags[i], floppy)) {
+            m.check[i] = NULL; /* not offered: no row, the value kept (flags_ok) */
+            continue;
+        }
         to_wide(flags[i].label, label, 200);
         to_wide(flags[i].key, key, 80);
-        m.check[i] = control(w, L"BUTTON", label, BS_AUTOCHECKBOX | WS_TABSTOP, 18 + indent, y, 420 - indent, 22,
-                             ID_FLAG + (int)i, NULL);
+        m.check[i] = control(w, L"BUTTON", label, BS_AUTOCHECKBOX | WS_TABSTOP, x + indent, y,
+                             SETUP_LAYOUT_FLAG_LABEL_W - indent, 22, ID_FLAG + (int)i, NULL);
         SendMessageW(m.check[i], BM_SETCHECK, values[i] ? BST_CHECKED : BST_UNCHECKED, 0);
-        gray_text(w, key, 470, y + 3, 220, 18);
+        gray_text(w, key, x + SETUP_LAYOUT_FLAG_LABEL_W + 10, y + 3, SETUP_LAYOUT_FLAG_KEY_W, 18);
+        y += SETUP_LAYOUT_FLAG_ROW;
     }
+    y = 40 + (rows[0] > rows[1] ? rows[0] : rows[1]) * SETUP_LAYOUT_FLAG_ROW;
     if (addons) {
         y += 4;
         for (unsigned k = 0; k < SETUP_WIZARD_STYLES; ++k, y += 30) {
@@ -428,20 +490,20 @@ static void flags_window(int addons)
             }
             SendMessageW(m.style[k], CB_SETCURSEL, app.s.wizard_style[k], 0);
             to_wide(setup_wizard_style_keys[k], key, 80);
-            gray_text(w, key, 470, y + 4, 220, 18);
+            gray_text(w, key, 18 + SETUP_LAYOUT_FLAG_LABEL_W + 10, y + 4, SETUP_LAYOUT_FLAG_KEY_W + 40, 18);
         }
     }
     flags_follow(&m);
-    control(w, L"BUTTON", L"OK", BS_DEFPUSHBUTTON | WS_TABSTOP, 700 - 220, height - 42, 100, 28, IDOK, NULL);
-    control(w, L"BUTTON", L"Cancel", BS_PUSHBUTTON | WS_TABSTOP, 700 - 112, height - 42, 100, 28, IDCANCEL, NULL);
+    control(w, L"BUTTON", L"OK", BS_DEFPUSHBUTTON | WS_TABSTOP, width - 220, height - 42, 100, 28, IDOK, NULL);
+    control(w, L"BUTTON", L"Cancel", BS_PUSHBUTTON | WS_TABSTOP, width - 112, height - 42, 100, 28, IDCANCEL, NULL);
     modal_loop(w, app.window, &m.done);
 }
 
 /* ------------------------------------------------------------------ the settings window */
+/** The card of the Music list's entry (setup_music_choice_card: the ROM warning, the download, System MIDI). */
 static setup_music music_choice(void)
 {
-    LRESULT i = SendMessageW(app.music, CB_GETCURSEL, 0, 0);
-    return i < 0 ? SETUP_MUSIC_NONE : (setup_music)i;
+    return setup_music_choice_card(app.edition, (int)SendMessageW(app.music, CB_GETCURSEL, 0, 0));
 }
 /** The settings with the ROM fields' current text. */
 static setup_settings rom_fields(void)
@@ -450,6 +512,49 @@ static setup_settings rom_fields(void)
     get_text(app.edit[SETUP_DIR_MT32], s.dir[SETUP_DIR_MT32], sizeof s.dir[0]);
     get_text(app.edit[SETUP_DIR_SC55], s.dir[SETUP_DIR_SC55], sizeof s.dir[0]);
     return s;
+}
+/** The height in pixels that control C's text takes wrapped at its width (0 for no text). */
+static int text_height(HWND c)
+{
+    wchar_t text[1600];
+    RECT r;
+    HDC dc;
+    HGDIOBJ old;
+    if (!GetWindowTextW(c, text, (int)(sizeof text / sizeof *text))) {
+        return 0;
+    }
+    GetClientRect(c, &r);
+    r.bottom = r.top;
+    dc = GetDC(c);
+    old = SelectObject(dc, app.font);
+    DrawTextW(dc, text, -1, &r, DT_CALCRECT | DT_WORDBREAK | DT_NOPREFIX);
+    SelectObject(dc, old);
+    ReleaseDC(c, dc);
+    return r.bottom - r.top;
+}
+/** Phase 404: the XEEN.CFG frame's shared notes area (setup_layout.h): the audio note at its top, as tall as its
+ * text, and the ROM warning under it with the Download button at its left, both inside the area. XEEN.CFG's own note
+ * and Create default... keep the area's top: they show only while no proper XEEN.CFG is read, when the other two are
+ * empty. */
+static void layout_notes(void)
+{
+    const int top = px(SETUP_LAYOUT_CFG_Y + SETUP_LAYOUT_NOTES), bottom = top + px(SETUP_LAYOUT_NOTES_H);
+    int y = top + px(3), h;
+    if (IsWindowVisible(app.audio_note)) {
+        h = text_height(app.audio_note);
+        if (h > bottom - y) {
+            h = bottom - y;
+        }
+        SetWindowPos(app.audio_note, NULL, px(180), y, px(438), h, SWP_NOZORDER | SWP_NOACTIVATE);
+        y += h + px(4);
+    }
+    h = text_height(app.rom_note);
+    if (h > bottom - y) {
+        h = bottom - y;
+    }
+    SetWindowPos(app.rom_note, NULL, px(180), y, px(438), h > 0 ? h : 1, SWP_NOZORDER | SWP_NOACTIVATE);
+    SetWindowPos(app.rom_get, NULL, px(30), y - px(3), 0, 0, SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOSIZE);
+    RedrawWindow(app.window, NULL, NULL, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN);
 }
 /** Shows the ROM warning, and the Download button left of it, while the Music choice lacks its ROMs. A running
  * download keeps its progress there until it ends. */
@@ -467,6 +572,7 @@ static void update_rom_note(void)
     }
     show_note(app.rom_note, warn);
     show_note(app.rom_get, warn);
+    layout_notes();
 }
 
 /* ------------------------------------------------------------------ the ROM download (Phase 335) */
@@ -626,6 +732,7 @@ static void download_progress(size_t got, size_t total)
         snprintf(text, sizeof text, "Downloading the %s ROMs from archive.org... %.1f MB", name, (double)got / 1e6);
     }
     set_text(app.rom_note, text);
+    layout_notes();
 }
 /** The Download button: fetches the Music choice's ROM archive on a thread (the window stays responsive). */
 static void rom_download(void)
@@ -711,7 +818,7 @@ static void draw_music_item(const DRAWITEMSTRUCT *d)
         r.right -= px(6);
         old = SelectObject(d->hDC, app.font);
         DrawTextW(d->hDC, text, -1, &r, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
-        if ((note = setup_music_badge((setup_music)d->itemID)) != NULL) {
+        if ((note = setup_music_choice_badge(app.edition, d->itemID)) != NULL) {
             to_wide(note, badge, 32);
             SelectObject(d->hDC, app.bold);
             DrawTextW(d->hDC, badge, -1, &r, DT_RIGHT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
@@ -722,38 +829,108 @@ static void draw_music_item(const DRAWITEMSTRUCT *d)
         DrawFocusRect(d->hDC, &d->rcItem);
     }
 }
-/** (Re)reads XEEN.CFG from the location field: the lists follow it, or are disabled with the reason shown. OFFER_CREATE:
- * a folder without one offers the default first. */
+/** The list control C emptied and filled with the edition's COUNT entries of LABEL. */
+static void fill_list(HWND c, unsigned count, const char *(*label)(xeen_edition, unsigned))
+{
+    SendMessageW(c, CB_RESETCONTENT, 0, 0);
+    for (unsigned i = 0; i < count; ++i) {
+        wchar_t w[64];
+        to_wide(label(app.edition, i), w, 64);
+        SendMessageW(c, CB_ADDSTRING, 0, (LPARAM)w);
+    }
+}
+/** The Speech and Music lists for the edition, with its row names (Phase 373: the floppy INSTALL.EXE's menus). */
+static void fill_lists(void)
+{
+    int floppy = app.edition == XEEN_EDITION_FLOPPY;
+    if (app.list_edition == (int)app.edition) {
+        return;
+    }
+    app.list_edition = (int)app.edition;
+    fill_list(app.speech, setup_speech_choices(app.edition), setup_speech_choice_label);
+    fill_list(app.music, setup_music_choices(app.edition), setup_music_choice_label);
+    SetWindowPos(app.speech, NULL, 0, 0, px(floppy ? 220 : 120), px(100), SWP_NOMOVE | SWP_NOZORDER);
+    SetWindowTextW(app.speech_label, floppy ? L"Speech hardware" : L"Speech");
+    SetWindowTextW(app.music_label, floppy ? L"Music and effects" : L"Music");
+}
+/** The data folder's edition (re-detected when its text changed): its line under the folder, and XEEN.CFG's
+ * location enabled only with a detected edition. */
+static void read_data(void)
+{
+    char data[SETUP_PATH_MAX];
+    setup_data_info info;
+    const char *cd_note;
+    int cd_row;
+    get_text(app.edit[SETUP_DIR_DATA], data, sizeof data);
+    if (app.list_edition >= 0 && !strcmp(data, app.data_read)) {
+        return;
+    }
+    snprintf(app.data_read, sizeof app.data_read, "%s", data);
+    setup_data_source(app.exe_dir, data, &info);
+    app.data_ok = info.state == SETUP_DATA_CD || info.state == SETUP_DATA_FLOPPY;
+    if (app.data_ok) {
+        app.edition = info.state == SETUP_DATA_FLOPPY ? XEEN_EDITION_FLOPPY : XEEN_EDITION_CD;
+    }
+    set_text(app.edition_note, info.note);
+    /* Phase 398 (owner decision Q3) and Phase 403 (owner decision 6): the CD tracks row's path and Browse... hidden,
+     * a text shown instead (setup_cd_row_note), while the CUE/BIN set supplies the CD audio or the data folder is the
+     * floppy edition; the field's value is kept for wox.cfg. A hidden control takes no Tab (WS_TABSTOP skips hidden
+     * windows) and no click. */
+    cd_note = setup_cd_row_note(&info);
+    cd_row = cd_note ? SW_HIDE : SW_SHOW;
+    ShowWindow(app.edit[SETUP_DIR_CD], cd_row);
+    ShowWindow(GetDlgItem(app.window, ID_BROWSE + SETUP_DIR_CD), cd_row);
+    if (cd_note) {
+        set_text(app.cd_images_note, cd_note);
+    }
+    ShowWindow(app.cd_images_note, cd_note ? SW_SHOW : SW_HIDE);
+    EnableWindow(app.edit[SETUP_DIR_XEEN_CFG], app.data_ok);
+    EnableWindow(GetDlgItem(app.window, ID_BROWSE + SETUP_DIR_XEEN_CFG), app.data_ok);
+    fill_lists();
+}
+/** (Re)reads XEEN.CFG from the location field for the data folder's edition: the lists follow it, or are disabled
+ * with the reason shown (no edition detected: the data folder's line says why). OFFER_CREATE: a folder without one
+ * offers the default first. */
 static void read_cfg(int offer_create)
 {
-    char text[SETUP_PATH_MAX], dir[SETUP_PATH_MAX], note[1600], q[2400];
-    setup_cfg_state state;
+    char text[SETUP_PATH_MAX], dir[SETUP_PATH_MAX], note[1600], q[2400], speech_note[400], music_note[400];
+    setup_cfg_state state = SETUP_CFG_NO_FOLDER;
+    int speech = -1, music = -1;
+    read_data();
     get_text(app.edit[SETUP_DIR_XEEN_CFG], text, sizeof text);
     snprintf(app.cfg_dir_read, sizeof app.cfg_dir_read, "%s", text);
-    state = setup_xeen_cfg_locate(app.exe_dir, text, &app.cfg, dir, sizeof dir, note, sizeof note);
-    if (state == SETUP_CFG_ABSENT && offer_create) {
-        setup_create_question(dir, q, sizeof q);
+    *note = *speech_note = *music_note = 0;
+    if (app.data_ok) {
+        state = setup_xeen_cfg_locate(app.exe_dir, text, app.edition, &app.cfg, dir, sizeof dir, note, sizeof note);
+    }
+    if (app.data_ok && state == SETUP_CFG_ABSENT && offer_create) {
+        setup_create_question(dir, app.edition, q, sizeof q);
         if (ask(app.window, q, L"XEEN.CFG not found", MB_ICONQUESTION)) {
-            if (setup_xeen_cfg_create(dir, q, sizeof q)) {
-                state = setup_xeen_cfg_locate(app.exe_dir, text, &app.cfg, dir, sizeof dir, note, sizeof note);
+            if (setup_xeen_cfg_create(dir, app.edition, q, sizeof q)) {
+                state = setup_xeen_cfg_locate(app.exe_dir, text, app.edition, &app.cfg, dir, sizeof dir, note,
+                                              sizeof note);
             } else {
                 tell(app.window, q, L"XEEN.CFG", MB_ICONERROR);
             }
         }
     }
-    app.cfg_ok = state == SETUP_CFG_PROPER;
+    app.cfg_ok = app.data_ok && state == SETUP_CFG_PROPER;
     app.cfg_state = state;
+    if (app.cfg_ok) {
+        speech = setup_cfg_speech_choice(&app.cfg, speech_note, sizeof speech_note);
+        music = setup_cfg_music_choice(&app.cfg, app.s.system_midi, music_note, sizeof music_note);
+    }
     EnableWindow(app.speech, app.cfg_ok);
     EnableWindow(app.music, app.cfg_ok);
-    SendMessageW(app.speech, CB_SETCURSEL, !app.cfg_ok ? (WPARAM)-1 : setup_xeen_cfg_speech(&app.cfg) ? 0 : 1, 0);
-    SendMessageW(app.music, CB_SETCURSEL,
-                 !app.cfg_ok        ? (WPARAM)-1
-                 : app.s.system_midi ? SETUP_MUSIC_SYSTEM
-                                     : (WPARAM)setup_xeen_cfg_music(&app.cfg),
-                 0);
-    set_text(app.cfg_note, app.cfg_ok ? "" : note);
-    show_note(app.cfg_note, !app.cfg_ok);
-    ShowWindow(app.cfg_create, state == SETUP_CFG_ABSENT || state == SETUP_CFG_INVALID ? SW_SHOW : SW_HIDE);
+    SendMessageW(app.speech, CB_SETCURSEL, (WPARAM)speech, 0);
+    SendMessageW(app.music, CB_SETCURSEL, (WPARAM)music, 0);
+    snprintf(q, sizeof q, "%s%s%s", speech_note, *speech_note && *music_note ? "\n" : "", music_note);
+    set_text(app.audio_note, q);
+    show_note(app.audio_note, *q != 0);
+    set_text(app.cfg_note, app.cfg_ok || !app.data_ok ? "" : note);
+    show_note(app.cfg_note, app.data_ok && !app.cfg_ok);
+    ShowWindow(app.cfg_create,
+               app.data_ok && (state == SETUP_CFG_ABSENT || state == SETUP_CFG_INVALID) ? SW_SHOW : SW_HIDE);
     update_rom_note();
 }
 /** Create default...: the default XEEN.CFG where there is none, or (after a question) in place of an invalid one. */
@@ -767,9 +944,9 @@ static void create_cfg(void)
     get_text(app.edit[SETUP_DIR_XEEN_CFG], text, sizeof text);
     setup_resolve(app.exe_dir, text, dir, sizeof dir);
     GetWindowTextA(app.cfg_note, reason, (int)sizeof reason);
-    setup_replace_question(dir, reason, q, sizeof q);
+    setup_replace_question(dir, app.edition, reason, q, sizeof q);
     if (ask(app.window, q, L"XEEN.CFG", MB_ICONWARNING)) {
-        if (!setup_xeen_cfg_replace(dir, q, sizeof q)) {
+        if (!setup_xeen_cfg_replace(dir, app.edition, q, sizeof q)) {
             tell(app.window, q, L"XEEN.CFG", MB_ICONERROR);
         }
         read_cfg(0);
@@ -783,14 +960,22 @@ static void cfg_field_done(void)
         read_cfg(1);
     }
 }
+/** The Data field changed: its edition is detected again and XEEN.CFG re-read for it (Phase 373; the layout depends on
+ * the edition). Phase 403 (owner decision 7): the XEEN.CFG location no longer follows the data location: a non-empty
+ * field keeps its text (setup_xeen_cfg_after_data), and only an empty one takes the first data folder, which alone
+ * offers to create a missing XEEN.CFG; otherwise the field's note and Create default... apply. */
 static void data_field_done(void)
 {
     char data[SETUP_PATH_MAX], cfg[SETUP_PATH_MAX];
+    const char *now;
     get_text(app.edit[SETUP_DIR_DATA], data, sizeof data);
     get_text(app.edit[SETUP_DIR_XEEN_CFG], cfg, sizeof cfg);
-    if (strcmp(data, app.data_before) != 0 && !strcmp(cfg, app.data_before)) {
-        set_text(app.edit[SETUP_DIR_XEEN_CFG], data);
-        read_cfg(1);
+    if (strcmp(data, app.data_before) != 0) {
+        now = setup_xeen_cfg_after_data(app.data_before, data, cfg);
+        if (now != cfg) {
+            set_text(app.edit[SETUP_DIR_XEEN_CFG], now);
+        }
+        read_cfg(now != cfg);
     }
     snprintf(app.data_before, sizeof app.data_before, "%s", data);
 }
@@ -952,8 +1137,9 @@ static void save(void)
     if (!check_folders()) {
         return;
     }
-    if (!setup_save(app.wox_path, &app.doc, &app.s, app.cfg_ok ? &app.cfg : NULL,
-                    SendMessageW(app.speech, CB_GETCURSEL, 0, 0) == 0, music_choice(), err, sizeof err)) {
+    if (!setup_save_choices(app.wox_path, &app.doc, &app.s, app.cfg_ok ? &app.cfg : NULL,
+                            (int)SendMessageW(app.speech, CB_GETCURSEL, 0, 0),
+                            (int)SendMessageW(app.music, CB_GETCURSEL, 0, 0), err, sizeof err)) {
         tell(app.window, err, L"Setup: not saved", MB_ICONERROR);
         return;
     }
@@ -1085,53 +1271,63 @@ static void path_row(int y, setup_dir k)
 }
 static void build_window(void)
 {
-    int y = 12;
-    app.window = top_window(main_class, SETUP_MAIN_TITLE_W, 640, 690, NULL, NULL);
-    /* XEEN.CFG */
-    group_box(app.window, L"XEEN.CFG", 14, y, 612, 216); /* three lines of ROM warning (Phase 333) */
-    path_row(y + 26, SETUP_DIR_XEEN_CFG);
-    app.cfg_note = control(app.window, L"STATIC", L"", SS_LEFT, 180, y + 56, 300, 20, -1, NULL);
-    app.cfg_create = control(app.window, L"BUTTON", L"Create default...", BS_PUSHBUTTON | WS_TABSTOP, 488, y + 54,
-                             130, 24, ID_CREATE_CFG, NULL);
-    control(app.window, L"STATIC", L"Speech", SS_LEFT, 30, y + 89, 140, 20, -1, NULL);
-    app.speech = control(app.window, L"COMBOBOX", L"", CBS_DROPDOWNLIST | WS_TABSTOP, 180, y + 86, 120, 100, ID_SPEECH,
-                         NULL);
-    SendMessageW(app.speech, CB_ADDSTRING, 0, (LPARAM)L"on");
-    SendMessageW(app.speech, CB_ADDSTRING, 0, (LPARAM)L"off");
-    control(app.window, L"STATIC", L"Music", SS_LEFT, 30, y + 121, 140, 20, -1, NULL);
+    const int data = SETUP_LAYOUT_DATA_Y, cfg = SETUP_LAYOUT_CFG_Y, files = SETUP_LAYOUT_FILES_Y,
+              display = SETUP_LAYOUT_DISPLAY_Y + SETUP_LAYOUT_DISPLAY_ROW, buttons = SETUP_LAYOUT_BUTTONS_Y;
+    /* Phase 404 (owner request): the compact layout of setup_layout.h, within 900 pixels at 150 % scaling */
+    app.window = top_window(main_class, SETUP_MAIN_TITLE_W, SETUP_LAYOUT_W, SETUP_LAYOUT_H, NULL, NULL);
+    app.list_edition = -1;
+    /* Game data (Phase 373, owner request: chosen first; its edition decides the rest) */
+    group_box(app.window, L"Game data", SETUP_LAYOUT_FRAME_X, data, SETUP_LAYOUT_FRAME_W, SETUP_LAYOUT_DATA_H);
+    path_row(data + SETUP_LAYOUT_DATA_PATH, SETUP_DIR_DATA);
+    app.edition_note = control(app.window, L"STATIC", L"", SS_LEFT, 180, data + SETUP_LAYOUT_DATA_NOTE, 438,
+                               SETUP_LAYOUT_DATA_NOTE_H, -1, NULL); /* Phase 398: two lines of note */
+    snprintf(app.data_before, sizeof app.data_before, "%s", app.s.dir[SETUP_DIR_DATA]);
+    /* XEEN.CFG: the location, Speech, Music, then the notes' shared area (layout_notes) */
+    group_box(app.window, L"XEEN.CFG", SETUP_LAYOUT_FRAME_X, cfg, SETUP_LAYOUT_FRAME_W, SETUP_LAYOUT_CFG_H);
+    path_row(cfg + SETUP_LAYOUT_CFG_PATH, SETUP_DIR_XEEN_CFG);
+    app.speech_label = control(app.window, L"STATIC", L"Speech", SS_LEFT, 30, cfg + SETUP_LAYOUT_CFG_SPEECH + 3, 140,
+                               20, -1, NULL);
+    app.speech = control(app.window, L"COMBOBOX", L"", CBS_DROPDOWNLIST | WS_TABSTOP | WS_VSCROLL, 180,
+                         cfg + SETUP_LAYOUT_CFG_SPEECH, 120, 100, ID_SPEECH, NULL);
+    app.music_label = control(app.window, L"STATIC", L"Music", SS_LEFT, 30, cfg + SETUP_LAYOUT_CFG_MUSIC + 3, 140, 20,
+                              -1, NULL);
     /* Owner-drawn for the right-aligned bold "recommended" (Phase 335); as wide as the folder fields. */
     app.music = control(app.window, L"COMBOBOX", L"",
-                        CBS_DROPDOWNLIST | CBS_OWNERDRAWFIXED | CBS_HASSTRINGS | WS_TABSTOP | WS_VSCROLL, 180, y + 118,
-                        340, 320, ID_MUSIC, NULL);
-    for (unsigned m = 0; m < SETUP_MUSIC_CHOICES; ++m) {
-        wchar_t label[64];
-        to_wide(setup_music_label((setup_music)m), label, 64);
-        SendMessageW(app.music, CB_ADDSTRING, 0, (LPARAM)label);
-    }
-    app.rom_note = control(app.window, L"STATIC", L"", SS_LEFT, 180, y + 148, 438, 62, -1, NULL);
+                        CBS_DROPDOWNLIST | CBS_OWNERDRAWFIXED | CBS_HASSTRINGS | WS_TABSTOP | WS_VSCROLL, 180,
+                        cfg + SETUP_LAYOUT_CFG_MUSIC, 340, 320, ID_MUSIC, NULL);
+    /* The notes' area: XEEN.CFG's own note with Create default... (only while no proper XEEN.CFG is read, when the
+     * other two are empty), or the audio note and under it the ROM warning with Download at its left */
+    app.cfg_note = control(app.window, L"STATIC", L"", SS_LEFT, 180, cfg + SETUP_LAYOUT_NOTES + 3, 300, 34, -1, NULL);
+    app.cfg_create = control(app.window, L"BUTTON", L"Create default...", BS_PUSHBUTTON | WS_TABSTOP, 488,
+                             cfg + SETUP_LAYOUT_NOTES, 130, 24, ID_CREATE_CFG, NULL);
+    app.audio_note = control(app.window, L"STATIC", L"", SS_LEFT, 180, cfg + SETUP_LAYOUT_NOTES + 3, 438, 32, -1, NULL);
+    app.rom_note = control(app.window, L"STATIC", L"", SS_LEFT, 180, cfg + SETUP_LAYOUT_NOTES + 3, 438, 48, -1, NULL);
     /* Phase 335: left of the ROM warning, shown with it */
-    app.rom_get = control(app.window, L"BUTTON", L"Download", BS_PUSHBUTTON | WS_TABSTOP, 30, y + 146, 110, 26,
-                          ID_ROM_GET, NULL);
+    app.rom_get = control(app.window, L"BUTTON", L"Download", BS_PUSHBUTTON | WS_TABSTOP, 30, cfg + SETUP_LAYOUT_NOTES,
+                          110, 26, ID_ROM_GET, NULL);
     ShowWindow(app.rom_get, SW_HIDE);
-    y += 230;
     /* Game files */
-    group_box(app.window, L"Game files", 14, y, 612, 190);
-    for (unsigned k = SETUP_DIR_DATA; k < SETUP_DIRS; ++k) {
-        path_row(y + 24 + ((int)k - 1) * 32, (setup_dir)k);
+    group_box(app.window, L"Game files", SETUP_LAYOUT_FRAME_X, files, SETUP_LAYOUT_FRAME_W, SETUP_LAYOUT_FILES_H);
+    for (unsigned k = SETUP_DIR_SAVE; k < SETUP_DIRS; ++k) {
+        path_row(files + SETUP_LAYOUT_FILES_ROW + ((int)k - (int)SETUP_DIR_SAVE) * SETUP_LAYOUT_FILES_PITCH, (setup_dir)k);
     }
-    snprintf(app.data_before, sizeof app.data_before, "%s", app.s.dir[SETUP_DIR_DATA]);
-    y += 204;
-    /* Display */
-    group_box(app.window, L"Display", 14, y, 612, 92);
-    app.fullscreen = control(app.window, L"BUTTON", L"Fullscreen", BS_AUTOCHECKBOX | WS_TABSTOP, 30, y + 24, 200, 22,
+    app.cd_images_note = control(app.window, L"STATIC", L"" SETUP_CD_FROM_IMAGES, SS_LEFT, 180,
+                                 files + SETUP_LAYOUT_FILES_ROW + 3 +
+                                         ((int)SETUP_DIR_CD - (int)SETUP_DIR_SAVE) * SETUP_LAYOUT_FILES_PITCH,
+                                 438, 20, -1, NULL);
+    ShowWindow(app.cd_images_note, SW_HIDE); /* Phase 398: shown by read_data with a CUE/BIN set (Phase 403: or floppy data) */
+    /* Display, on one line (Phase 404) */
+    group_box(app.window, L"Display", SETUP_LAYOUT_FRAME_X, SETUP_LAYOUT_DISPLAY_Y, SETUP_LAYOUT_FRAME_W,
+              SETUP_LAYOUT_DISPLAY_H);
+    app.fullscreen = control(app.window, L"BUTTON", L"Fullscreen", BS_AUTOCHECKBOX | WS_TABSTOP, 30, display, 96, 22,
                              ID_FULLSCREEN, NULL);
     SendMessageW(app.fullscreen, BM_SETCHECK, app.s.fullscreen ? BST_CHECKED : BST_UNCHECKED, 0);
-    app.locked = control(app.window, L"BUTTON", L"Lock scale", BS_AUTOCHECKBOX | WS_TABSTOP, 250, y + 24, 200, 22,
+    app.locked = control(app.window, L"BUTTON", L"Lock scale", BS_AUTOCHECKBOX | WS_TABSTOP, 132, display, 96, 22,
                          ID_LOCKED, NULL);
     SendMessageW(app.locked, BM_SETCHECK, app.s.locked_scale ? BST_CHECKED : BST_UNCHECKED, 0);
-    control(app.window, L"STATIC", L"Window scale", SS_LEFT, 30, y + 57, 100, 20, -1, NULL);
-    app.scale = control(app.window, L"COMBOBOX", L"", CBS_DROPDOWNLIST | WS_TABSTOP | WS_VSCROLL, 140, y + 54, 70, 280,
-                        ID_SCALE, NULL);
+    control(app.window, L"STATIC", L"Window scale", SS_LEFT, 236, display + 3, 80, 20, -1, NULL);
+    app.scale = control(app.window, L"COMBOBOX", L"", CBS_DROPDOWNLIST | WS_TABSTOP | WS_VSCROLL, 318, display - 1, 56,
+                        280, ID_SCALE, NULL);
     for (unsigned v = 1u; v <= XEEN_WOX_SCALE_MAX; ++v) {
         char text[8];
         wchar_t label[8];
@@ -1140,21 +1336,24 @@ static void build_window(void)
         SendMessageW(app.scale, CB_ADDSTRING, 0, (LPARAM)label);
     }
     SendMessageW(app.scale, CB_SETCURSEL, app.s.scale - 1u, 0);
-    app.aspect = control(app.window, L"BUTTON", L"CRT aspect", BS_AUTOCHECKBOX | WS_TABSTOP, 250, y + 56, 100, 22,
+    app.aspect = control(app.window, L"BUTTON", L"CRT aspect", BS_AUTOCHECKBOX | WS_TABSTOP, 388, display, 92, 22,
                          ID_ASPECT, NULL);
     SendMessageW(app.aspect, BM_SETCHECK, app.s.aspect ? BST_CHECKED : BST_UNCHECKED, 0);
-    app.aspect_note = control(app.window, L"STATIC", L"Recommended to set window scale to 5 or 10", SS_LEFT, 354,
-                              y + 58, 266, 20, -1, NULL);
+    app.aspect_note = control(app.window, L"STATIC", L"" SETUP_ASPECT_NOTE, SS_LEFT, 484, display + 3, 132, 20, -1,
+                              NULL);
     show_note(app.aspect_note, app.s.aspect);
-    y += 106;
-    /* Enhancements */
-    group_box(app.window, L"Enhancements", 14, y, 612, 70);
-    control(app.window, L"BUTTON", L"Addons...", BS_PUSHBUTTON | WS_TABSTOP, 30, y + 26, 160, 30, ID_ADDONS, NULL);
-    control(app.window, L"BUTTON", L"Bugfixes...", BS_PUSHBUTTON | WS_TABSTOP, 206, y + 26, 160, 30, ID_BUGFIXES, NULL);
-    y += 84;
-    control(app.window, L"BUTTON", L"Initial setup...", BS_PUSHBUTTON | WS_TABSTOP, 14, y, 130, 30, ID_RERUN, NULL);
-    control(app.window, L"BUTTON", L"Save", BS_PUSHBUTTON | WS_TABSTOP, 640 - 228, y, 100, 30, ID_SAVE, NULL);
-    control(app.window, L"BUTTON", L"Cancel", BS_PUSHBUTTON | WS_TABSTOP, 640 - 118, y, 100, 30, IDCANCEL, NULL);
+    /* The bottom row: Initial setup..., Addons..., Bugfixes... (Phase 404: the Enhancements frame's two buttons), Save,
+     * Cancel */
+    control(app.window, L"BUTTON", L"Initial setup...", BS_PUSHBUTTON | WS_TABSTOP, 14, buttons, 116,
+            SETUP_LAYOUT_BUTTON_H, ID_RERUN, NULL);
+    control(app.window, L"BUTTON", L"Addons...", BS_PUSHBUTTON | WS_TABSTOP, 138, buttons, 92, SETUP_LAYOUT_BUTTON_H,
+            ID_ADDONS, NULL);
+    control(app.window, L"BUTTON", L"Bugfixes...", BS_PUSHBUTTON | WS_TABSTOP, 238, buttons, 92,
+            SETUP_LAYOUT_BUTTON_H, ID_BUGFIXES, NULL);
+    control(app.window, L"BUTTON", L"Save", BS_PUSHBUTTON | WS_TABSTOP, SETUP_LAYOUT_W - 228, buttons, 100,
+            SETUP_LAYOUT_BUTTON_H, ID_SAVE, NULL);
+    control(app.window, L"BUTTON", L"Cancel", BS_PUSHBUTTON | WS_TABSTOP, SETUP_LAYOUT_W - 118, buttons, 100,
+            SETUP_LAYOUT_BUTTON_H, IDCANCEL, NULL);
     read_cfg(0);
     remember_window();
 }

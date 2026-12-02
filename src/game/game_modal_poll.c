@@ -205,10 +205,29 @@ static xeen_status dialogue_ticks(xeen_game *g, xeen_timer_bios bios, void *user
  * signed remainder by 2, as the original's IDIV: only 0 and 1 are ever stored), and while the CD voice plays the
  * mouth is a random frame 0..3, else it closes (frame 0, and the companion byte cleared).
  * Original: 26D57's 8D2A (26D65 INC, 26D69, 26D72 IDIV), 47F3D: busy 26D7F (8D32 = 504DA(0, 3), 8D2C kept), idle
- * 26D90 (8D32 = 8D2C = 0); reached from 26978. */
+ * 26D90 (8D32 = 8D2C = 0); reached from 26978.
+ * The floppy edition has no CD voice: its mouth follows the word count 8D2C instead (floppy 9068, the page's spaces
+ * counted twice, Phase 380's pairing): a random frame 0..3 while the toggle is set and words remain; otherwise the
+ * count is decremented and the mouth stays random while it is still above zero (signed), else it closes (frame and
+ * count 0). Original floppy: 268AB's 26C97..26CD9 (9066 = CD 8D2A, 906E = CD 8D32; random 375C:805C(0, 3)). Phase 390's
+ * Castleview route found the native drawing none of these frames (two draws at Zelda's pages). */
 void talk_mouth(xeen_game *g)
 {
     xeen_write16(&g->movement, 0x8d2a, (uint16_t)((int16_t)(xeen_read16(&g->movement, 0x8d2a) + 1u) % 2));
+    if (g->edition == XEEN_EDITION_FLOPPY) {
+        int16_t words = (int16_t)xeen_read16(&g->movement, 0x8d2c);
+        if (!xeen_read16(&g->movement, 0x8d2a) || !words) {
+            words = (int16_t)(words - 1);
+            xeen_write16(&g->movement, 0x8d2c, (uint16_t)words);
+            if (words <= 0) {
+                xeen_write16(&g->movement, XEEN_DS_ANIMATION_FRAME, 0);
+                xeen_write16(&g->movement, 0x8d2c, 0);
+                return;
+            }
+        }
+        xeen_write16(&g->movement, XEEN_DS_ANIMATION_FRAME, location_random(g, 0, 3));
+        return;
+    }
     if (cd_status(g, TALK_CD_STATUS_CALL)) {
         xeen_write16(&g->movement, XEEN_DS_ANIMATION_FRAME, location_random(g, 0, 3));
     } else {

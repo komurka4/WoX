@@ -179,7 +179,17 @@ if(TARGET xeen_audio)
     endif()
 endif()
 
+# 1.1.0: the add-on pointer_overscan (the drawn cursor and the clamped game position), setup's compact layout, the
+# floppy edition's music value 9 and temple price formatting.
+xeen_public_test(phase403_pointer_overscan xeen_phase403_pointer_overscan_tests test_phase403_pointer_overscan.c
+                 LIBS xeen_platform)
+xeen_public_test(phase404_setup_layout xeen_phase404_setup_layout_tests test_phase404_setup_layout.c
+                 LIBS xeen_setup_model)
+xeen_public_test(phase373_music_nine xeen_phase373_music_nine_tests test_phase373_music_nine.c LIBS xeen_wox_config)
+xeen_public_test(phase373_temple_amount xeen_phase373_temple_amount_tests test_phase373_temple_amount.c
+                 LIBS xeen::game)
+
 # These tests read the real program data (the original game's data segment): CI, which builds with the placeholder
 # (XEEN_PROGRAM_DATA_STUB), skips them with `ctest -LE needs-program-data`.
 set_tests_properties(phase8_event_ui phase24_opcode2 phase276_click_control phase302_view_occlusion
-                     phase303_scene_records PROPERTIES LABELS needs-program-data)
+                     phase303_scene_records phase373_temple_amount PROPERTIES LABELS needs-program-data)

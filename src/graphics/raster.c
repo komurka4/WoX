@@ -111,6 +111,9 @@ typedef struct {
     uint16_t flags;        /* 8000h mirrored, 2000h wrapping (the scene window's columns 8..223) */
     int flip, top, bottom; /* the row clip TOP..BOTTOM-1 */
 } cell_place;
+/* The scene window's columns in a wrapping row (XEEN_DRAW_CLIP_COLUMNS): the first and the last, inclusive. Signed,
+ * as the screen columns compared with them. */
+enum { SCENE_COLUMN_FIRST = 8, SCENE_COLUMN_LAST = 223 };
 /* A literal's OP + 1 bytes from *POS (a row ending at END) into VALUES. */
 static xeen_status decode_literal(const uint8_t *b, size_t *pos, size_t end, unsigned op, uint8_t *values,
                                   unsigned *count)
@@ -193,15 +196,16 @@ static xeen_status decode_pairs(const uint8_t *b, size_t *pos, size_t end, unsig
     for (i = 0; i < *count; i++) {
         values[i] = (i & 1u) ? c : a;
     }
-    if (!scale && (flags & XEEN_DRAW_CLIP_COLUMNS) && !flip && base + (int)at < 8 && base + (int)(at + *count) >= 8) {
-        unsigned cut = (unsigned)(8 - base - (int)at);
+    if (!scale && (flags & XEEN_DRAW_CLIP_COLUMNS) && !flip && base + (int)at < SCENE_COLUMN_FIRST &&
+        base + (int)(at + *count) >= SCENE_COLUMN_FIRST) {
+        unsigned cut = (unsigned)(SCENE_COLUMN_FIRST - base - (int)at);
         for (i = cut; i < *count; i++) {
             values[i] = ((i - cut) & 1u) ? c : a;
         }
     }
-    if (!scale && (flags & XEEN_DRAW_CLIP_COLUMNS) && flip && base - (int)at >= 223 &&
-        base - (int)(at + *count) < 223) {
-        unsigned cut = (unsigned)(base - (int)at - 223);
+    if (!scale && (flags & XEEN_DRAW_CLIP_COLUMNS) && flip && base - (int)at >= SCENE_COLUMN_LAST &&
+        base - (int)(at + *count) < SCENE_COLUMN_LAST) {
+        unsigned cut = (unsigned)(base - (int)at - SCENE_COLUMN_LAST);
         for (i = cut; i < *count; i++) {
             values[i] = (i & 1u) ? a : c;
         }
@@ -284,20 +288,21 @@ static void plot_row(const cell_place *c, const int *line, int dy, int clip_y, i
 {
     uint16_t sx = c->start;
     int dx = c->base;
+    const int step = c->flip ? -1 : 1;
     for (unsigned i = 0; i < c->w; i++) {
         if (scaled(1, &sx)) {
             int colour = line[i];
-            int left = (c->flags & XEEN_DRAW_CLIP_COLUMNS) ? 8 + shift : 0,
-                right = (c->flags & XEEN_DRAW_CLIP_COLUMNS) ? 224 + shift : 320;
+            int left = (c->flags & XEEN_DRAW_CLIP_COLUMNS) ? SCENE_COLUMN_FIRST + shift : 0,
+                right = (c->flags & XEEN_DRAW_CLIP_COLUMNS) ? SCENE_COLUMN_LAST + 1 + shift : (int)XEEN_PRESENT_WIDTH;
             if (colour >= 0 && !stale && dx >= left && dx < right && clip_y >= c->top &&
-                clip_y < c->bottom && dy >= 0 && dy * 320 + dx < 64000) {
-                size_t dst = (size_t)dy * 320u + (unsigned)dx;
+                clip_y < c->bottom && dy >= 0 && dy * (int)XEEN_PRESENT_WIDTH + dx < (int)XEEN_PRESENT_PIXELS) {
+                size_t dst = (size_t)dy * XEEN_PRESENT_WIDTH + (unsigned)dx;
                 c->out[dst] = (uint8_t)colour;
                 if (c->opaque) {
                     c->opaque[dst] = 1;
                 }
             }
-            dx += c->flip ? -1 : 1;
+            dx += step;
         }
     }
 }
@@ -384,7 +389,7 @@ static xeen_status skip_blank_rows(const uint8_t *b, size_t n, size_t *pos, cons
  * does not), with the row not at column 0 and that literal's last pixel at 223 (BASE - AT = 222). Original: 4BE8C. */
 static int restarts_at_clip(const cell_shape *c, int retained, unsigned cmd, unsigned at)
 {
-    return retained && cmd != SPRITE_OP_SKIP && cmd < SPRITE_OP_STEPS && at != 0u && (int)(c->base - (int)at) == 222;
+    return retained && cmd != SPRITE_OP_SKIP && cmd < SPRITE_OP_STEPS && at != 0u && (int)(c->base - (int)at) == SCENE_COLUMN_LAST - 1;
 }
 /* In a scaled wrapping row's clip-in phase (its operations left of the scene window's column 8), a copy whose kept
  * columns cross column 8 replays its pixels from the back word itself, an absolute source offset, where every other
@@ -399,7 +404,7 @@ static void replay_absolute_copy(const uint8_t *b, size_t n, size_t pos, const c
     uint16_t clip_mask = c->start;
     int first = c->base + (int)scaled(at, &clip_mask);
     int past = first + (int)scaled(count, &clip_mask);
-    if (first < 8 && past > 8) {
+    if (first < SCENE_COLUMN_FIRST && past > SCENE_COLUMN_FIRST) {
         uint16_t from = xeen_get_le16(b + pos - 2u);
         unsigned i;
         for (i = 0; i < count; i++, from++) {
@@ -415,7 +420,7 @@ static void replay_absolute_copy(const uint8_t *b, size_t n, size_t pos, const c
 static int retains_clip_parser(const cell_shape *c, unsigned cmd, int restart, unsigned at, unsigned count)
 {
     return !c->scale && c->flip && (c->flags & XEEN_DRAW_CLIP_COLUMNS) && cmd < SPRITE_OP_RUN && !restart &&
-           c->base - (int)at >= 223 && c->base - (int)(at + count) == 222;
+           c->base - (int)at >= SCENE_COLUMN_LAST && c->base - (int)(at + count) == SCENE_COLUMN_LAST - 1;
 }
 /* The source columns a decoded row can hold (LINE's size): the past-width path stores up to here. */
 #define ROW_COLUMNS 1024u
@@ -461,7 +466,7 @@ static xeen_status decode_pixels(const uint8_t *b, size_t n, size_t *pos, size_t
         replay_absolute_copy(b, n, *pos, c, r->column, r->count, r->values);
     }
     if (restart) {
-        if (223 - (int)r->count + 1 < 8) {
+        if (SCENE_COLUMN_LAST - (int)r->count + 1 < SCENE_COLUMN_FIRST) {
             return XEEN_SERVICE_REQUIRED;
         }
         --r->column;

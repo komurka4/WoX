@@ -69,7 +69,10 @@ int main(void)
     /* Phase 331: the default text create writes is the accessor's, and every setting the parser knows is listed. */
     {const char *sec,*name;size_t i=0;int addons=0;
      while(xeen_wox_config_setting(i,&sec,&name)){CHECK(sec&&name&&*name);addons+=!strcmp(sec,"addons");++i;}
-     CHECK(i>=40u&&addons==18);
+     /* Phase343 adds one listed setting; behavior tests remain owner-deferred. Phase 363: protection_skip.
+      * Phase 393: quest_award_notices (owner-deferred behavior tests). Phase 403: pointer_overscan
+      * (tests/test_phase403_pointer_overscan.c). */
+     CHECK(i>=40u&&addons==23);
      CHECK(strstr(xeen_wox_config_default_text(),"[bugfix]\n")&&!strstr(xeen_wox_config_default_text(),"$XEEN"));}
     /* Each backend, with the required sections (Phase 336: music_override; the player's alias none is refused). */
     {static const struct {const char *v;xeen_music_system s;} t[]={
@@ -152,19 +155,19 @@ int main(void)
      uint8_t cfg[29]={0};xeen_music_resolution r;char why[300];
      CHECK(load("[audio]\nmusic_override = auto\n",&c,error)&&c.music_auto&&c.system==XEEN_MUSIC_EXTERNAL);
      for(unsigned w=0;w<12u;w++){cfg[4]=(uint8_t)(w==11u?0xffu:w);cfg[5]=(uint8_t)(w==11u?0xffu:0u);
-      xeen_music_resolve(&c,cfg,sizeof cfg,&r,why,sizeof why);
+      xeen_music_resolve(&c,XEEN_EDITION_CD,cfg,sizeof cfg,&r,why,sizeof why);
       CHECK(r.system==want[w]&&r.from_xeen_cfg&&r.xeen_cfg_present&&r.unsupported==(w==7u));}
-     xeen_music_resolve(&c,NULL,0,&r,why,sizeof why);
+     xeen_music_resolve(&c,XEEN_EDITION_CD,NULL,0,&r,why,sizeof why);
      CHECK(r.system==XEEN_MUSIC_OFF&&!r.xeen_cfg_present&&strstr(why,"no XEEN.CFG"));
-     cfg[4]=4;cfg[5]=0;xeen_music_resolve(&c,cfg,5,&r,why,sizeof why);
+     cfg[4]=4;cfg[5]=0;xeen_music_resolve(&c,XEEN_EDITION_CD,cfg,5,&r,why,sizeof why);
      CHECK(r.system==XEEN_MUSIC_OFF&&r.word==0u); /* a file too short for the word reads 0 */
-     cfg[4]=7;xeen_music_resolve(&c,cfg,sizeof cfg,&r,why,sizeof why);
+     cfg[4]=7;xeen_music_resolve(&c,XEEN_EDITION_CD,cfg,sizeof cfg,&r,why,sizeof why);
      CHECK(r.unsupported&&!strcmp(r.driver,"ibmmus")&&strstr(why,"PC speaker"));
      CHECK(load("[audio]\nmusic_override = sc55\n",&c,error)&&!c.music_auto);cfg[4]=3;
-     xeen_music_resolve(&c,cfg,sizeof cfg,&r,why,sizeof why);
+     xeen_music_resolve(&c,XEEN_EDITION_CD,cfg,sizeof cfg,&r,why,sizeof why);
      CHECK(r.system==XEEN_MUSIC_SC55&&!r.from_xeen_cfg&&!strcmp(r.driver,"promus"));
      CHECK(load("[audio]\nvoice_volume = 50\n",&c,error)&&!c.music_auto);
-     xeen_music_resolve(&c,cfg,sizeof cfg,&r,why,sizeof why);CHECK(r.system==XEEN_MUSIC_EXTERNAL&&!r.from_xeen_cfg);
+     xeen_music_resolve(&c,XEEN_EDITION_CD,cfg,sizeof cfg,&r,why,sizeof why);CHECK(r.system==XEEN_MUSIC_EXTERNAL&&!r.from_xeen_cfg);
      CHECK(!load("[audio]\nmusic_override = AUTO\n",&c,error)&&strstr(error,"invalid music_override")&&strstr(error,"auto"));}
     /* Phase 286: [audio] speech = auto (default) | on | off over XEEN.CFG's sound word (15E52). */
     {uint8_t cfg[29]={0};xeen_speech_resolution r;char why[300];

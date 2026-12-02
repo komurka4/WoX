@@ -56,8 +56,15 @@ for DOSBox (the CD-swap prompt). `unpack_xeen_dat.sh` recognises it and `tools/d
 program exactly (relocations in sorted order, which the extractor accepts: SHA-256
 `ef7db634a74059e94ec07bbf6396abcdce7fb7c36c1baa265b170ff7903c1523`); no download is needed. The generated program
 data is byte-identical to the CD's. The other `XEEN.DAT` in the GOG installation's main folder (154,658 bytes,
-`5762f2c7...`) is a different build without the CD-ROM features and is refused; the disc images `GAME1.GOG` and
-`GAME2.GOG` do not contain `XEEN.DAT`.
+`5762f2c7...`) is the **floppy edition's** program (the main folder holds a complete floppy edition); it is not an
+input here and is refused. The disc images `GAME1.GOG` and `GAME2.GOG` do not contain `XEEN.DAT`.
+
+## The floppy edition
+
+The game also plays the floppy release of World of Xeen. Its program shares this CD data segment; the few texts and
+tables where the floppy program differs are kept in [`src/data_floppy`](../data_floppy/README.md), which is part of
+the source (a small set of rows, built into the program by `tools/floppy/program_data.py`). Building therefore needs
+only the CD edition's `XEEN.DAT` (or GOG's `WORLD\XEEN.DAT`), never the floppy one; the built game plays both.
 
 ## What the files describe
 

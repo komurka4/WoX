@@ -1,9 +1,11 @@
+#include "xeen/edition.h"
 #include "xeen/map_objects.h"
 #include "xeen/party.h"
 #include "xeen/ds_globals.h"
 #include "xeen/character_record.h"
 #include "xeen/event_exec.h"
 #include "xeen/addon/damage_numbers.h"
+#include "xeen/addon/prevent_duplicate_learning.h"
 #include "xeen/byte_order.h"
 #include "xeen/treasure.h"
 #include "xeen/items.h"
@@ -11,6 +13,11 @@
 /* add-on damage_numbers: its HP hook (NULL while the add-on is off). */
 void (*xeen_damage_numbers_event_hp)(const uint8_t *ds, uint16_t record, uint16_t value,
                                      int restore);
+/* Optional transaction policy; NULL off, including standalone evidence tools. */
+int (*xeen_duplicate_learning_record)(const uint8_t *, size_t, uint8_t *,
+                                    xeen_event_execution *, xeen_event_request_fn, void *);
+int (*xeen_duplicate_learning_member)(const uint8_t *, size_t, uint8_t *,
+                                    const xeen_event_execution *, unsigned);
 #include <string.h>
 #include <stdio.h>
 /*
@@ -52,6 +59,11 @@ enum {
     VOICE_STOP_INDEX = 0x33084,                   /* a voice past the five */
     TELEPORT_STOP_UNSET_ROW = 0x3196b,            /* map 0 without a mirror row from this invocation */
     GATE_OPERATION_STOP_TIER = 0x31590,           /* an operation or operand outside the supported tier */
+    /* The floppy edition only, a floppy analysis address (its dispatcher's op-47 handler, which calls the manual-word
+     * check 251BE): an entry without the host's input (the legacy and expanded tiers) cannot run the check, whose
+     * prompt and line input are the host's (Phase 363; the interactive entry runs it: op_protection). The CD has no
+     * handler (33670). */
+    FLOPPY_OP47_STOP_PROTECTION = 0x2e596,
     ENDING_STOP_CLOUDS = 0x334d8,                 /* the Clouds ending, outside a tier that runs endings */
     ENDING_STOP_DARKSIDE = 0x334af,               /* ... the Darkside ending */
     ENDING_STOP_WORLD = 0x3349d,                  /* ... the World of Xeen ending */
@@ -336,12 +348,10 @@ static void setvar_store(uint8_t *ds, unsigned type, uint32_t value, unsigned me
             give_condition(ds, record, value);
             break;
         case VAR_GOLD:
-            xeen_put_le16(ds + XEEN_DS_PARTY_GOLD, (uint16_t)value);
-            xeen_put_le16(ds + XEEN_DS_PARTY_GOLD + 2u, (uint16_t)(value >> 16));
+            xeen_put_le32(ds + XEEN_DS_PARTY_GOLD, value);
             break;
         case VAR_GEMS:
-            xeen_put_le16(ds + XEEN_DS_PARTY_GEMS, (uint16_t)value);
-            xeen_put_le16(ds + XEEN_DS_PARTY_GEMS + 2u, (uint16_t)(value >> 16));
+            xeen_put_le32(ds + XEEN_DS_PARTY_GEMS, value);
             break;
         case VAR_LEVITATE:
             ds[XEEN_DS_EFFECT_LEVITATE] = lo;
@@ -934,9 +944,9 @@ static int take(uint8_t *ds, unsigned mode, uint32_t value, uint16_t record, uin
  */
 static void give_condition(uint8_t *ds, uint16_t record, uint32_t value)
 {
-    if (value == 16u) {
-        memset(ds + (uint16_t)(record + XEEN_CHARACTER_CONDITIONS), 0, 16);
-    } else if (value == 6u) {
+    if (value == XEEN_CONDITION_COUNT) {
+        memset(ds + (uint16_t)(record + XEEN_CHARACTER_CONDITIONS), 0, XEEN_CONDITION_COUNT);
+    } else if (value == XEEN_CONDITION_IN_LOVE) {
         ds[(uint16_t)(record + XEEN_CHARACTER_CONDITION(XEEN_CONDITION_IN_LOVE))] = 1;
     } else {
         ++*record_table_byte(ds, record, XEEN_CHARACTER_CONDITIONS, value);
@@ -1818,8 +1828,15 @@ static int op_take_or_give(exec_step *st)
              * outcome is the one its step sets (REFUSED), or the loop stops again. */
             outcome = TAKE_GIVE_DONE;
         } else {
-            outcome = take_give(ds, extended->loop_take, o.take_value, o.give_mode, o.give_value, member, &flash,
-                                &stop, &host);
+            /* Add-on: independent known grants, before this member's transaction. */
+            if (xeen_duplicate_learning_member &&
+                xeen_duplicate_learning_member(st->b, st->n, ds, extended, member)) {
+                outcome = TAKE_GIVE_DONE;
+                flash = -1;
+            } else {
+                outcome = take_give(ds, extended->loop_take, o.take_value, o.give_mode, o.give_value, member, &flash,
+                                    &stop, &host);
+            }
             if (outcome == TAKE_GIVE_UNSUPPORTED) {
                 s->boundary = stop;
                 st->result = XEE_UNSUPPORTED;
@@ -1868,11 +1885,11 @@ static conditional_give conditional_give_operands(unsigned op, const uint8_t *p)
     conditional_give g;
     size_t at = operand_pair(p, 6u, &g.cond[0], &g.value[0]);
     at = operand_pair(p, at, &g.second_mode, &g.value[1]);
-    g.tests = op == 29u ? 2u : 1u;
-    g.mode[0] = op == 38u ? 2u : 1u;
+    g.tests = op == XEEN_OP_TAKE_OR_GIVE_3 ? 2u : 1u;
+    g.mode[0] = op == XEEN_OP_TAKE_OR_GIVE_4 ? 2u : 1u;
     g.cond[1] = g.second_mode;
     g.mode[1] = 1u;
-    if (op == 29u) {
+    if (op == XEEN_OP_TAKE_OR_GIVE_3) {
         (void)operand_pair(p, at, &g.give_mode, &g.give_value);
     } else {
         g.give_mode = g.second_mode;
@@ -2255,7 +2272,7 @@ static give_multi_pairs give_multi_operands(const uint8_t *p)
  * through take_give. */
 static int treasure_pair(unsigned mode)
 {
-    return mode == 34u || mode == 35u || mode == 100u || mode == 101u || mode == 106u;
+    return mode == VAR_GOLD || mode == VAR_GEMS || mode == 100u || mode == 101u || mode == 106u;
 }
 /*
  * A treasure pair of operation 20: 34 and 35 add VALUE to the pending gold and gems; 100 and 101 add a random
@@ -2267,10 +2284,10 @@ static int give_treasure(exec_step *st, unsigned mode, uint32_t value)
 {
     uint8_t *ds = st->ds;
     switch (mode) {
-        case 34u:
+        case VAR_GOLD:
             add_le32(ds + XEEN_DS_TREASURE_GOLD, value);
             return 1;
-        case 35u:
+        case VAR_GEMS:
             add_le32(ds + XEEN_DS_TREASURE_GEMS, value);
             return 1;
         default: /* 100, 101, 106 */
@@ -2446,10 +2463,11 @@ static int op_display_member_text(exec_step *st)
     uint8_t *ds = st->ds;
     xeen_event_state *s = st->s;
     xeen_event_execution *extended = st->extended;
+    /* Unlike event_format, the name source wraps at the 16-bit segment boundary. */
     uint16_t name = (uint16_t)(XEEN_DS_NUMBERED_MEMBERS + extended->selected_character * XEEN_CHARACTER_BYTES);
     size_t i = 0, o = 0, nl = 0;
     uint8_t f = 0;
-    while (nl < 1000u && ds[(uint16_t)(name + nl)]) { /* the name's bytes wrap in the segment */
+    while (nl < XEEN_TEXT_BUFFER_BYTES && ds[(uint16_t)(name + nl)]) { /* the name's bytes wrap in the segment */
         ++nl;
     }
     for (;;) {
@@ -2466,7 +2484,7 @@ static int op_display_member_text(exec_step *st)
             st->result = XEE_UNSUPPORTED;
             return 1;
         }
-        if (o + nl >= 1000u) {
+        if (o + nl >= XEEN_TEXT_BUFFER_BYTES) {
             st->result = XEE_MALFORMED;
             return 1;
         }
@@ -2475,7 +2493,8 @@ static int op_display_member_text(exec_step *st)
         }
         i += 2u;
     }
-    if (step_served(st, XEEN_REQUEST_STAT_LINE_WINDOW, 12, 0, XEEN_DS_TEXT_BUFFER_2, 1000)) {
+    if (step_served(st, XEEN_REQUEST_STAT_LINE_WINDOW, XEEN_WINDOW_BOTTOM, 0,
+                    XEEN_DS_TEXT_BUFFER_2, XEEN_TEXT_BUFFER_BYTES)) {
         s->event_flag = 1;
     }
     return 0;
@@ -2839,6 +2858,8 @@ static int ask_word(exec_step *st)
     }
     return 0;
 }
+/* First entry asks for a word; re-entry dispatches its saved answer. Zero
+ * leaves the sequence in place; other ordinary answers choose p7 or p9. */
 static int op_confirm_word(exec_step *st)
 {
     uint8_t *ds = st->ds;
@@ -3204,6 +3225,34 @@ static void op_alter_cell_flag(exec_step *st)
         }
         s->event_flag = 1;
     }
+}
+
+/**
+ * Operation 47 (the floppy edition's manual-word copy protection; Phase 363). The CD has no handler: the record is
+ * skipped (33670), and this returns at once with nothing changed. In the floppy edition (the interactive entry; the
+ * gate stops the others at 2E596) the first pass hands the check to the host (XEEN_EVENT_PROTECTION, phase
+ * PROTECTION_ANSWERED); the host resumes with the check's AX in choice_ax. Nonzero (a correct word, or the
+ * protection_skip add-on): the next record, as the default (2E984 = CD 33670). Zero (three failures): the script
+ * ends as Exit's (2E9A4 = CD 33690: F466/F467 = 2, the window cleanup). The answer is not kept in word_ax: the
+ * original op 47 never writes BP-E, which a later operation 7 with map 0 reads.
+ * Original (floppy): 2E596: 151B:000E (251BE), OR AX,AX, JNE 2E984, else JMP 2E9A4.
+ */
+static int op_protection(exec_step *st)
+{
+    xeen_event_state *s = st->s;
+    if (s->edition != XEEN_EDITION_FLOPPY) {
+        return 0;
+    }
+    if (st->extended->phase != XEEN_EXEC_PHASE_PROTECTION_ANSWERED) {
+        st->extended->phase = XEEN_EXEC_PHASE_PROTECTION_ANSWERED;
+        s->boundary = XEEN_EVENT_PROTECTION;
+        st->result = XEE_EXTERNAL;
+        return 0;
+    }
+    if (!st->extended->choice_ax) {
+        st->result = script_end(s);
+    }
+    return 0;
 }
 
 /**
@@ -3661,7 +3710,7 @@ static void op_move_wall_object(exec_step *st)
     uint8_t *ds = st->ds;
     xeen_event_state *s = st->s;
     const uint8_t *p = st->p;
-    uint16_t a = (uint16_t)(XEEN_DS_WALL_ITEMS + (unsigned)(xeen_sign8(p[6]) * 8));
+    uint16_t a = (uint16_t)(XEEN_DS_WALL_ITEMS + (unsigned)(xeen_sign8(p[6]) * (int)XEEN_WALL_ITEM_BYTES));
     ds[a + XEEN_WALL_ITEM_X] = p[7];
     ds[(uint16_t)(a + XEEN_WALL_ITEM_Y)] = p[8];
     s->event_flag = 1;
@@ -3675,8 +3724,8 @@ static void op_exchange_objects(exec_step *st)
     uint8_t *ds = st->ds;
     xeen_event_state *s = st->s;
     const uint8_t *p = st->p;
-    uint16_t a = (uint16_t)(XEEN_DS_MAP_OBJECTS + (unsigned)(xeen_sign8(p[6]) * 8));
-    uint16_t c = (uint16_t)(XEEN_DS_MAP_OBJECTS + (unsigned)(xeen_sign8(p[7]) * 8));
+    uint16_t a = (uint16_t)(XEEN_DS_MAP_OBJECTS + (unsigned)(xeen_sign8(p[6]) * (int)XEEN_MAP_OBJECT_BYTES));
+    uint16_t c = (uint16_t)(XEEN_DS_MAP_OBJECTS + (unsigned)(xeen_sign8(p[7]) * (int)XEEN_MAP_OBJECT_BYTES));
     uint8_t x = ds[a + XEEN_MAP_OBJECT_X], y = ds[(uint16_t)(a + XEEN_MAP_OBJECT_Y)];
     ds[a + XEEN_MAP_OBJECT_X] = ds[c + XEEN_MAP_OBJECT_X];
     ds[(uint16_t)(a + XEEN_MAP_OBJECT_Y)] = ds[(uint16_t)(c + XEEN_MAP_OBJECT_Y)];
@@ -3765,7 +3814,7 @@ static entry_tier operation_tier(unsigned operation)
     switch (operation) {
         case 0:  /* the original's out-of-range default */
         case 13: /* no handler */
-        case 47: /* no handler */
+        case XEEN_OP_PROTECTION: /* no handler on the CD; the floppy's needs the interactive entry (gate_operation) */
         case XEEN_OP_EXIT:
         case XEEN_OP_ITEM_TYPE:
         case XEEN_OP_MAP_QUERY_JUMP:
@@ -3790,7 +3839,8 @@ static entry_tier operation_tier(unsigned operation)
 }
 
 /*
- * Each operation's handler (the original's handler table 3346B, as reconstructed; 0, 13 and 47 have none). A handler
+ * Each operation's handler (the original's handler table 3346B, as reconstructed; 0 and 13 have none, nor 47 on the CD: op_protection
+ * returns at once there). A handler
  * that can end the step at once (a stop, a malformed record, a script end of its own) is a STEP handler returning
  * that int (1: the executor returns its status at once); the others are RUN handlers and the step always continues.
  * Each handler leaves the step's status in st->result.
@@ -3801,6 +3851,7 @@ typedef struct {
 } operation_handler;
 static const operation_handler operation_handlers[XEEN_OP_PLAY_CD + 1] = {
         [XEEN_OP_EXIT] = {.run = op_exit},
+        [XEEN_OP_PROTECTION] = {.step = op_protection},
         [XEEN_OP_ITEM_TYPE] = {.run = op_item_type},
         [XEEN_OP_MAP_QUERY_JUMP] = {.run = op_if_query_value},
         [XEEN_OP_FLIP_WORLD] = {.run = op_flip_world},
@@ -3960,6 +4011,10 @@ static xeen_exec_status gate_operation(const exec_step *st, entry_tier tier, siz
 {
     xeen_event_state *s = st->s;
     const uint8_t *p = st->p;
+    if (s->operation == XEEN_OP_PROTECTION && s->edition == XEEN_EDITION_FLOPPY && tier < ENTRY_INTERACTIVE) {
+        s->boundary = FLOPPY_OP47_STOP_PROTECTION;
+        return XEE_UNSUPPORTED;
+    }
     if (tier < operation_tier(s->operation)) {
         if (s->operation == XEEN_OP_ENDING_CLOUDS || s->operation == XEEN_OP_ENDING_DARKSIDE ||
             s->operation == XEEN_OP_ENDING_WORLD) {
@@ -4039,6 +4094,8 @@ static int resumable_phase(unsigned phase)
         case XEEN_EXEC_PHASE_FALL_DONE:    /* consumed by resume_host_operation */
         case 19:
             return 0;
+        case XEEN_EXEC_PHASE_PROTECTION_ANSWERED:
+            return 1;
         default:
             return phase <= XEEN_EXEC_PHASE_RANDOM_DAMAGE;
     }
@@ -4093,6 +4150,8 @@ static int phase_accepts_operation(unsigned phase, unsigned operation)
             return operation == XEEN_OP_GIVE_MULTI;
         case XEEN_EXEC_PHASE_RANDOM_DAMAGE:
             return operation == XEEN_OP_RANDOM_DAMAGE;
+        case XEEN_EXEC_PHASE_PROTECTION_ANSWERED:
+            return operation == XEEN_OP_PROTECTION;
         default:
             return 1;
     }
@@ -4355,6 +4414,19 @@ static xeen_exec_status run_record(const exec_run *run, const xeen_event_record 
             extended->phase = XEEN_EXEC_PHASE_HANDLER;
         }
         st.result = accept_operation(&st, run->interactive);
+        int learning = XEEN_LEARNING_PASS;
+        if (st.result == XEE_DONE && extended && xeen_duplicate_learning_record) {
+            learning = xeen_duplicate_learning_record(run->b, run->n, ds, extended, run->dispatch, run->cu);
+            if (learning == XEEN_LEARNING_END) {
+                *finished = 1;
+                return script_end(s);
+            }
+            if (learning == XEEN_LEARNING_WAIT || learning == XEEN_LEARNING_ERROR) {
+                s->boundary = XEEN_REQUEST_SCROLL;
+                *finished = 1;
+                return learning == XEEN_LEARNING_WAIT ? XEE_EXTERNAL : XEE_INTERNAL;
+            }
+        }
         if (st.result == XEE_DONE && perform_operation(&st)) {
             *finished = 1;
             return st.result;

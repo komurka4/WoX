@@ -120,7 +120,8 @@ static int world_ending_present_scene(World *world, const char *scene, unsigned 
 {
     char label[96];
     snprintf(label, sizeof(label), "world-ending-%s-%03u-%05u", scene, frame, world->serial++);
-    if (!cine_retrace(world->cinematic) || !cine_present(world->cinematic, label, label)) {
+    /* Phase 386: the flip 2A7AE (cine_flip_retraced) */
+    if (!cine_flip_retraced(world->cinematic, label, label)) {
         return 0;
     }
     memcpy(world->displayed, world->cinematic->pixels, XEEN_PIXELS);
@@ -238,6 +239,24 @@ static int world_ending_scene_entry(World *world, WorldEndingWork *work)
     return 1;
 }
 
+/* Load the court and altar scenes' fourteen sprite files into art slots 6..19 (sc06 .. staff). The CD loads them
+ * after its cd1/cd2/cd3 scenes (1D4A4..1D58F, after the heap release 21F7E and skymain.pal's reload); the floppy loads
+ * them once with the sky's six, right after them (1CD27..1CE12, Phase 387). Returns 1 on success or 0 on a failed load.
+ */
+static int world_ending_load_court_assets(World *world)
+{
+    static const char *const names[14] = {"sc06.eg2",  "sc14.eg2",  "sc13.eg2",  "sc17.eg2",  "cube.eg2",
+                                          "hands.eg2", "sc20a.eg2", "sc20b.eg2", "sc20c.eg2", "sc20d.eg2",
+                                          "sc22a.eg2", "sc22b.eg2", "sc10.eg2",  "staff.eg2"};
+    unsigned i;
+    for (i = 0; i < 14u; i++) {
+        if (!world_ending_load_asset(world, 6u + i, names[i])) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
 /* Play the sky portion of the World ending. Borrows the cinematic and supplied scene records;
  * updates framebuffer, timing and mutable work state, with loaded assets retained in the
  * caller-owned asset record for cleanup. Returns 1 on completion or 0 on a failed operation or
@@ -273,6 +292,10 @@ static int world_ending_scene_sky(World *world, WorldEndingWork *work)
         return 0;
     }
     if (!(world_ending_load_asset(world, 5, "sc3b2.eg2"))) {
+        return 0;
+    }
+    /* Phase 387: the floppy loads the court's fourteen here too (1CD27..1CE12; the CD at 1D4A4..1D58F). */
+    if (world->cinematic->floppy && !world_ending_load_court_assets(world)) {
         return 0;
     }
     if (!(world_ending_fade(world, 0, 4,
@@ -564,49 +587,11 @@ static int world_ending_scene_court(World *world, WorldEndingWork *work)
                             "court-out"))) {
         return 0;
     }
-    if (!(world_ending_load_palette(world, "skymain.pal"))) {
-        return 0;
-    }
-    if (!(world_ending_load_asset(world, 6, "sc06.eg2"))) {
-        return 0;
-    }
-    if (!(world_ending_load_asset(world, 7, "sc14.eg2"))) {
-        return 0;
-    }
-    if (!(world_ending_load_asset(world, 8, "sc13.eg2"))) {
-        return 0;
-    }
-    if (!(world_ending_load_asset(world, 9, "sc17.eg2"))) {
-        return 0;
-    }
-    if (!(world_ending_load_asset(world, 10, "cube.eg2"))) {
-        return 0;
-    }
-    if (!(world_ending_load_asset(world, 11, "hands.eg2"))) {
-        return 0;
-    }
-    if (!(world_ending_load_asset(world, 12, "sc20a.eg2"))) {
-        return 0;
-    }
-    if (!(world_ending_load_asset(world, 13, "sc20b.eg2"))) {
-        return 0;
-    }
-    if (!(world_ending_load_asset(world, 14, "sc20c.eg2"))) {
-        return 0;
-    }
-    if (!(world_ending_load_asset(world, 15, "sc20d.eg2"))) {
-        return 0;
-    }
-    if (!(world_ending_load_asset(world, 16, "sc22a.eg2"))) {
-        return 0;
-    }
-    if (!(world_ending_load_asset(world, 17, "sc22b.eg2"))) {
-        return 0;
-    }
-    if (!(world_ending_load_asset(world, 18, "sc10.eg2"))) {
-        return 0;
-    }
-    if (!(world_ending_load_asset(world, 19, "staff.eg2"))) {
+    /* Phase 387: after its cd1/cd2/cd3 scenes the CD reloads skymain.pal and loads the fourteen (1D48D..1D58F, with
+     * the heap release 21F7E); the floppy has neither (its 20D42(4) at 1D198 is followed by foura.raw at 1D1A0): its
+     * palette buffer still holds the sky's skymain.pal (1CD1C) and the fourteen were loaded with the sky's six. */
+    if (!world->cinematic->floppy &&
+        (!world_ending_load_palette(world, "skymain.pal") || !world_ending_load_court_assets(world))) {
         return 0;
     }
     if (!(world_ending_load_background(world, "foura.raw"))) {
@@ -1771,14 +1756,18 @@ static int world_ending_run(Cinematic *cinematic, CC *intro, const EndingPayload
     if (!world_ending_scene_sky(&world, &work)) {
         goto done;
     }
-    if (!world_ending_scene_corridor(&world, &work)) {
-        goto done;
-    }
-    if (!world_ending_scene_gate(&world, &work)) {
-        goto done;
-    }
-    if (!world_ending_scene_shaft(&world, &work)) {
-        goto done;
+    /* Phase 387: the cd1/cd2/cd3 scenes (the corridor, the gate, the shaft: the CD's 1D1EA..1D48C) are the CD's own;
+     * the floppy's 1CC5C goes from the sky (its loop's end 1D193, the CD's 1D1E5) to the court's fade (1D198). */
+    if (!cinematic->floppy) {
+        if (!world_ending_scene_corridor(&world, &work)) {
+            goto done;
+        }
+        if (!world_ending_scene_gate(&world, &work)) {
+            goto done;
+        }
+        if (!world_ending_scene_shaft(&world, &work)) {
+            goto done;
+        }
     }
     if (!world_ending_scene_court(&world, &work)) {
         goto done;

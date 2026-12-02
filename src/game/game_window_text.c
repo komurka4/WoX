@@ -14,6 +14,12 @@ void layout_carry(xeen_game *g, const xeen_text_layout *was, int cursor)
 {
     xeen_text_layout_carry(&g->layout, was, cursor);
 }
+/* WAS's colour and background carried into L (justification and font left as L's: the frame's reset). */
+static void layout_carry_modes(xeen_text_layout *l, const xeen_text_layout *was)
+{
+    l->colour = was->colour;
+    l->background = was->background;
+}
 /* A window opened anew (its open flag was clear) resets the text state's justification and reduced font; the colour
  * is kept. Original: 4F2A1's tail (4F562/4F567) for 1871B with 986C[w] clear. */
 void text_frame_reset(xeen_game *g)
@@ -24,6 +30,107 @@ void text_frame_reset(xeen_game *g)
     }
 }
 #define WINDOW_FLAGS 41u /* 986C's open flags: windows 0..40 (XEEN_DS_WINDOW_OPEN) */
+/* Evidence only (XEEN_TRACE_TEXT_STATE, stderr; Phase 380): the state L a text in WINDOW starts from, with its write
+ * position and the text's first bytes (at most 1,000, the text buffer's size, up to its NUL within SIZE) as "textentry W justify= reduced=
+ * colour= background= x= y= hex=". Every session text writer prints it before its 4E38C run. Original: the 4E38C
+ * entry's C0C, C0D, BEA, BE8 and BE4/BE6. */
+void text_entry_trace(unsigned window, const xeen_text_layout *l, const uint8_t *text, size_t size)
+{
+    char hex[2001];
+    size_t k;
+    if (!xeen_presentation_tracing_text_state() || !l || !text) {
+        return;
+    }
+    for (k = 0; k < 1000u && k < size && text[k]; ++k) {
+        (void)snprintf(hex + 2u * k, 3, "%02x", (unsigned)text[k]);
+    }
+    hex[2u * k] = 0;
+    fprintf(stderr, "textentry %u justify=%u reduced=%u colour=%u background=%u x=%d y=%d hex=%s\n", window,
+            (unsigned)l->justify, (unsigned)l->reduced, (unsigned)l->colour, (unsigned)l->background, l->x, l->y, hex);
+}
+/* The carried text state a writer with a window of its own starts from: the session's layout, or before any text a
+ * fresh one over RECT (border 8). */
+static xeen_text_layout carried_state(const xeen_game *g, const uint16_t rect[4])
+{
+    xeen_text_layout s;
+    if (g->layout_ready) {
+        return g->layout;
+    }
+    xeen_text_layout_init(&s, rect, 8);
+    return s;
+}
+static const uint16_t window38[4] = {225, 140, 94, 59}; /* window 38's rectangle (text_window.c's window38_rect) */
+/* Evidence only (Phase 380): text_entry_trace for window 38's text, from the state xeen_text_window_show_layout
+ * starts it from (xeen_text_window_entry: the carried state, with the frame's reset and home for a closed window). */
+void window38_entry_trace(const xeen_game *g, const uint8_t *text, size_t size)
+{
+    xeen_text_layout c = carried_state(g, window38), s;
+    xeen_text_window_entry(&g->text_window, &c, &s);
+    text_entry_trace(38, &s, text, size);
+}
+/* Writes TEXT (SIZE bytes, CR-headed) in window 38 from the carried text state and leaves the text's end state as
+ * the session's (owner decision Q-D after Phase 381: the next text starts from it, as 4E38C(26h)'s own state).
+ * Returns xeen_text_window_show_layout's status; the state is kept only when the text was written.
+ * Original: 315F4's / 337F0's 1871B(26h) and 4E38C(26h). */
+xeen_status window38_text(xeen_game *g, const uint8_t *text, size_t size)
+{
+    xeen_text_layout s = carried_state(g, window38);
+    xeen_status st = xeen_text_window_show_layout(&g->text_window, g->presentation, text, size, &s);
+    if (st == XEEN_OK) {
+        g->layout = s;
+        g->layout_ready = 1;
+    }
+    return st;
+}
+/* The Who-will prompt's state in WINDOW36 (its frame drawn for its closed window): the window's bounds and home, the
+ * frame's reset (justification and font 0), the carried colour and background. Original: 2FA61 1871B(24h)'s 4F2A1
+ * (BEA and BE8 kept), then 2FA6F's 4E38C(24h). */
+void who_will_entry(const xeen_game *g, const uint16_t window36[4], xeen_text_layout *l)
+{
+    xeen_text_layout_init(l, window36, 8);
+    if (g->layout_ready) {
+        layout_carry_modes(l, &g->layout);
+    }
+}
+/* Opens window N on M's window stack (xeen_window_open); a window that was closed there first gets the text state's
+ * reset of the frame that opens it (text_frame_reset), at the open, as the original resets it before any later text.
+ * M is the session's DS but for a map load's wait box (reload_wait_open: the transition's next state). Every session
+ * open whose text follows it goes through here (window_open); open_scroll opens its window after its text and keeps
+ * its own reset. Original: 1871B: with 986C[w] clear, 986C[w] set, the stack push and 4F2A1(w), whose tail
+ * 4F562/4F567 sets C0C = C0D = 0 (BEA and BE8 kept); an open window: nothing. */
+void window_open_in(xeen_game *g, xeen_movement *m, unsigned n)
+{
+    if (n < WINDOW_FLAGS && !m->ds[XEEN_DS_WINDOW_OPEN + n]) {
+        text_frame_reset(g);
+    }
+    xeen_window_open(m, n);
+}
+/* window_open_in for the session's own DS. */
+void window_open(xeen_game *g, unsigned n)
+{
+    window_open_in(g, &g->movement, n);
+}
+/* Draws WINDOW's frame at R (4F6F8), a window not yet open first getting 1871B's font and justification reset
+ * (text_frame_reset). Original: 4F2A1's frame (986C[w] clear: 4F562/4F567). */
+static void frame_at(xeen_game *g, uint16_t window, const uint16_t r[4])
+{
+    /* A frame drawn for a window not yet open is 1871B's 4F2A1
+     * (986C[w] clear), which ends with C0C = C0D = 0 (4F562/4F567). */
+    if (window < WINDOW_FLAGS && !g->movement.ds[XEEN_DS_WINDOW_OPEN + window]) {
+        text_frame_reset(g);
+    }
+    (void)xeen_text_frame(g->presentation->framebuffer, g->presentation->framebuffer_size, r);
+}
+/* Draws WINDOW's frame alone, as a framed text does before its text (frame_at); nothing for a window the
+ * presentation does not define. The yes/no draws its buttons between the two. Original: 2937A's 1871B frame, before
+ * its 4AC92 buttons and its 4E38C text. */
+void window_frame(xeen_game *g, uint16_t window)
+{
+    uint16_t r[4];
+    if (xeen_presentation_window(g->presentation, window, r)) {
+        frame_at(g, window, r);
+    }
+}
 /* Evidence: a location's (Quests', the Cast list's, the map's) 4E38C text bytes as "lwtext WINDOW HEX" (at most
  * 1,000 bytes). */
 static void trace_window_text(uint16_t window, const char *text)
@@ -68,13 +175,8 @@ static void window_text(xeen_game *g, uint16_t window, int framed, const char *t
         xeen_text_cursor_erase(p->framebuffer, p->framebuffer_size, &g->text_cursor);
         g->text_cursor_shown = 0;
     }
-    /* A frame drawn for a window not yet open is 1871B's 4F2A1
-     * (986C[w] clear), which ends with C0C = C0D = 0 (4F562/4F567). */
-    if (framed && window < WINDOW_FLAGS && !g->movement.ds[XEEN_DS_WINDOW_OPEN + window]) {
-        text_frame_reset(g);
-    }
     if (framed) {
-        (void)xeen_text_frame(p->framebuffer, p->framebuffer_size, r);
+        frame_at(g, window, r);
     }
     if (!g->text_window.loaded) {
         (void)xeen_text_window_load(&g->text_window, &g->assets);
@@ -99,6 +201,12 @@ static void window_text(xeen_game *g, uint16_t window, int framed, const char *t
             g->layout.x = g->text_cursor.x;
             g->layout.y = g->text_cursor.y;
         }
+        if (xeen_presentation_tracing_text_state()) { /* evidence: the state this 4E38C starts from (Phase 379) */
+            fprintf(stderr, "textstate window %u justify=%u reduced=%u colour=%u background=%u\n", (unsigned)window,
+                    (unsigned)g->layout.justify, (unsigned)g->layout.reduced, (unsigned)g->layout.colour,
+                    (unsigned)g->layout.background);
+        }
+        text_entry_trace(window, &g->layout, (const uint8_t *)text, strlen(text) + 1u);
         if (g->text_window.loaded) {
             (void)xeen_text_layout_run(&g->layout, &g->text_window, p->framebuffer,
                                        (const uint8_t *)text, strlen(text) + 1u, 0);
@@ -153,9 +261,4 @@ void input_line(xeen_game *g, uint16_t window, const char *line)
 {
     g->input_window = window;
     snprintf(g->input_line, sizeof g->input_line, "%s", line ? line : "");
-}
-/* Shows an item option's confirmation TEXT in the message box (window 15h), framed. Original: 2937A's text. */
-void confirm_text(xeen_game *g, const char *text)
-{
-    menu_window_text(g, XEEN_WINDOW_MESSAGE_BOX, WINDOW_FRAMED, text);
 }

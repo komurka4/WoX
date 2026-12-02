@@ -198,7 +198,7 @@ static xeen_status info_after_scene(xeen_game *g)
 {
     uint16_t r[4];
     xeen_presentation *p = g->presentation;
-    if (p && xeen_presentation_window(p, 28, r)) {
+    if (p && xeen_presentation_window(p, XEEN_WINDOW_DEFINED, r)) {
         (void)xeen_text_border(p->framebuffer, p->framebuffer_size, r);
     }
     menu_window_text(g, XEEN_WINDOW_DEFINED, WINDOW_TEXT_ONLY, ds_text(g, XEEN_DS_TEXT_BUFFER_2));

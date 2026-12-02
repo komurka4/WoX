@@ -2,5 +2,9 @@
 # NAME LINES FNV-1a-64. Equal for the Phase 333A platform.c (frozen base) and the Phase 334 tree.
 # Phase 335: the platform struct grew by 16 bytes (the configured scale and the screen's area), which the transcripts
 # log as calloc(1,197376) (was 197360); apart from that line they are equal to Phase 334's, compared line by line.
-paint 636 1a5d1967ed8141d8
-locked 93 cc041f7681452405
+# Phase 342: embedded screenshot state grows calloc to 207600; all other transcript bytes, including pixel
+# hashes, unchanged against the frozen Phase 341 executable (phase342/x11-{base,new}.txt).
+# Phase 403: add-on pointer_overscan's drawn position grows calloc to 207608; all other transcript bytes, including
+# pixel hashes, unchanged against the frozen Phase 402 base (phase403/x11-{base,new}.txt: the 5 calloc lines only).
+paint 636 3d41733ff8f8135c
+locked 93 da6be71a44997b6f

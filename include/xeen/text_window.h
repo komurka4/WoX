@@ -11,6 +11,9 @@ typedef struct {
 } xeen_text_window;
 xeen_resource_status xeen_text_window_load(xeen_text_window *, const xeen_archive *);
 xeen_status xeen_text_window_show(xeen_text_window *, xeen_presentation *, const uint8_t *, size_t);
+/* xeen_text_window_show with the text's first glyphs in the carried colour COLOUR (4E38C's BEA, 0..39) instead of 0. */
+xeen_status xeen_text_window_show_colour(xeen_text_window *, xeen_presentation *, const uint8_t *, size_t,
+                                         unsigned colour);
 xeen_status xeen_text_window_close(xeen_text_window *, xeen_presentation *, uint16_t);
 /* Independent glyph service, original 8x8 two-bit rows, proportional advance;
  * colour0 is transparent. Returns width through advance. */
@@ -96,6 +99,12 @@ void xeen_text_layout_init(xeen_text_layout *, const uint16_t window[4], unsigne
 /* 4E38C's text state is never reset (Phase 154): after a window's xeen_text_layout_init, WAS's justification,
  * reduced font, background and colour carry over into S, and with CURSOR also its end position (x, y). */
 void xeen_text_layout_carry(xeen_text_layout *s, const xeen_text_layout *was, int cursor);
+/* Window 38 from a carried text state (Phase 382, owner decision Q-D after Phase 381): xeen_text_window_entry gives the
+ * state its next text starts from (CARRIED, with the frame's reset and home when the window is not shown yet);
+ * xeen_text_window_show_layout writes the text from it and leaves S with the text's end state, as 4E38C(26h) does. */
+void xeen_text_window_entry(const xeen_text_window *, const xeen_text_layout *carried, xeen_text_layout *out);
+xeen_status xeen_text_window_show_layout(xeen_text_window *, xeen_presentation *, const uint8_t *, size_t,
+                                         xeen_text_layout *s);
 size_t xeen_text_layout_run(xeen_text_layout *, const xeen_text_window *, uint8_t *pixels,
                             const uint8_t *text, size_t n, size_t at);
 /* xeen_dialogue_show with the text drawn by this port from the

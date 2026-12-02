@@ -84,6 +84,7 @@ void face_form(xeen_game *g, const uint8_t *text)
     if (g->text_window.loaded || xeen_text_window_load(&g->text_window, &g->assets) == XR_OK) {
         trace_event_text(0x28, text, 1000);
         page_layout(g, window40);
+        text_entry_trace(0x28, &g->layout, text, XEEN_TEXT_BUFFER_BYTES);
         (void)xeen_text_layout_run(&g->layout, &g->text_window, p, text, XEEN_TEXT_BUFFER_BYTES, 0);
     }
     if (xeen_read16(m, XEEN_DS_ANIMATION_SPRITES)) {
@@ -118,7 +119,7 @@ int yesno_begin(xeen_game *g)
     }
     exit_draw(g, xeen_read16(m, XEEN_DS_GLOBAL_SPRITES), 7, 232, 74, 0);
     if (ds[XEEN_DS_WINDOW_FLAG(XEEN_WINDOW_SPEECH)]) {
-        uint8_t row = (uint8_t)(ds[XEEN_DS_TEXT_OFF] * 0x1au + 0x4bu);
+        uint8_t row = (uint8_t)(ds[XEEN_DS_TEXT_OFF] * 0x1au + XEEN_YESNO_BUTTON_ROW);
         ds[XEEN_DS_YESNO_BUTTON_Y + 1u] = ds[XEEN_DS_YESNO_BUTTON_Y] = row;
         exit_draw(g, h, 0, 235, row, 0);
         exit_draw(g, h, 2, 260, row, 0);

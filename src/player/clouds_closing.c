@@ -82,7 +82,7 @@ int clouds_hands_named(Cinematic *cinematic, CC *archive, int close, int fade, i
         }
         snprintf(label, sizeof(label), "%s-%s-%02u", prefix, close ? "closing" : "hands",
                  close ? 22 - (unsigned)hand_step : (unsigned)hand_step);
-        if (!cine_present(cinematic, label, label)) {
+        if (!cine_flip(cinematic, label, label)) { /* Phase 384: the flips at 14264 / 14376 */
             goto done;
         }
         if (hand_step == 0 && fade && !cine_fade(cinematic, 1, 2, fade_label)) {
@@ -110,7 +110,7 @@ int clouds_hands_named(Cinematic *cinematic, CC *archive, int close, int fade, i
         memcpy(cinematic->pixels, saved, XEEN_PIXELS);
     }
     snprintf(label, sizeof(label), "%s-%s-final", prefix, close ? "closing" : "hands");
-    if (!cine_present(cinematic, label, label)) {
+    if (!cine_flip(cinematic, label, label)) { /* Phase 384: the flip at 143E1 */
         goto done;
     }
     ok = 1;

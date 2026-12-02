@@ -25,6 +25,8 @@ int begin_event(xeen_game *g)
                                       g->continuous ? XEEN_DS_SEGMENT : XEEN_ANALYSIS_DS_SEGMENT) != XD_RUNNING) {
             return 0;
         }
+        g->who_will_member = 0; /* 310D2..310DA (floppy 2C41E): no treasure recipient preference (Phase 396, owner Q1) */
+        g->dispatcher.execution.state.edition = (uint8_t)g->edition; /* Phase 362 */
         drive(g);
         return 1;
     }
@@ -32,6 +34,7 @@ int begin_event(xeen_game *g)
         XEE_DONE) {
         return 0;
     }
+    g->execution.state.edition = (uint8_t)g->edition; /* Phase 362 */
     drive(g);
     return 1;
 }

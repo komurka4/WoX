@@ -11,7 +11,8 @@
 #include <string.h>
 const char *ds_text(const xeen_game *g, uint16_t offset)
 {
-    return (const char *)g->movement.ds + offset;
+    const char *text = xeen_edition_text(g->edition, offset);
+    return text ? text : (const char *)g->movement.ds + offset;
 }
 /* Whether C ends a printf conversion specification (the conversions the program data's formats use). */
 static int conversion_letter(char c)

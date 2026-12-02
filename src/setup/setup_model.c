@@ -3,7 +3,11 @@
 #define _XOPEN_SOURCE 700
 #endif
 #include "setup_model.h"
+#include "setup_layout.h"
 #include "xeen/wox_config.h"
+#include "xeen/edition.h"
+#include "app/host_iso.h"
+#include "app/host_cue.h"
 #include <ctype.h>
 #include <errno.h>
 #include <stdarg.h>
@@ -34,28 +38,34 @@
 
 /* The add-ons and bug fixes in the generated wox.cfg's order (xeen_wox_config_default_text). */
 const setup_flag setup_addons[] = {
-        {"identify", "Identify: identified items show their statistics", -1},
-        {"map_movement", "Map movement: pan the map (M) with the arrows or a drag", -1},
-        {"training_preview", "Training preview: a Prev button at the training grounds", -1},
-        {"damage_numbers", "Damage numbers over the portraits and the monsters", -1},
-        {"damage_numbers.stack", "Stack: one running total per target", 3},
-        {"monster_difficulty", "Monster difficulty icons in the 3D view", -1},
-        {"spell_short_description", "Spell short description in Cast Spell", -1},
-        {"mouse_scroll", "Mouse wheel scrolls the lists", -1},
-        {"town_icons", "Town icons on the map and the minimap", -1},
-        {"character_details", "Character details: what the character's values do", -1},
-        {"spell_list_sort", "Spell list sort (A-Z or by type)", -1},
-        {"world_map", "World map (W in the map)", -1},
-        {"quest_journal", "Quest journal: numbered quest items", -1},
-        {"please_wait_skip", "Skip the \"Please Wait...\" box", -1},
-        {"wizard_eye_plus", "Wizard Eye+: unseen cells through a checkerboard", -1},
+        {"identify", "Identify: identified items show their statistics", -1, 0},
+        {"map_movement", "Map movement: pan the map (M) with the arrows or a drag", -1, 0},
+        {"training_preview", "Training preview: a Prev button at the training grounds", -1, 0},
+        {"damage_numbers", "Damage numbers over the portraits and the monsters", -1, 0},
+        {"damage_numbers.stack", "Stack: one running total per target", 3, 0},
+        {"monster_difficulty", "Monster difficulty icons in the 3D view", -1, 0},
+        {"spell_short_description", "Spell short description in Cast Spell", -1, 0},
+        {"mouse_scroll", "Mouse wheel scrolls the lists", -1, 0},
+        {"town_icons", "Town icons on the map and the minimap", -1, 0},
+        {"character_details", "Character details: what the character's values do", -1, 0},
+        {"spell_list_sort", "Spell list sort (A-Z or by type)", -1, 0},
+        {"world_map", "World map (W in the map)", -1, 0},
+        {"quest_journal", "Quest journal: numbered quest items", -1, 0},
+        {"please_wait_skip", "Skip the \"Please Wait...\" box", -1, 0},
+        {"wizard_eye_plus", "Wizard Eye+: unseen cells through a checkerboard", -1, 0},
+        {"prevent_duplicate_learning", "Prevent learning already known skills and spells", -1, 0},
+        {"broken_gear_icons", "Broken gear icons on the character portraits", -1, 0},
+        {"quest_award_notices", "Quest and title notices in the 3D view", -1, 0},
+        {"pointer_overscan", "Pointer overscan: the cursor slides past the screen edges", -1, 0}, /* Phase 403 */
+        /* Phase 363: floppy edition only (the CD has no manual-word check); listed only with floppy data */
+        {"protection_skip", "Protection skip: no manual-word check (floppy edition)", -1, 1},
 };
 const unsigned setup_addon_count = sizeof setup_addons / sizeof *setup_addons;
 const setup_flag setup_bugfixes[] = {
-        {"spell_description", "Corrected spell descriptions (the guild's Spell Info and Buy)", -1},
-        {"left_clip_colors", "Own colours for pictures cut by the 3D view's left edge", -1},
-        {"sprite_width_trim", "Shrunk pictures trimmed to their stated width", -1},
-        {"quest_up_down", "U and D scroll the Quests dialog", -1},
+        {"spell_description", "Corrected spell descriptions (the guild's Spell Info and Buy)", -1, 0},
+        {"left_clip_colors", "Own colours for pictures cut by the 3D view's left edge", -1, 0},
+        {"sprite_width_trim", "Shrunk pictures trimmed to their stated width", -1, 0},
+        {"quest_up_down", "U and D scroll the Quests dialog", -1, 0},
 };
 const unsigned setup_bugfix_count = sizeof setup_bugfixes / sizeof *setup_bugfixes;
 const char *const setup_wizard_style_keys[SETUP_WIZARD_STYLES] = {
@@ -837,6 +847,134 @@ static int make_one(const char *p)
     return mkdir(p, 0777) == 0 || is_directory(p);
 #endif
 }
+/* The file name at the end of PATH. */
+static const char *base_name(const char *path)
+{
+    const char *b = path;
+    for (const char *c = path; *c; ++c) {
+        if (is_separator(*c)) {
+            b = c + 1;
+        }
+    }
+    return b;
+}
+/** The sources CC tried before its choice and why they were not used, as one line into OUT (N bytes; "" when none):
+ * "CUE/BIN not used: ...; GAME1.GOG not used: ..." (each reason bounded; a GOG reason, stored as "DIR/GAME1.GOG:
+ * reason" by host_cc_select for the folder DIR, without its path). */
+static void rejected_line(const host_cc_set *cc, const char *dir, char *out, size_t n)
+{
+    static const char *const gog[2] = {"GAME1.GOG", "GAME2.GOG"};
+    size_t path = strlen(dir) + 1u + 9u + 2u, len; /* "DIR/" + the 8.3 name + ": " */
+    copy_text(out, n, "");
+    if (cc->cue_rejected[0] && cc->source != HOST_CC_CUE) {
+        say(out, n, "CUE/BIN not used: %.240s", cc->cue_rejected);
+    }
+    for (unsigned k = 0; k < 2u; ++k) {
+        const char *why = cc->rejected[k];
+        if (!*why) {
+            continue;
+        }
+        len = strlen(out);
+        say(out + len, n - len, "%s%s not used: %.160s", len ? "; " : "", gog[k],
+            strlen(why) > path ? why + path : why);
+    }
+}
+void setup_data_source(const char *base, const char *dir, setup_data_info *info)
+{
+    char p[SETUP_PATH_MAX], reason[256] = "", rejected[SETUP_DATA_NOTE_MAX];
+    host_cc_set cc;
+    xeen_edition e = XEEN_EDITION_CD;
+    int known, have_dark;
+    memset(info, 0, sizeof *info);
+    if (!dir || !*dir) {
+        copy_text(info->note, sizeof info->note, "Choose the game's data folder first.");
+        info->state = SETUP_DATA_MISSING;
+        return;
+    }
+    setup_resolve(base ? base : "", dir, p, sizeof p);
+    if (!is_directory(p)) {
+        copy_text(info->note, sizeof info->note, "The data folder does not exist: choose the game's data folder first.");
+        info->state = SETUP_DATA_MISSING;
+        return;
+    }
+    host_cc_select(p, &cc);
+    have_dark = cc.bytes[HOST_CC_DARK] != NULL;
+    known = have_dark && xeen_edition_detect(cc.bytes[HOST_CC_XEEN], cc.sizes[HOST_CC_XEEN], cc.bytes[HOST_CC_DARK],
+                                             cc.sizes[HOST_CC_DARK], cc.bytes[HOST_CC_INTRO], cc.sizes[HOST_CC_INTRO],
+                                             &e, reason, sizeof reason);
+    rejected_line(&cc, p, rejected, sizeof rejected);
+    if (!known) {
+        info->state = SETUP_DATA_UNKNOWN;
+        say(info->note, sizeof info->note, "No game data of a known edition in this folder (%s%s%s).", rejected,
+            *rejected ? "; " : "", have_dark ? reason : "no DARK.CC");
+    } else {
+        info->state = e == XEEN_EDITION_FLOPPY ? SETUP_DATA_FLOPPY : SETUP_DATA_CD;
+        if (cc.source == HOST_CC_CUE) {
+            const host_cue_set *s = cc.cue;
+            info->cue_bin = 1;
+            say(info->note, sizeof info->note, "CD edition: CUE/BIN images %.200s (CD1) and %.200s (CD2). Game data and "
+                "CD audio tracks will be read from them.", s->disc[0].sheet.cue, s->disc[1].sheet.cue);
+        } else if (cc.source == HOST_CC_GOG) {
+            say(info->note, sizeof info->note, "CD edition: %s.", base_name(cc.image_path));
+        } else {
+            say(info->note, sizeof info->note, "%s edition: XEEN.CC, DARK.CC and INTRO.CC.",
+                info->state == SETUP_DATA_FLOPPY ? "Floppy" : "CD");
+        }
+        if (*rejected) {
+            size_t len = strlen(info->note);
+            say(info->note + len, sizeof info->note - len, "\n%s", rejected);
+        }
+    }
+    host_cc_free(&cc);
+}
+const char *setup_cd_row_note(const setup_data_info *info)
+{
+    if (info->state == SETUP_DATA_FLOPPY) {
+        return SETUP_CD_FLOPPY;
+    }
+    return info->state == SETUP_DATA_CD && info->cue_bin ? SETUP_CD_FROM_IMAGES : NULL;
+}
+const char *setup_xeen_cfg_after_data(const char *old_data, const char *new_data, const char *cfg)
+{
+    (void)old_data;
+    return *cfg ? cfg : new_data;
+}
+setup_data_state setup_data_edition(const char *base, const char *dir, char *why, size_t n)
+{
+    setup_data_info info;
+    setup_data_source(base, dir, &info);
+    copy_text(why, n, info.state == SETUP_DATA_MISSING || info.state == SETUP_DATA_UNKNOWN ? info.note : "");
+    return info.state;
+}
+int setup_data_floppy(const char *base, const char *dir)
+{
+    char why[320];
+    return setup_data_edition(base, dir, why, sizeof why) == SETUP_DATA_FLOPPY;
+}
+int setup_flag_offered(const setup_flag *f, int floppy)
+{
+    return f && (!f->floppy_only || floppy);
+}
+unsigned setup_flag_split(const setup_flag *flags, unsigned count, int floppy)
+{
+    unsigned shown = 0, seen = 0, split = count;
+    for (unsigned i = 0; i < count; ++i) {
+        shown += setup_flag_offered(&flags[i], floppy) != 0;
+    }
+    if (shown < SETUP_LAYOUT_FLAG_COLUMNS_FROM) {
+        return count;
+    }
+    for (unsigned i = 0; i < count && split == count; ++i) {
+        seen += setup_flag_offered(&flags[i], floppy) != 0;
+        if (seen == (shown + 1u) / 2u) {
+            split = i + 1u;
+        }
+    }
+    while (split < count && flags[split].parent >= 0) {
+        ++split; /* a child stays under its parent */
+    }
+    return split;
+}
 int setup_make_dirs(const char *base, const char *dir)
 {
     char p[SETUP_PATH_MAX];
@@ -916,11 +1054,12 @@ int setup_xeen_cfg_find(const char *dir, char *path, size_t n)
     }
     return 0;
 }
-int setup_xeen_cfg_read(const char *dir, setup_xeen_cfg *c, char *err, size_t n)
+int setup_xeen_cfg_read(const char *dir, xeen_edition edition, setup_xeen_cfg *c, char *err, size_t n)
 {
     FILE *f;
     uint8_t extra;
     memset(c, 0, sizeof *c);
+    c->edition = edition;
     if (n) {
         *err = 0;
     }
@@ -939,6 +1078,11 @@ int setup_xeen_cfg_read(const char *dir, setup_xeen_cfg *c, char *err, size_t n)
     }
     if (c->size > SETUP_XEEN_CFG_MAX) {
         return set_error(err, n, "This XEEN.CFG is too long (more than 30 bytes).", NULL);
+    }
+    /* Phase 373: a 29- or 30-byte file is a CD edition's; the floppy edition's has 28 */
+    if (edition == XEEN_EDITION_FLOPPY && c->size > SETUP_FLOPPY_XEEN_CFG_SIZE) {
+        return set_error(err, n, "This XEEN.CFG is a CD edition's (more than 28 bytes); the floppy edition's has 28.",
+                         NULL);
     }
     return 1;
 }
@@ -959,10 +1103,32 @@ void setup_xeen_cfg_default(uint8_t out[SETUP_XEEN_CFG_SIZE])
     put_word(out, SETUP_CFG_DMA, 1u);
     put_word(out, SETUP_CFG_INTRO_PLAYED, 0u);
 }
-int setup_xeen_cfg_create(const char *dir, char *err, size_t n)
+void setup_xeen_cfg_default_floppy(uint8_t out[SETUP_FLOPPY_XEEN_CFG_SIZE])
+{
+    /* The floppy INSTALL.EXE's writer (06748..06989) after: a Sound Blaster found at 220h (04E7B..04EAB: the SB Pro
+     * speech and music ports 220h), speech and music Sound Blaster Pro chosen (DS:017A[4] = 7, DS:0168[4] = 3), the
+     * IRQ and DMA menus' defaults (7, 1), "update your Sound Blaster Pro volumes" Y (07184: +14h = 1) and the CPU
+     * probe of a 386 or later (72Bh:0142h: +12h = 1); the ending bytes and the intro word as in a fresh image (0). */
+    static const uint8_t bytes[SETUP_FLOPPY_XEEN_CFG_SIZE] = {0x07, 0x00, 0x20, 0x02, 0x03, 0x00, 0x20, 0x02, 0x07, 0x00,
+                                                              0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00,
+                                                              0x01, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00};
+    memcpy(out, bytes, sizeof bytes);
+}
+/** EDITION's default XEEN.CFG into OUT (SETUP_XEEN_CFG_MAX bytes); returns its length. */
+static size_t edition_default(xeen_edition edition, uint8_t out[SETUP_XEEN_CFG_MAX])
+{
+    if (edition == XEEN_EDITION_FLOPPY) {
+        setup_xeen_cfg_default_floppy(out);
+        return SETUP_FLOPPY_XEEN_CFG_SIZE;
+    }
+    setup_xeen_cfg_default(out);
+    return SETUP_XEEN_CFG_SIZE;
+}
+int setup_xeen_cfg_create(const char *dir, xeen_edition edition, char *err, size_t n)
 {
     char path[SETUP_PATH_MAX];
-    uint8_t bytes[SETUP_XEEN_CFG_SIZE];
+    uint8_t bytes[SETUP_XEEN_CFG_MAX];
+    size_t size;
     FILE *f;
     if (setup_xeen_cfg_find(dir, path, sizeof path)) {
         return set_error(err, n, "already exists", path);
@@ -970,11 +1136,11 @@ int setup_xeen_cfg_create(const char *dir, char *err, size_t n)
     if (!join(path, sizeof path, dir, "XEEN.CFG")) {
         return set_error(err, n, "path too long", dir);
     }
-    setup_xeen_cfg_default(bytes);
+    size = edition_default(edition, bytes);
     if (!(f = fopen(path, "wb"))) {
         return set_error(err, n, strerror(errno), path);
     }
-    if (fwrite(bytes, 1, sizeof bytes, f) != sizeof bytes) {
+    if (fwrite(bytes, 1, size, f) != size) {
         fclose(f);
         remove(path);
         return set_error(err, n, "cannot write", path);
@@ -1045,6 +1211,215 @@ int setup_xeen_cfg_write(const setup_xeen_cfg *c, char *err, size_t n)
     /* its own length, but at least through the music port (the bytes after the file's end were 0 in the image) */
     return write_replacing(c->path, c->bytes, c->size < SETUP_XEEN_CFG_WRITE_MIN ? SETUP_XEEN_CFG_WRITE_MIN : c->size,
                            err, n);
+}
+/* ------------------------------------------------------------------ the lists per edition (Phase 373) */
+/* One device of the floppy INSTALL.EXE's menus (w4/FINDINGS.md), in the menu's order: its name, the word its writer
+ * stores (music DS:0168, speech DS:017A), the port its detection or its own menu gives it, whether setup offers it
+ * (0: wox plays nothing for it with the floppy edition; owner decision Q-E after Phase 373: PC Speaker never, Wave
+ * Blaster with the floppy wavemus, Phase 375), and the card it plays (music). */
+typedef struct {
+    const char *name;
+    unsigned word, port;
+    int offered;
+    setup_music card;
+} floppy_device;
+enum { FLOPPY_DEVICES = 9 };
+static const floppy_device floppy_music[FLOPPY_DEVICES] = {
+        {"None", 0u, 0u, 1, SETUP_MUSIC_NONE},
+        {"Adlib", 1u, 0x388u, 1, SETUP_MUSIC_ADLIB},              /* the AdLib found (04E6F) */
+        {"PC Speaker", 7u, 0u, 0, SETUP_MUSIC_NONE},              /* ibmmus: no native driver */
+        {"Sound Blaster", 2u, 0x388u, 1, SETUP_MUSIC_SB},         /* 04E99 */
+        {"Sound Blaster Pro", 3u, 0x220u, 1, SETUP_MUSIC_SBPRO},  /* 04E9F */
+        /* Phase 374 (Q-A, Q-E): the floppy specmus plays the CD build's events. Port 0: the installer never sets its
+         * slot DS:029C[5] (no detection does; choosing it with port 0 stores 388h in the Canvas slot, 06D16) and its
+         * writer stores that slot at +6 (067F3). */
+        {"Pro-Audio Spectrum", 6u, 0u, 1, SETUP_MUSIC_PAS},
+        /* Phase 374 (Q-B, Q-E): the floppy canmus plays with its own profile; 330h as its menu stores it (06D38). */
+        {"Roland Canvas / GS", 5u, 0x330u, 1, SETUP_MUSIC_CANVAS},
+        {"Roland LAPC-1 / MT-32", 4u, 0x330u, 1, SETUP_MUSIC_MT32}, /* the MPU found (04F1C) */
+        /* Phase 375 (Q-C, Q-E): the floppy wavemus plays with its own profile; 330h as its menu stores it in its own
+         * slot DS:02AC when that is 0 (06D52..06D60), which the writer stores at +6 (067F3). */
+        {"Wave Blaster", 8u, 0x330u, 1, SETUP_MUSIC_WAVE}};
+static const floppy_device floppy_speech[FLOPPY_DEVICES] = {
+        {"None", 0u, 0u, 1, SETUP_MUSIC_NONE},
+        {"Adlib", 2u, 0x388u, 1, SETUP_MUSIC_NONE},                /* 06D74 */
+        {"PC Speaker", 1u, 0u, 0, SETUP_MUSIC_NONE},               /* its voices are not played (Phase 287) */
+        {"Sound Blaster", 6u, 0x220u, 1, SETUP_MUSIC_NONE},        /* Select Port's default (06C14) */
+        {"Sound Blaster Pro", 7u, 0x220u, 1, SETUP_MUSIC_NONE},
+        {"Pro-Audio Spectrum", 8u, 0x388u, 1, SETUP_MUSIC_NONE},   /* 06D88 */
+        {"Disney Sound Source", 5u, 0x378u, 1, SETUP_MUSIC_NONE},  /* 06D9C */
+        {"Covox Sound Master 2", 9u, 0x22fu, 1, SETUP_MUSIC_NONE}, /* Select Port's first ("Default", DS:00C0) */
+        {"Sound Blaster 16", 10u, 0x220u, 1, SETUP_MUSIC_NONE}};   /* 06DB0 */
+/* The installer's reader (04F55, 04F94): the menu index of each word (music DS:018C, words 0..8; speech DS:019E,
+ * words 0..10, 3 and 4 nullsnd read as None). A word past them is no floppy device. */
+static const unsigned char floppy_music_of_word[9] = {0, 1, 3, 4, 7, 6, 5, 2, 8};
+static const unsigned char floppy_speech_of_word[11] = {0, 2, 1, 0, 0, 6, 3, 4, 5, 7, 8};
+/** The device of list entry CHOICE among DEVICES' offered ones (FLOPPY_DEVICES when CHOICE is past them). */
+static unsigned floppy_device_of(const floppy_device *devices, unsigned choice)
+{
+    for (unsigned d = 0; d < FLOPPY_DEVICES; ++d) {
+        if (devices[d].offered && choice-- == 0u) {
+            return d;
+        }
+    }
+    return FLOPPY_DEVICES;
+}
+/** The list entry of DEVICE among DEVICES' offered ones, or -1 when it is not offered. */
+static int floppy_choice_of(const floppy_device *devices, unsigned device)
+{
+    int choice = 0;
+    for (unsigned d = 0; d < FLOPPY_DEVICES; ++d) {
+        if (d == device) {
+            return devices[d].offered ? choice : -1;
+        }
+        choice += devices[d].offered != 0;
+    }
+    return -1;
+}
+/** The number of DEVICES offered. */
+static unsigned floppy_offered(const floppy_device *devices)
+{
+    unsigned k = 0;
+    for (unsigned d = 0; d < FLOPPY_DEVICES; ++d) {
+        k += devices[d].offered != 0;
+    }
+    return k;
+}
+/** The floppy device of a word (+0 speech, +4 music) of CFG, or FLOPPY_DEVICES for a word that is none. */
+static unsigned floppy_device_in(const setup_xeen_cfg *c, int music)
+{
+    unsigned w = word_at(c, music ? SETUP_CFG_MUSIC : SETUP_CFG_SOUND);
+    if (music) {
+        return w < sizeof floppy_music_of_word ? floppy_music_of_word[w] : FLOPPY_DEVICES;
+    }
+    return w < sizeof floppy_speech_of_word ? floppy_speech_of_word[w] : FLOPPY_DEVICES;
+}
+unsigned setup_speech_choices(xeen_edition e)
+{
+    return e == XEEN_EDITION_FLOPPY ? floppy_offered(floppy_speech) : 2u;
+}
+const char *setup_speech_choice_label(xeen_edition e, unsigned choice)
+{
+    unsigned d;
+    if (e != XEEN_EDITION_FLOPPY) {
+        return choice == 0u ? "on" : choice == 1u ? "off" : "";
+    }
+    d = floppy_device_of(floppy_speech, choice);
+    return d < FLOPPY_DEVICES ? floppy_speech[d].name : "";
+}
+unsigned setup_music_choices(xeen_edition e)
+{
+    return e == XEEN_EDITION_FLOPPY ? floppy_offered(floppy_music) + 1u : (unsigned)SETUP_MUSIC_CHOICES;
+}
+const char *setup_music_choice_label(xeen_edition e, unsigned choice)
+{
+    unsigned d;
+    if (e != XEEN_EDITION_FLOPPY) {
+        return setup_music_label((setup_music)choice);
+    }
+    if (choice == floppy_offered(floppy_music)) {
+        return setup_music_label(SETUP_MUSIC_SYSTEM);
+    }
+    d = floppy_device_of(floppy_music, choice);
+    return d < FLOPPY_DEVICES ? floppy_music[d].name : "";
+}
+const char *setup_music_choice_badge(xeen_edition e, unsigned choice)
+{
+    /* Phase 374: the floppy list's Roland Canvas / GS is "recommended" too (its card's badge) */
+    return e == XEEN_EDITION_FLOPPY ? setup_music_badge(setup_music_choice_card(e, (int)choice))
+                                    : setup_music_badge((setup_music)choice);
+}
+setup_music setup_music_choice_card(xeen_edition e, int choice)
+{
+    unsigned d;
+    if (choice < 0) {
+        return SETUP_MUSIC_NONE;
+    }
+    if (e != XEEN_EDITION_FLOPPY) {
+        return (unsigned)choice < SETUP_MUSIC_CHOICES ? (setup_music)choice : SETUP_MUSIC_NONE;
+    }
+    if ((unsigned)choice == floppy_offered(floppy_music)) {
+        return SETUP_MUSIC_SYSTEM;
+    }
+    d = floppy_device_of(floppy_music, (unsigned)choice);
+    return d < FLOPPY_DEVICES ? floppy_music[d].card : SETUP_MUSIC_NONE;
+}
+/** The floppy list entry of CFG's word (MUSIC: +4, else +0), or -1 with NOTE: a device setup does not offer (kept),
+ * or a word that is no floppy device (a choice is needed). */
+static int floppy_cfg_choice(const setup_xeen_cfg *c, int music, char *note, size_t n)
+{
+    const floppy_device *devices = music ? floppy_music : floppy_speech;
+    const char *what = music ? "music" : "speech";
+    unsigned d = floppy_device_in(c, music);
+    int choice;
+    if (d >= FLOPPY_DEVICES) {
+        say(note, n, "XEEN.CFG's %s %u is not a floppy-edition device: choose the %s.", what,
+            word_at(c, music ? SETUP_CFG_MUSIC : SETUP_CFG_SOUND), what);
+        return -1;
+    }
+    if ((choice = floppy_choice_of(devices, d)) < 0) {
+        say(note, n, "XEEN.CFG selects %s for %s, which setup does not offer with the floppy edition: it is kept "
+                     "unless you choose another.", devices[d].name, what);
+    }
+    return choice;
+}
+int setup_cfg_speech_choice(const setup_xeen_cfg *c, char *note, size_t n)
+{
+    copy_text(note, n, "");
+    if (c->edition != XEEN_EDITION_FLOPPY) {
+        return setup_xeen_cfg_speech(c) ? 0 : 1;
+    }
+    return floppy_cfg_choice(c, 0, note, n);
+}
+int setup_cfg_music_choice(const setup_xeen_cfg *c, int system_midi, char *note, size_t n)
+{
+    copy_text(note, n, "");
+    if (c->edition != XEEN_EDITION_FLOPPY) {
+        return system_midi ? (int)SETUP_MUSIC_SYSTEM : (int)setup_xeen_cfg_music(c);
+    }
+    if (system_midi) {
+        return (int)floppy_offered(floppy_music);
+    }
+    return floppy_cfg_choice(c, 1, note, n);
+}
+int setup_audio_saveable(const setup_xeen_cfg *c, int speech, int music, char *why, size_t n)
+{
+    copy_text(why, n, "");
+    if (c->edition != XEEN_EDITION_FLOPPY) {
+        return 1;
+    }
+    if (speech < 0 && floppy_device_in(c, 0) >= FLOPPY_DEVICES) {
+        say(why, n, "Choose the speech hardware: XEEN.CFG's speech %u is not a floppy-edition device.",
+            word_at(c, SETUP_CFG_SOUND));
+        return 0;
+    }
+    if (music < 0 && floppy_device_in(c, 1) >= FLOPPY_DEVICES) {
+        say(why, n, "Choose the music: XEEN.CFG's music %u is not a floppy-edition device.", word_at(c, SETUP_CFG_MUSIC));
+        return 0;
+    }
+    return 1;
+}
+/** CFG's floppy word (MUSIC: +4 and its port +6, else +0 and +2) set to list entry CHOICE's device when it differs
+ * from the file's (CHOICE -1, past the devices or System MIDI: nothing). */
+static void floppy_apply(setup_xeen_cfg *c, int music, int choice)
+{
+    const floppy_device *devices = music ? floppy_music : floppy_speech;
+    unsigned d;
+    if (choice < 0 || (d = floppy_device_of(devices, (unsigned)choice)) >= FLOPPY_DEVICES ||
+        d == floppy_device_in(c, music)) {
+        return;
+    }
+    put_word(c->bytes, music ? SETUP_CFG_MUSIC : SETUP_CFG_SOUND, devices[d].word);
+    put_word(c->bytes, music ? SETUP_CFG_MUSIC_PORT : SETUP_CFG_SOUND_PORT, devices[d].port);
+}
+void setup_xeen_cfg_apply_choices(setup_xeen_cfg *c, int speech, int music)
+{
+    if (c->edition != XEEN_EDITION_FLOPPY) {
+        setup_xeen_cfg_apply(c, speech == 0, music < 0 ? setup_xeen_cfg_music(c) : (setup_music)music);
+        return;
+    }
+    floppy_apply(c, 0, speech);
+    floppy_apply(c, 1, music);
 }
 /** Whether file NAME in directory DIR can be opened for reading. */
 static int readable_in(const char *dir, const char *name)
@@ -1128,7 +1503,7 @@ int setup_first_run(const char *wox_path, int gog, int enhanced, char *err, size
             setup_doc_free(&doc);
             return set_error(err, n, "cannot create the folder", cfg_dir);
         }
-        if (!setup_xeen_cfg_find(cfg_dir, path, sizeof path) && !setup_xeen_cfg_create(cfg_dir, err, n)) {
+        if (!setup_xeen_cfg_find(cfg_dir, path, sizeof path) && !setup_xeen_cfg_create(cfg_dir, XEEN_EDITION_CD, err, n)) {
             setup_doc_free(&doc);
             return 0;
         }
@@ -1141,15 +1516,24 @@ int setup_first_run(const char *wox_path, int gog, int enhanced, char *err, size
 int setup_save(const char *wox_path, setup_doc *doc, const setup_settings *s, setup_xeen_cfg *cfg, int speech_on,
                setup_music music, char *err, size_t n)
 {
+    return setup_save_choices(wox_path, doc, s, cfg, speech_on ? 0 : 1, (int)music, err, n);
+}
+int setup_save_choices(const char *wox_path, setup_doc *doc, const setup_settings *s, setup_xeen_cfg *cfg, int speech,
+                       int music, char *err, size_t n)
+{
+    int proper = cfg && cfg->size && cfg->size <= SETUP_XEEN_CFG_MAX;
+    if (proper && !setup_audio_saveable(cfg, speech, music, err, n)) {
+        return 0;
+    }
     if (!setup_settings_to_doc(s, doc)) {
         return set_error(err, n, "a value cannot be written to wox.cfg", NULL);
     }
     if (!setup_doc_save(doc, wox_path, err, n)) {
         return 0;
     }
-    if (cfg && cfg->size && cfg->size <= SETUP_XEEN_CFG_MAX) {
+    if (proper) {
         setup_xeen_cfg tmp = *cfg;
-        setup_xeen_cfg_apply(&tmp, speech_on, music);
+        setup_xeen_cfg_apply_choices(&tmp, speech, music);
         if (memcmp(tmp.bytes, cfg->bytes, sizeof tmp.bytes) != 0) {
             if (!setup_xeen_cfg_write(&tmp, err, n)) {
                 return 0;
@@ -1161,11 +1545,11 @@ int setup_save(const char *wox_path, setup_doc *doc, const setup_settings *s, se
 }
 
 /* ------------------------------------------------------------------ the windows' decisions */
-setup_cfg_state setup_xeen_cfg_locate(const char *base, const char *text, setup_xeen_cfg *cfg, char *dir, size_t dn,
-                                      char *note, size_t nn)
+setup_cfg_state setup_xeen_cfg_locate(const char *base, const char *text, xeen_edition edition, setup_xeen_cfg *cfg,
+                                      char *dir, size_t dn, char *note, size_t nn)
 {
     setup_resolve(base, text, dir, dn);
-    if (setup_xeen_cfg_read(dir, cfg, note, nn)) {
+    if (setup_xeen_cfg_read(dir, edition, cfg, note, nn)) {
         return SETUP_CFG_PROPER;
     }
     if (*note) {
@@ -1178,29 +1562,35 @@ setup_cfg_state setup_xeen_cfg_locate(const char *base, const char *text, setup_
     copy_text(note, nn, "No XEEN.CFG in this folder.");
     return SETUP_CFG_ABSENT;
 }
-void setup_create_question(const char *dir, char *q, size_t n)
+/* The default's description in the questions ("The default" or "The floppy edition's default"; the same choices). */
+static const char *default_name(xeen_edition edition)
+{
+    return edition == XEEN_EDITION_FLOPPY ? "The floppy edition's default" : "The default";
+}
+void setup_create_question(const char *dir, xeen_edition edition, char *q, size_t n)
 {
     say(q, n,
-        "Create a default XEEN.CFG?\n\nThe folder %s has no XEEN.CFG. The default: speech and music Sound "
+        "Create a default XEEN.CFG?\n\nThe folder %s has no XEEN.CFG. %s: speech and music Sound "
              "Blaster Pro, port 220, IRQ 7, DMA 1; no ending seen, intro not played.",
-             dir);
+             dir, default_name(edition));
 }
-void setup_replace_question(const char *dir, const char *reason, char *q, size_t n)
+void setup_replace_question(const char *dir, xeen_edition edition, const char *reason, char *q, size_t n)
 {
     say(q, n,
-        "Replace XEEN.CFG with the default?\n\n%s The game cannot use the XEEN.CFG in %s. The default: speech "
+        "Replace XEEN.CFG with the default?\n\n%s The game cannot use the XEEN.CFG in %s. %s: speech "
         "and music Sound Blaster Pro, port 220, IRQ 7, DMA 1; no ending seen, intro not played.",
-        reason, dir);
+        reason, dir, default_name(edition));
 }
-int setup_xeen_cfg_replace(const char *dir, char *err, size_t n)
+int setup_xeen_cfg_replace(const char *dir, xeen_edition edition, char *err, size_t n)
 {
     char path[SETUP_PATH_MAX];
-    uint8_t bytes[SETUP_XEEN_CFG_SIZE];
+    uint8_t bytes[SETUP_XEEN_CFG_MAX];
+    size_t size;
     if (!setup_xeen_cfg_find(dir, path, sizeof path)) {
-        return setup_xeen_cfg_create(dir, err, n);
+        return setup_xeen_cfg_create(dir, edition, err, n);
     }
-    setup_xeen_cfg_default(bytes);
-    return write_replacing(path, bytes, sizeof bytes, err, n);
+    size = edition_default(edition, bytes);
+    return write_replacing(path, bytes, size, err, n);
 }
 int setup_missing_folder(const setup_settings *s, const char *base, setup_dir *which, char *q, size_t n)
 {

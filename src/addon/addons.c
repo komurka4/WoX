@@ -22,7 +22,12 @@ int xeen_addons_enable(xeen_addons *a,const char *name)
     if(!strcmp(name,"world_map")){a->world_map=1;return 1;}
     if(!strcmp(name,"quest_journal")){a->quest_journal=1;return 1;}
     if(!strcmp(name,"please_wait_skip")){a->please_wait_skip=1;return 1;}
+    if(!strcmp(name,"prevent_duplicate_learning")){a->prevent_duplicate_learning=1;return 1;}
+    if(!strcmp(name,"broken_gear_icons")){a->broken_gear_icons=1;return 1;}
     if(!strcmp(name,"wizard_eye_plus")){a->wizard_eye_plus=1;return 1;}
+    if(!strcmp(name,"protection_skip")){a->protection_skip=1;return 1;}
+    if(!strcmp(name,"quest_award_notices")){a->quest_award_notices=1;return 1;}
+    if(!strcmp(name,"pointer_overscan")){a->pointer_overscan=1;return 1;}
     return 0;
 }
 void xeen_addons_free(xeen_addons *a)

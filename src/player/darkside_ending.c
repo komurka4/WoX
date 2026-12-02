@@ -32,8 +32,8 @@ static int darkside_ending_poll_abort(Cinematic *cinematic)
  */
 static int darkside_ending_show(Cinematic *cinematic, const char *name)
 {
-    return cine_retrace(cinematic) && cine_present(cinematic, name, name) &&
-           darkside_ending_poll_abort(cinematic);
+    /* Phase 385: the flip 2A7AE (argument 0; the first one, 1A8C5, shown at once: cine_flip). */
+    return cine_flip(cinematic, name, name) && darkside_ending_poll_abort(cinematic);
 }
 
 /* Load the named full-screen raw image into cinematic pixels. Borrows archive and name;

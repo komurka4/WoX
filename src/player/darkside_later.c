@@ -97,14 +97,15 @@ static int darkside_later_present(Later *later, const char *scene, int text)
             return 0;
         }
         if (!cine_draw_at(cinematic, later->box, 0, 36, 189, 0) ||
-            !text_draw_subtitle(later->font, later->s->window, cinematic->pixels) ||
-            !cine_retrace(cinematic)) {
+            !text_draw_subtitle(later->font, later->s->window, cinematic->pixels)) {
             return 0;
         }
     } else if (!cinematic->subtitles) {
         later->s->counter = 0;
     }
-    return cine_present(cinematic, n, n);
+    /* Phase 384: the caption routine 1EAEB's flip (2A7AE at 1EB88) in both speech modes, and the
+     * scenes' own flips: a retrace (26210), then the present. */
+    return cine_flip(cinematic, n, n);
 }
 
 /* Select a caption pool entry and initialize its counter, resetting the secondary timer in
@@ -575,11 +576,14 @@ static int darkside_later_wizard(Cinematic *cinematic, CC *archive, Blob ball[9]
         }
     }
     if (!darkside_later_load_sound(archive, "pharoh9a.voc", &assets->dialogue[1]) ||
-        !darkside_later_load_sound(archive, "pharoh9b.voc", &assets->dialogue[2]) ||
-        !darkside_later_select_text(&assets->later, 17, 1)) {
+        !darkside_later_load_sound(archive, "pharoh9b.voc", &assets->dialogue[2])) {
         return 0;
     }
+    /* Phase 384: the cue (19915) before the caption's selection and its timer reset (25FAF at 19947). */
     cine_music(cinematic, 42);
+    if (!darkside_later_select_text(&assets->later, 17, 1)) {
+        return 0;
+    }
     work->position = 0;
     if (!darkside_later_fizzle(&assets->later, ball, &work->position, 5, 1, 5, &assets->speech, 0,
                                "ball-wizard-in", 1)) {
@@ -619,7 +623,9 @@ static int darkside_later_wizard(Cinematic *cinematic, CC *archive, Blob ball[9]
             return 0;
         }
     } while (work->voice_chain < 2 || cine_sound_busy(cinematic) || subtitle->counter);
-    cine_music(cinematic, 0);
+    /* Phase 385 (owner Q1 after Phase 384): the loop's exit sends entry 9's cue 42, as the
+     * original does (CD 19C64, floppy 19B5F: push 2Ah, call 1ED30). */
+    cine_music(cinematic, 42);
     if (!darkside_later_fizzle(&assets->later, ball, &work->position, 5, 0, 0, NULL, 0,
                                "ball-wizard-out", 0)) {
         work->result = cinematic->result;
@@ -856,6 +862,7 @@ static int darkside_later_title(Cinematic *cinematic, CC *archive, LaterAssets *
         work->result = cinematic->result;
         return 0;
     }
+    cine_reset(cinematic); /* Phase 384: 1A3DC, before 2A65B(10h); each frame then resets again (1A3ED) */
     cine_music_control(cinematic, 16);
     for (work->frame = 0; work->frame < 19; work->frame++) {
         cine_reset(cinematic);

@@ -21,6 +21,10 @@ typedef struct {
     uint16_t row, offset;
     uint8_t operation, direction_mismatch, reload_pending,
             event_flag; /* BP-50, host marker, BP-4F */
+    /* Phase 362: the session's edition (an xeen_edition, 0 the CD), in what was padding (the size is unchanged);
+     * xeen_event_execution_begin clears it, the game sets it after each begin. The floppy release's operation 47
+     * (its manual-word check) stops explicitly. */
+    uint8_t edition;
     size_t steps;
     uint32_t boundary; /* analysis address, never runtime CS:IP */
     xeen_exec_status logical_result;
@@ -93,7 +97,10 @@ enum {
     XEEN_EXEC_PHASE_FALL_DONE = 17,      /* operation 52's 173A0(1) fall, done by the host */
     XEEN_EXEC_PHASE_TWO_LINES_WAIT = 18, /* operation 49's 2F2FF wait */
     /* 20..26: operation 20's chest lock (PICK_* in event_exec.c) */
-    XEEN_EXEC_PHASE_RANDOM_DAMAGE = 27 /* operation 33's 2E68D, the roll kept in choice_ax */
+    XEEN_EXEC_PHASE_RANDOM_DAMAGE = 27, /* operation 33's 2E68D, the roll kept in choice_ax */
+    /* The floppy edition's operation 47: the host ran the manual-word check (floppy 251BE, or the protection_skip
+     * add-on's skip) and resumes with its AX in choice_ax (Phase 363) */
+    XEEN_EXEC_PHASE_PROTECTION_ANSWERED = 28
 };
 typedef struct {
     xeen_event_state state;
@@ -200,7 +207,10 @@ enum xeen_event_continuation {
     XEEN_EVENT_ENTER_LOCATION = 0x3245f, /* operation 17: the host runs the location and resumes with its AX */
     XEEN_EVENT_TELEPORT = 0x3193b,       /* operation 7's teleport */
     XEEN_EVENT_WORD_ENTRY = 0x2e8e5,     /* operation 21's word entry */
-    XEEN_EVENT_FALL = 0x3341c            /* operation 52's fall */
+    XEEN_EVENT_FALL = 0x3341c,           /* operation 52's fall */
+    /* The floppy edition's operation 47 (Phase 363): the host runs the manual-word check and resumes with its AX.
+     * A floppy analysis address (the check 251BE that the floppy handler 2E596 calls); the CD has no such operation. */
+    XEEN_EVENT_PROTECTION = 0x251be
 };
 /* Narrow original service call. 15616: argument=text selector, destination and
  * count are the DS copy span. 3000D: argument=unsigned record+8,
@@ -254,7 +264,8 @@ xeen_exec_status xeen_event_execute_interactive(uint8_t *, size_t, const xeen_ev
 
 /*
  * The script operations (an index record's operation byte), by what each does (event_exec.c's handlers describe
- * them). 0, 13 and 47 have no handler (0 is the original's out-of-range default); none runs above 60. The names
+ * them). 0 and 13 have no handler (0 is the original's out-of-range default), nor 47 on the CD (the floppy edition's
+ * manual-word check, Phase 363); none runs above 60. The names
  * follow the handlers' established behaviour; the If, TakeOrGive and ConfirmWord variants share one handler each.
  */
 enum xeen_event_op {
@@ -303,6 +314,7 @@ enum xeen_event_op {
     XEEN_OP_GIVE_ENCHANTED = 44,
     XEEN_OP_ITEM_TYPE = 45,
     XEEN_OP_MAKE_NOTHING_HERE = 46,
+    XEEN_OP_PROTECTION = 47, /* the floppy edition's manual-word check (no handler on the CD) */
     XEEN_OP_CHOOSE_NUMBER = 48,
     XEEN_OP_DISPLAY_TWO_LINES = 49,
     XEEN_OP_DISPLAY_LARGE = 50,

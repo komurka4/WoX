@@ -51,7 +51,7 @@ xeen_status treasure_dialog(xeen_game *g, int owner)
         return game_stop(g, TREASURE_STOP_OPEN);
     }
     xeen_window_close(&g->movement, XEEN_WINDOW_RIGHT_COLUMN);
-    xeen_window_open(&g->movement, XEEN_WINDOW_RIGHT_COLUMN);
+    window_open(g, XEEN_WINDOW_RIGHT_COLUMN);
     g->treasure.owner = owner;
     if (xeen_treasure_packs_full(&g->movement)) {
         /* 2EC37..2EC49: every pack full: 18F2F(DS:6183, 1), the

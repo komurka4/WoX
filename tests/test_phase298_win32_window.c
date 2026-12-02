@@ -1756,6 +1756,43 @@ static void run_named(unsigned n)
             }
             named_close();
             break;
+        case 16:
+            /* Phase 403: add-on pointer_overscan (owner-approved, not original). A move inside the new zone leaves the
+             * game's position at the INT 33h limit but moves the drawn cursor: the UI thread repaints it; once painted
+             * it is not stale (the drawn position, not the game's, is what was painted). */
+            printf("named 16: pointer_overscan: a move past the game's range repaints the drawn cursor\n");
+            if (!named_open()) break;
+            {
+                static uint8_t px[11 * 9], op[11 * 9];
+                unsigned long before;
+                uint16_t gx = 0, gy = 0, dx = 0, dy = 0;
+                memset(op, 1, sizeof op);
+                xeen_platform_set_cursor(P, px, op, 9, 11);
+                xeen_platform_set_pointer_limits(P, 9, 11);
+                xeen_platform_set_pointer_overscan(P, 1);
+                post_input(WM_MOUSEMOVE, 0, point(2 * 312, 2 * 100), none); /* scale 2: logical (312, 100) */
+                settle();
+                check(xeen_platform_pointer(P, &gx, &gy) && gx == 309 && gy == 100 &&
+                              xeen_platform_drawn_pointer(P, &dx, &dy) && dx == 312 && dy == 100,
+                      "the game's position at the limit (309), the drawn one at 312");
+                check(!xeen_platform_cursor_stale(P), "painted at the drawn position: not stale");
+                before = P->cursor_repaints;
+                post_input(WM_MOUSEMOVE, 0, point(2 * 319, 2 * 100), none); /* the game's position does not move */
+                state("overscan move");
+                check(P->cursor_repaints == before + 1 && P->queue.current_mouse.x == 309,
+                      "a move inside the new zone repaints the cursor; the game's position stays 309");
+                settle();
+                check(!xeen_platform_cursor_stale(P) && P->painted_x == 319, "painted at 319, not stale");
+                xeen_platform_set_pointer_overscan(P, 0); /* off: drawn at the game's position again */
+                settle();
+                before = P->cursor_repaints;
+                post_input(WM_MOUSEMOVE, 0, point(2 * 315, 2 * 100), none);
+                check(xeen_platform_drawn_pointer(P, &dx, &dy) && dx == 309, "off: drawn at the game's position");
+                settle();
+                check(!xeen_platform_cursor_stale(P) && P->painted_x == 309, "off: painted at 309 (today's limit)");
+            }
+            named_close();
+            break;
         default:
             break;
     }
@@ -1800,12 +1837,12 @@ int main(int argc, char **argv)
             return 1;
         }
     }
-    for (unsigned k = 0; k < 16; ++k) {
+    for (unsigned k = 0; k < 17; ++k) {
         failed += !fork_case(1, k);
     }
     for (unsigned s = first; s < first + n; ++s) {
         failed += !fork_case(0, s);
     }
-    dprintf(report_fd, "phase298 win32 window: %u named + %u random cases, %u failed\n", 15u, n, failed);
+    dprintf(report_fd, "phase298 win32 window: %u named + %u random cases, %u failed\n", 16u, n, failed);
     return failed ? 1 : 0;
 }

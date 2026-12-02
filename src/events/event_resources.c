@@ -112,25 +112,19 @@ int xeen_event_resource_service(void *user, const xeen_event_request *request, u
                                                 request->destination, request->count);
         return ctx->text_status == XE_OK;
     }
-    if (request->address == XEEN_REQUEST_RESTORE_EVENTS) {
+    if (request->address == XEEN_REQUEST_RESTORE_EVENTS ||
+        request->address == XEEN_REQUEST_STORE_EVENTS) {
         if (ctx->record_bytes > 65535u || ctx->record_count > XEEN_EVENT_MAX_RECORDS ||
             !ctx->backing || !ctx->resident ||
             overlaps(ctx->backing, ctx->record_bytes, ctx->resident, ctx->record_bytes)) {
             ctx->resource_status = XR_BAD_INPUT;
             return 0;
         }
-        memcpy(ctx->resident, ctx->backing, ctx->record_bytes);
-        ctx->resource_status = XR_OK;
-        return 1;
-    }
-    if (request->address == XEEN_REQUEST_STORE_EVENTS) {
-        if (ctx->record_bytes > 65535u || ctx->record_count > XEEN_EVENT_MAX_RECORDS ||
-            !ctx->backing || !ctx->resident ||
-            overlaps(ctx->backing, ctx->record_bytes, ctx->resident, ctx->record_bytes)) {
-            ctx->resource_status = XR_BAD_INPUT;
-            return 0;
+        if (request->address == XEEN_REQUEST_RESTORE_EVENTS) {
+            memcpy(ctx->resident, ctx->backing, ctx->record_bytes);
+        } else {
+            memcpy(ctx->backing, ctx->resident, ctx->record_bytes);
         }
-        memcpy(ctx->backing, ctx->resident, ctx->record_bytes);
         ctx->resource_status = XR_OK;
         return 1;
     }

@@ -53,6 +53,20 @@ int xeen_platform_key_event(xeen_platform *, xeen_native_key, int pressed, int r
 int xeen_platform_key_event_modified(xeen_platform *, xeen_native_key, int pressed, int repeat,
                                      int other_modifiers);
 void xeen_platform_set_menu_quit_query(xeen_platform *, int (*menu_context)(void *), void *user);
+/* Phase 342, owner-requested host feature: a PNG of the 320x200 game frame,
+ * add-ons and cursor, before the screenshot notice. Creates ./screenshot
+ * under the working directory, with the sanitized custom save title and a
+ * local timestamp. Print Screen never enters the game's keyboard queue.
+ * Both backend keys route here (headless tests may too): X11 keysym ff61
+ * takes a fresh press, Win32 VK_SNAPSHOT 2c takes its release. Returns 1
+ * when consumed, 0 for another key or while the boss screen owns keys.
+ * Captures under the platform lock; pump saves on the game thread and
+ * shows a four-second upper-right success/error notice in the game font. */
+int xeen_platform_screenshot_key(xeen_platform *, unsigned code, int win32, int pressed, int repeat);
+/* The host copies the live save title (no DS access on the UI thread), and
+ * installs the original fnt once before startup. Empty title uses "wox". */
+void xeen_platform_set_screenshot_title(xeen_platform *, const char *title, size_t n);
+void xeen_platform_set_screenshot_font(xeen_platform *, const uint8_t *font, size_t n);
 unsigned long xeen_platform_menu_quits(const xeen_platform *);
 /* The backends' physical key maps (X11 keysyms, Win32 virtual keys);
  * 0 for keys the game has no command for. Pure functions. */
@@ -152,6 +166,14 @@ void xeen_platform_set_pointer_limits(xeen_platform *, unsigned cursor_width,
 /* The pointer's current logical position (pending window events
  * processed first, as INT 33h fn 3 reports it); 0 without a mouse. */
 int xeen_platform_pointer(xeen_platform *, uint16_t *x, uint16_t *y);
+/* Phase 403, owner-approved add-on pointer_overscan (NOT original; xeen/addon/pointer_overscan.h): ON lets the
+ * window's drawn cursor follow the pointer to x 0..319 / y 0..199 while every position the game reads stays in the
+ * INT 33h range above; off (the default) draws it at the game's position. Switching sets the drawn position to the
+ * game's. */
+void xeen_platform_set_pointer_overscan(xeen_platform *, int on);
+/* Where the window draws the cursor's hotspot (with pointer_overscan off, the game's position); 0 without a mouse.
+ * Developer evidence (the Phase 403 tests). */
+int xeen_platform_drawn_pointer(xeen_platform *, uint16_t *x, uint16_t *y);
 /* The original cursor image
  * (w x h <= 32 x 32, opacity per pixel) composited by the window at the
  * live pointer each time it paints (60 Hz while the pointer moves), like a

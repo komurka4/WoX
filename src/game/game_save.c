@@ -177,7 +177,7 @@ uint32_t save_slot_files(xeen_game *g, uint8_t *active, size_t an, uint8_t *dark
                                   XEEN_GAME_NAME_BYTES) ||
         !xeen_save_member_replace(dark, dn, ds_text(g, XEEN_TEXT_STATE_ROSTER_FILE), roster, XEEN_ROSTER_BYTES) ||
         !xeen_save_member_replace(dark, dn, ds_text(g, XEEN_TEXT_STATE_PARTY_FILE),
-                                  ds + XEEN_DS_PARTY_FILE, XEEN_DARK_PARTY_BYTES)) {
+                                  ds + XEEN_DS_PARTY_FILE, xeen_edition_party_bytes(g->edition, 1))) {
         return SAVE_STOP_DARK_MEMBERS;
     }
     if (!cur_to_slot(g, dark, dn)) {
@@ -254,8 +254,8 @@ static uint32_t save_read_dark_state(xeen_game *g, save_buffers *b)
                                            b->roster, XEEN_ROSTER_BYTES, &rn) ||
         rn != XEEN_ROSTER_BYTES ||
         !xeen_archive_extract_state_member(&cur, ds_text(g, XEEN_TEXT_STATE_PARTY_FILE), ds + XEEN_DS_PARTY_FILE,
-                                           XEEN_DARK_PARTY_BYTES, &pn) ||
-        pn != XEEN_DARK_PARTY_BYTES) {
+                                           xeen_edition_party_bytes(g->edition, 1), &pn) ||
+        pn != xeen_edition_party_bytes(g->edition, 1)) {
         return SAVE_STOP_READ_DARK;
     }
     xeen_write16(m, XEEN_DS_LOADED_FILE_SIZE, (uint16_t)pn);
@@ -289,14 +289,15 @@ static uint32_t save_roster(xeen_game *g, uint8_t *roster)
     xeen_movement *m = &g->movement;
     uint8_t *ds = m->ds;
     unsigned i;
-    memcpy(ds + XEEN_DS_PARTY_FILE, ds + XEEN_DS_SCRATCH, XEEN_DARK_PARTY_BYTES);
+    memcpy(ds + XEEN_DS_PARTY_FILE, ds + XEEN_DS_SCRATCH, xeen_edition_party_bytes(g->edition, 1));
     for (i = 0; i < ds[XEEN_DS_SAVED_PARTY_COUNT]; ++i) {
         unsigned who = ds[XEEN_DS_PARTY_MEMBERS + i];
         int gone = !(ds[XEEN_DS_PARTY_COUNT] > i);
         if (gone) {
-            xeen_write16(m, (uint16_t)(0xb572u + XEEN_CHARACTER_BYTES * i),
+            /* the member's inn word and side byte in its party record */
+            xeen_write16(m, (uint16_t)(XEEN_PARTY_RECORDS + XEEN_CHARACTER_BYTES * i + XEEN_CHARACTER_INN),
                          (uint16_t)(ds[XEEN_DS_WORLD] + 0x1cu));
-            ds[0xb430u + XEEN_CHARACTER_BYTES * i] = ds[XEEN_DS_WORLD];
+            ds[XEEN_PARTY_RECORDS + XEEN_CHARACTER_BYTES * i + XEEN_CHARACTER_INN_SIDE] = ds[XEEN_DS_WORLD];
         }
         if (who >= 30u) {
             return SAVE_STOP_ROSTER_INDEX;
@@ -398,7 +399,8 @@ uint32_t save_game(xeen_game *g)
         return SAVE_STOP_SLOT_WRITE;
     }
     dos_free_memory(m); /* 2956A: 18886 (B414 only) */
-    memcpy(m->ds + XEEN_DS_SCRATCH, m->ds + XEEN_DS_PARTY_FILE, XEEN_DARK_PARTY_BYTES);
+    /* the party block's backup: CD 5FAh at 9C6F; the floppy's 5F8h (a heap block there, 293F8) */
+    memcpy(m->ds + XEEN_DS_SCRATCH, m->ds + XEEN_DS_PARTY_FILE, xeen_edition_party_bytes(g->edition, 1));
     if (!(stop = save_read_dark_state(g, &b)) && !(stop = save_window_name(g)) &&
         !(stop = save_roster(g, b.roster)) && !(stop = save_write_state(g, &b)) &&
         !(stop = save_commit_state(g, &b))) {

@@ -6,22 +6,20 @@
 #include "state.h"
 #include "xeen/character_record.h"
 #include "xeen/ds_globals.h"
+#include "xeen/party.h"
 
 int xeen_damage_numbers_on;
 dn_entry dn_entries[DN_MAX];
 uint64_t dn_seq;
 
-/* The party records (B41Eh, 162h bytes each, six of them). */
-#define DN_PARTY_BASE 0xb41eu
-#define DN_PARTY_SIZE 0x162u
 /**
  * Returns 1 and sets *MEMBER when RECORD is the DS offset of one of the six party records, else 0.
  */
 static int member_of(uint16_t record,unsigned *member)
 {
-    if(record<DN_PARTY_BASE || (record-DN_PARTY_BASE)%DN_PARTY_SIZE)return 0;
-    *member=(record-DN_PARTY_BASE)/DN_PARTY_SIZE;
-    return *member<6u;
+    if(record<XEEN_PARTY_RECORDS || (record-XEEN_PARTY_RECORDS)%XEEN_CHARACTER_BYTES)return 0;
+    *member=(record-XEEN_PARTY_RECORDS)/XEEN_CHARACTER_BYTES;
+    return *member<XEEN_PARTY_SLOTS;
 }
 /** Reads the little-endian word at P. */
 static uint16_t rd16(const uint8_t *p){return (uint16_t)(p[0]|p[1]<<8);}
@@ -39,13 +37,16 @@ static const uint16_t indoor_record[26]={
 static const uint16_t outdoor_record[26]={
     0x16ee,0x16a6,0x16ca,0x15ce,0x15b6,0x15c2,0x14ea,0x14d2,0x14de,0x13d6,0x13be,0x13ca,0x159e,
     0x15aa,0x14a2,0x14ba,0x1376,0x139a,0x13a6,0x13b2,0x14ae,0x14c6,0x135e,0x1382,0x136a,0x138e};
-int dn_monster_record(const uint8_t *ds,unsigned index,uint8_t out[12])
+int dn_monster_record(const uint8_t *ds,unsigned index,uint8_t out[XEEN_VIEW_RECORD_BYTES])
 {
     const uint16_t *table=rd16(ds+XEEN_DS_OUTDOORS)?outdoor_record:indoor_record;unsigned s;
     if(index>=0xffu)return 0;
     for(s=0;s<XEEN_VIEW_MONSTER_SLOTS;++s)if(ds[XEEN_DS_VIEW_MONSTER(s)]==index){
-        memcpy(out,ds+table[s],12);
-        return rd16(out)!=0 && rd16(out)!=0xffffu && rd16(out+2)!=0xffffu;
+        uint16_t first;
+        memcpy(out,ds+table[s],XEEN_VIEW_RECORD_BYTES);
+        first=rd16(out+XEEN_VIEW_RECORD_HANDLE);
+        /* This add-on rejects zero/unused handles and an unused frame; it does not apply every draw skip rule. */
+        return first!=0 && first!=XEEN_VIEW_RECORD_UNUSED && rd16(out+XEEN_VIEW_RECORD_FRAME)!=XEEN_VIEW_RECORD_UNUSED;
     }
     return 0;
 }

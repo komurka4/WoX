@@ -452,6 +452,17 @@ int clouds_ending_score_pages(Cinematic *cinematic, CC *archive, const EndingPay
                 xeen_trace_modal("clouds-score", page, start);
                 xeen_trace_main("diagnostics", platform_cycles(), start, 0, 0, "modal-marker");
             }
+            if (cinematic->dump && cinematic->dump_key_read[0]) {
+                /* Phase 385 test control: the page key, taken by this page loop's key poll. */
+                int taken = cine_dump_page_key(cinematic);
+                if (taken < 0) {
+                    goto done;
+                }
+                if (taken) {
+                    break;
+                }
+                continue;
+            }
             if (cinematic->dump) {
                 break; /* Headless tests advance only after recording one complete page state. */
             }
@@ -466,7 +477,10 @@ int clouds_ending_score_pages(Cinematic *cinematic, CC *archive, const EndingPay
             }
         }
     }
-    if (!cine_fade(cinematic, 0, 4, "clouds-ending-score-pages-out")) {
+    /* Phase 385: after the pages the original closes the hands (26562, then 140F2(1, 0) at 17855)
+     * before the fade-out (21C44 at 1785F). */
+    if (!clouds_hands_named(cinematic, archive, 1, 0, 0, "clouds-ending-score-pages") ||
+        !cine_fade(cinematic, 0, 4, "clouds-ending-score-pages-out")) {
         goto done;
     }
     cine_record(cinematic, "clouds-ending-score-boundary-17865");
@@ -517,9 +531,11 @@ int clouds_ending_final_royal(Cinematic *cinematic, CC *archive)
     int ok = 0;
     if (!cine_load(archive, "king.end", &king) || !cine_load(archive, "special.bin", &pool) ||
         !cine_load(archive, "fnt", &font) || !cine_load(archive, "box.vga", &box) ||
-        !subtitles_select(&text, &pool, 10, 1, 0)) {
+        !subtitles_select(&text, &pool, 10, cinematic->floppy ? 0u : 1u, 0)) {
         goto done;
     }
+    /* Phase 386: the CD sets the caption counter to 1 (178D0); the floppy does not (177D3): its counter is the royal
+     * dialogue's, which that loop leaves at 0 (its exit test 16543; the only writers are 15F7A and 16489). */
     /* The caller supplies the current mirror palette and caption baseline.
      * Copy the final speech from the text pool independently of score digits.
      */

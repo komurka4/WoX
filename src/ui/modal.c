@@ -2,6 +2,7 @@
 #include "xeen/ds_globals.h"
 #include "xeen/event_dispatch.h"
 #include "xeen/presentation.h"
+#include <stdio.h>
 /** Starts a modal dialog: saves the DS state the modal replaces and routes the keys to SEGMENT. */
 xeen_status xeen_modal_begin(xeen_modal *c, xeen_movement *m, uint16_t segment)
 {
@@ -39,6 +40,9 @@ void xeen_window_open(xeen_movement *m, unsigned n)
     xeen_presentation_trace("open %u", n); /* Evidence: each 1871B */
     if (!m || n >= 48u || m->ds[XEEN_DS_WINDOW_OPEN + n]) {
         return;
+    }
+    if (xeen_presentation_tracing_text_state()) {
+        fprintf(stderr, "textopen %u\n", n); /* Evidence (Phase 380): a closed window opened (1871B's 4F2A1) */
     }
     ++m->ds[XEEN_DS_WINDOW_OPEN + n];
     top = (uint16_t)(xeen_read16(m, XEEN_DS_WINDOW_DEPTH) + 1u);

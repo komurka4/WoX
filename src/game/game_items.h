@@ -25,6 +25,20 @@ enum option_owner {
     OPTION_OWNER_IDENTIFY = 11 /* 3C199 */
 };
 
+/* The own-item and spell options' action (3BAEE's action argument, g->option_action, option_begin's ACTION): the
+ * index of its "<Action> which item?" name in DS:283E (Equip, Remove, Use, Discard, Enchant, Recharge, Gold), the
+ * value the dialog's keys E, R, U, D and G pass (items_key) and option_run dispatches. A shop mode's chosen row
+ * passes 0..3 instead (items_row_option): there the value is item_cost's skill, not a name. */
+enum option_action {
+    OPTION_EQUIP = 0,
+    OPTION_REMOVE = 1,
+    OPTION_USE = 2,
+    OPTION_DISCARD = 3,
+    OPTION_ENCHANT = 4,
+    OPTION_RECHARGE = 5,
+    OPTION_GOLD = 6
+};
+
 /* game_item_options.c: an option's start and Who-will key, its return, Identify's close */
 xeen_status identify_closed(xeen_game *g);
 xeen_status items_after_option(xeen_game *g, int ax);
