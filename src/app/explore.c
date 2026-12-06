@@ -13,6 +13,8 @@
 #include "xeen/wox_config.h"
 #include "xeen/addons.h"
 #include "xeen/bugfixes.h" /* owner-approved bug fixes (not original; off by default) */
+#include "xeen/mod/mod.h"     /* Mod Phase 001: the Ludmeister mod edition (branch only) */
+#include "xeen/mod/mod_session.h" /* Mod Phase 013: the mod session (open, adopt, close) */
 #include "explore_options.h"
 #include "host_files.h"
 #include "host_iso.h"
@@ -245,9 +247,16 @@ typedef struct {
     int deterministic; /* 1: every draw uses replay_time, never the host's clock */
     xeen_rng_time replay_time;
     int carry; /* the carry of the last draw, read by the raster's colour modes 2 and 5 (random_carry) */
+    /* Mod Phase 014 (test control XEEN_RNG_TRACE_MODAL, observation only): the session's game, whose modal poll
+     * count tags each traced draw, and the count of the sessions before it (the modal-poll labels' base) */
+    const xeen_game *trace_game;
+    unsigned long trace_modal_base;
 } random_source;
-/* Phase 362 (test control, observation only): XEEN_RNG_TRACE=FILE in a headless run logs every draw (random_draw). */
+/* Phase 362 (test control, observation only): XEEN_RNG_TRACE=FILE in a headless run logs every draw (random_draw).
+ * Mod Phase 014: with XEEN_RNG_TRACE_MODAL also set, each draw's line ends with mp=N, the modal polls entered so
+ * far (numbered as the modal-pollN labels), so a modal poll's draw count is the number of draws before it. */
 static FILE *rng_trace;
+static int rng_trace_modal;
 /**
  * RNG time source of the session: draws with the replay's fixed DOS time when one is set, else with
  * the host's local time of day; answers the draw bounded by the source's limit and keeps its carry.
@@ -292,11 +301,15 @@ static uint16_t random_draw(void *u, uint16_t incoming)
         if (rng_trace) {
             /* Phase 362 test control (XEEN_RNG_TRACE, headless): the draw's raw core value, its answer and the seed
              * words before and after, as little-endian bytes (the original's CS:16F8 / floppy CS:16F0 order) */
-            fprintf(rng_trace, "rng n=%u raw=%04x value=%u limit=%u before=%02x%02x%02x%02x%02x%02x after=%02x%02x%02x%02x%02x%02x\n",
+            fprintf(rng_trace, "rng n=%u raw=%04x value=%u limit=%u before=%02x%02x%02x%02x%02x%02x after=%02x%02x%02x%02x%02x%02x",
                     r->calls, raw, (unsigned)(raw % (r->limit + 1u)), r->limit, t.before.words[0] & 0xffu,
                     t.before.words[0] >> 8, t.before.words[1] & 0xffu, t.before.words[1] >> 8,
                     t.before.words[2] & 0xffu, t.before.words[2] >> 8, t.after.words[0] & 0xffu, t.after.words[0] >> 8,
                     t.after.words[1] & 0xffu, t.after.words[1] >> 8, t.after.words[2] & 0xffu, t.after.words[2] >> 8);
+            if (rng_trace_modal && r->trace_game) {
+                fprintf(rng_trace, " mp=%lu", r->trace_modal_base + xeen_game_inspect(r->trace_game).modal_polls);
+            }
+            fputc('\n', rng_trace);
         }
         return (uint16_t)(raw % (r->limit + 1u));
     }
@@ -1088,6 +1101,9 @@ typedef struct host_resources {
     uint8_t *files[HOST_FILES];
     size_t sizes[HOST_FILES];
     xeen_edition edition; /* Phase 362: the archives' release (load_inputs) */
+    /* Mod Phase 013 (AGENTS.md 1B): the open mod session (NULL in every CD and floppy run): the mod's profile,
+     * overlay and data view, built once (load_inputs) from the verified mod XEEN.DAT; every game is adopted. */
+    xeen_mod_developer *mod;
     uint8_t *config, *intro;
     size_t config_size, intro_size;
     xeen_presentation *p;
@@ -1243,6 +1259,7 @@ static int start_session(xeen_game *g, int menu, host_resources *res)
     unsigned world = menu ? 1u : xeen_game_inspect(g).position.world; /* a menu start: DARK.CC is the state */
     size_t state_size = 0;
     const uint8_t *state;
+    res->random.trace_game = g; /* the XEEN_RNG_TRACE_MODAL tag's game (observation only) */
     if (res->intro && !xeen_game_bind_intro_archive(g, res->intro, res->intro_size)) {
         host_report(HOST_ERROR, "intro.cc rejected");
         return 0;
@@ -1358,13 +1375,39 @@ static uint8_t *read_xeen_cfg(const explore_options *opt, size_t *n, char *where
     }
 }
 /**
+ * Mod Phase 013 (the owner's gate approval, 2026-12-04, after Mod Phase 012): the mod session of the data directory
+ * whose archives and XEEN.DAT xeen_mod_session_check answered READY (its NOTE reported): the floppy edition's profile
+ * with the mod's own data and rules (xeen_mod_session_open). A mod session starts at the main menu, as the mod program
+ * does: a saved start is refused. Returns the open session (main's free_host_resources closes it), or NULL after the
+ * reported refusal or failure.
+ */
+static xeen_mod_developer *open_mod_session(const explore_options *opt, const char *note)
+{
+    xeen_mod_developer *mod;
+    char why[300];
+    if (!opt->menu_start) {
+        host_report(HOST_ERROR, "%s: a mod session starts at the main menu (--menu); a saved start (--cloud-save, "
+                                "--dark-save, the default saves) is not supported in mod mode (in %s)",
+                    xeen_mod_name(), opt->dir);
+        return NULL;
+    }
+    if (!(mod = calloc(1, sizeof *mod)) || !xeen_mod_session_open(opt->dir, mod, why, sizeof why)) {
+        host_report(HOST_ERROR, "%s: the mod session cannot be opened: %s (in %s)", xeen_mod_name(),
+                    mod ? why : "out of memory", opt->dir);
+        free(mod);
+        return NULL;
+    }
+    host_report(HOST_INFO, "note: %s", note);
+    return mod;
+}
+/**
  * Reads the startup inputs: both worlds' saves (not for a --menu start), the two CC archives from the
  * resource directory, XEEN.CFG (a --menu start: read_xeen_cfg, 47C1F) and the optional INTRO.CC. Returns 0 after a missing save or archive (the host exits
  * with status 1); the buffers read so far stay in FILES/SIZES/CONFIG/INTRO for main's cleanup.
  */
 static int load_inputs(const explore_options *opt, uint8_t *files[HOST_FILES], size_t sizes[HOST_FILES],
                        uint8_t **config, size_t *config_size, uint8_t **intro, size_t *intro_size,
-                       xeen_edition *edition)
+                       xeen_edition *edition, xeen_mod_developer **mod)
 {
     /* The program data is compiled in; XEEN.DAT is never read. */
     const char *names[2] = {"XEEN.CC", "DARK.CC"};
@@ -1412,14 +1455,31 @@ static int load_inputs(const explore_options *opt, uint8_t *files[HOST_FILES], s
     if (files[HOST_DARK_CC]) {
         if (!xeen_edition_detect(files[HOST_XEEN_CC], sizes[HOST_XEEN_CC], files[HOST_DARK_CC], sizes[HOST_DARK_CC],
                                  *intro, *intro_size, edition, why, sizeof why)) {
-            host_report(HOST_ERROR, "game archives refused: %s (in %s)", why, opt->dir);
-            return 0;
+            /* Mod Phase 001 (AGENTS.md 1B): only archives the CD/floppy detector refused may be the Ludmeister mod's
+             * (xeen/mod/mod.h); a mod folder is refused, stopped "in development" while the gate is closed, or (Mod
+             * Phase 013) its session is opened. */
+            char mod_message[600];
+            const xeen_mod_session ms =
+                    xeen_mod_session_check(opt->dir, files[HOST_XEEN_CC], sizes[HOST_XEEN_CC], files[HOST_DARK_CC],
+                                           sizes[HOST_DARK_CC], *intro, *intro_size, mod_message, sizeof mod_message);
+            if (ms == XEEN_MOD_SESSION_NOT_MOD) {
+                host_report(HOST_ERROR, "game archives refused: %s (in %s)", why, opt->dir);
+                return 0;
+            }
+            if (ms != XEEN_MOD_SESSION_READY) {
+                host_report(HOST_ERROR, "%s (in %s)", mod_message, opt->dir);
+                return 0;
+            }
+            if (!(*mod = open_mod_session(opt, mod_message))) {
+                return 0;
+            }
+            *edition = XEEN_EDITION_FLOPPY; /* the mod's profile (Mod Phase 002) */
         }
-        if (*edition == XEEN_EDITION_FLOPPY) { /* the CD's output is unchanged */
+        if (*edition == XEEN_EDITION_FLOPPY && !*mod) { /* the CD's output is unchanged */
             host_report(HOST_INFO, "note: game archives: the floppy edition (partial native support: title, menu, "
                                    "saves, op 47, the movies)");
         }
-        if (*edition == XEEN_EDITION_FLOPPY && opt->default_saves) {
+        if (*edition == XEEN_EDITION_FLOPPY && !*mod && opt->default_saves) {
             snprintf(floppy_saves[0], sizeof floppy_saves[0], "%s/XEEN01.SAV", opt->dir);
             snprintf(floppy_saves[1], sizeof floppy_saves[1], "%s/DARK01.SAV", opt->dir);
             cloud_save = floppy_saves[0];
@@ -3291,6 +3351,83 @@ static int configure_save_directory(explore_options *opt, const xeen_wox_config 
     }
     return 0;
 }
+/* Mod Phase 013: the first save or CUR file in DIR that this run must refuse (owner decisions Q5, Q6): in a mod session
+ * (MOD) any whose archive is not the mod's state archive of its name's world; in a CD or floppy session any that is a
+ * mod save. Its name into BAD (13 bytes); 0 when the folder holds none. */
+static int save_folder_refusal(const char *dir, int mod, char bad[13])
+{
+    static char names[512][13];
+    unsigned n = dir ? host_directory_names(dir, names, 512) : 0, i;
+    char path[1100];
+    for (i = 0; i < n; ++i) {
+        const xeen_mod_save_kind world = xeen_mod_slot_name(names[i]);
+        xeen_mod_save_kind kind;
+        if (world == XEEN_MOD_SAVE_OTHER || !host_dos_path(dir, names[i], path, sizeof path)) {
+            continue;
+        }
+        kind = xeen_mod_save_file_kind(path);
+        if (mod ? kind != world : kind != XEEN_MOD_SAVE_OTHER) {
+            memcpy(bad, names[i], 13);
+            return 1;
+        }
+    }
+    return 0;
+}
+/**
+ * Mod Phase 013 (AGENTS.md 1B; owner decisions Q5 and Q6 after Mod Phase 001): the editions' save folders, after
+ * load_inputs (the edition is known) and before prepare_host_resources. A mod session saves into the mod-only folder
+ * "ludmeister" inside the configured save directory (created when missing; the mod's own file names), and refuses to
+ * start when that folder holds a save that is not the mod's; its data directory's saves are never used
+ * (save_directory.mod_saves). A CD or floppy session refuses to start when its save directory or data directory holds
+ * a mod save, or when a saved start's save is one. Returns 0 to go on, 1 after a refusal (reported).
+ */
+static int check_save_editions(explore_options *opt, host_resources *res)
+{
+    static char folder[1100];
+    char bad[13], why[1200];
+    const char *edition = res->edition == XEEN_EDITION_FLOPPY ? "floppy" : "CD";
+    if (res->mod) {
+        if (!opt->save_dir) {
+            host_report(HOST_WARN, "note: no save directory: %s saves are not possible in this run", xeen_mod_name());
+            return 0;
+        }
+        if (!xeen_mod_save_folder(opt->save_dir, folder, sizeof folder, why, sizeof why)) {
+            host_report(HOST_ERROR, "%s: the mod-only save folder: %s", xeen_mod_name(), why);
+            return 1;
+        }
+        if (save_folder_refusal(folder, 1, bad)) {
+            host_report(HOST_ERROR, "save folder %s: %s is not a %s save (a floppy or CD edition save): a mod session "
+                                    "refuses other editions' saves (owner decisions Q5, Q6); move it out of the mod "
+                                    "save folder",
+                        folder, bad, xeen_mod_name());
+            return 1;
+        }
+        opt->save_dir = folder;
+        host_report(HOST_INFO, "note: %s saves in %s (the mod-only save folder; the data directory's saves are not "
+                               "used)",
+                    xeen_mod_name(), folder);
+        return 0;
+    }
+    for (int k = 0; k < 2; ++k) {
+        const char *dir = k ? opt->dir : opt->save_dir;
+        if (dir && save_folder_refusal(dir, 0, bad)) {
+            host_report(HOST_ERROR, "%s %s: %s is a %s save: the %s edition refuses a mod save folder and mod saves "
+                                    "(owner decisions Q5, Q6); the mod's saves belong in the '%s' folder of a mod "
+                                    "session",
+                        k ? "data directory" : "save directory", dir, bad, xeen_mod_name(), edition,
+                        xeen_mod_save_folder_name());
+            return 1;
+        }
+    }
+    for (int k = HOST_CLOUDS_SAVE; k <= HOST_DARK_SAVE; ++k) {
+        if (res->files[k] && xeen_mod_save_kind_of(res->files[k], res->sizes[k]) != XEEN_MOD_SAVE_OTHER) {
+            host_report(HOST_ERROR, "the %s file is a %s save: the %s edition refuses mod saves (owner decision Q6)",
+                        k == HOST_CLOUDS_SAVE ? "--cloud-save" : "--dark-save", xeen_mod_name(), edition);
+            return 1;
+        }
+    }
+    return 0;
+}
 /**
  * Prepares the resources every session of the run shares, after load_inputs: the save directory and
  * its DOS clock, the save-file callbacks, the RNG's program-start state, the presentation and the
@@ -3307,6 +3444,7 @@ static int prepare_host_resources(host_resources *res, const explore_options *op
     /* Phase 287: the game writes XEEN.CFG where it is read (a window's or an explicit xeen_cfg_dir); a headless
      * developer run without an explicit one writes it into its save directory, as before (never the data directory). */
     res->directory.cfg_dir = !opt->headless || opt->xeen_cfg_explicit ? opt->xeen_cfg_dir : NULL;
+    res->directory.mod_saves = res->mod != NULL; /* Mod Phase 013 (Q5) */
     res->directory.deterministic = opt->headless || opt->explicit_rng_time;
     res->directory.trace = opt->headless && opt->evidence != NULL; /* file-op lines */
     res->directory.clock = (xeen_dos_clock){
@@ -3448,6 +3586,7 @@ static void bind_host_platform(const explore_options *opt, xeen_platform *platfo
     }
     if (opt->headless) { /* the headless observation switches (reads only) */
         host_refresh_capture_set(getenv("XEEN_REFRESH_CAPTURE"));
+        rng_trace_modal = getenv("XEEN_RNG_TRACE_MODAL") != NULL;
         if (getenv("XEEN_RNG_TRACE") && !rng_trace && !(rng_trace = fopen(getenv("XEEN_RNG_TRACE"), "w"))) {
             host_report(HOST_WARN, "note: XEEN_RNG_TRACE %s cannot be written", getenv("XEEN_RNG_TRACE"));
         }
@@ -3607,11 +3746,18 @@ static int reload_session(xeen_game **g, explore_replay *replay, const explore_o
     replay->logged_modal_polls = 0;
     xeen_game_show_session_wait(*g, session); /* 19E82's box, before the new session's load */
     bind_game_addons(NULL); /* add-ons: never a freed game */
+    res->random.trace_game = NULL; /* XEEN_RNG_TRACE_MODAL: never a freed game */
+    res->random.trace_modal_base = replay->modal_poll_base;
     xeen_game_destroy(*g);
     *g = xeen_game_create_loaded(session, res->files[HOST_XEEN_CC], res->sizes[HOST_XEEN_CC], res->files[HOST_DARK_CC],
                                  res->sizes[HOST_DARK_CC], error, sizeof error);
     xeen_game_session_free(session);
     free(session);
+    /* Mod Phase 013: a loaded mod game has its mode from its creation (the session's); the overlay re-checked */
+    if (*g && res->mod && !xeen_mod_session_adopt(*g, res->mod, error, sizeof error)) {
+        xeen_game_destroy(*g);
+        *g = NULL;
+    }
     if (!*g) {
         host_report(HOST_ERROR, "loaded session rejected: %s", error);
         return 0;
@@ -3896,6 +4042,11 @@ static void free_host_resources(host_resources *res)
     }
     free(cd_images); /* Phase 398: after the audio engine that borrowed its discs (close_host) */
     cd_images = NULL;
+    if (res->mod) { /* Mod Phase 013: after the last game (close_host destroyed it) */
+        xeen_mod_session_close(res->mod);
+        free(res->mod);
+        res->mod = NULL;
+    }
 }
 /**
  * The exploration host (main). Its stages, in order:
@@ -4301,7 +4452,8 @@ static int open_host(host_run *run, int argc, char **argv)
         return 0;
     }
     if (!load_inputs(opt, res->files, res->sizes, &res->config, &res->config_size, &res->intro, &res->intro_size,
-                     &res->edition) ||
+                     &res->edition, &res->mod) ||
+        check_save_editions(opt, res) || /* Mod Phase 013: Q5, Q6 */
         !prepare_host_resources(res, opt)) {
         return 0;
     }
@@ -4392,6 +4544,11 @@ static int start_program(host_run *run)
             (void)xeen_game_set_key_feedback_start(run->g);
         }
     }
+    /* Mod Phase 013: the program start's game adopted by the mod session (the overlay on its DS, the mode) */
+    if (run->g && res->mod && !xeen_mod_session_adopt(run->g, res->mod, error, sizeof error)) {
+        xeen_game_destroy(run->g);
+        run->g = NULL;
+    }
     if (!run->g) {
         host_report(HOST_ERROR, "%s startup rejected: %s", opt->menu_start ? "menu" : "saved", error);
         report_cc_miss(0);
@@ -4439,6 +4596,8 @@ static void hand_off(host_run *run, char *command, size_t n)
     char where[1100];
     snprintf(command, n, "%s", eq ? eq + 1 : h);
     xeen_platform_set_screenshot_title(run->platform, NULL, 0); /* movies have no current save title */
+    run->res.random.trace_game = NULL; /* XEEN_RNG_TRACE_MODAL: never a freed game; a fresh replay's labels */
+    run->res.random.trace_modal_base = 0;
     xeen_game_destroy(run->g);
     run->g = NULL;
     run->opt.menu_start = 1;

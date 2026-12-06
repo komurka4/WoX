@@ -4,6 +4,7 @@
 #include "xeen/character_record.h"
 #include "xeen/addon/damage_numbers.h"
 #include "xeen/byte_order.h"
+#include "xeen/mod/mod_rules.h" /* Mod Phase 004: the training grounds' top levels (mod mode) */
 #include <stdio.h>
 #include <string.h>
 /* CWD: a DS word sign-extended to 32 bits. */
@@ -43,12 +44,20 @@ uint32_t xeen_experience_needed(const xeen_movement *m, const uint8_t *member)
     uint32_t d = xeen_level_threshold(m, member) - xeen_level_experience(m, member);
     return (d & 0x80000000u) || !d ? 0 : d;
 }
+/* 271AE's cases: Clouds map 28, 30, any other; Darkside map 29, 31, 37, any other. Mod mode (Mod Phase 004): the
+ * mod's levels (xeen_rule_training_top_*; mod 26F8C..26FC0). */
+uint8_t xeen_training_top_level_rules(unsigned mod_mode, uint8_t world, uint8_t map)
+{
+    const uint8_t *clouds = xeen_rule_training_top_clouds(mod_mode),
+                  *darkside = xeen_rule_training_top_darkside(mod_mode);
+    if (world) {
+        return map == 29u ? darkside[0] : map == 31u ? darkside[1] : map == 37u ? darkside[2] : darkside[3];
+    }
+    return map == 28u ? clouds[0] : map == 30u ? clouds[1] : clouds[2];
+}
 uint8_t xeen_training_top_level(uint8_t world, uint8_t map)
 {
-    if (world) {
-        return map == 29u ? 0x1e : map == 31u ? 0x32 : map == 37u ? 0xc8 : 0x64;
-    }
-    return map == 28u ? 0x0a : map == 30u ? 0x0f : 0x14;
+    return xeen_training_top_level_rules(XEEN_MOD_MODE_NONE, world, map);
 }
 uint32_t xeen_training_cost(const uint8_t *member)
 {

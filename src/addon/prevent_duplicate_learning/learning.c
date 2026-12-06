@@ -5,14 +5,14 @@
 #include "xeen/ds_globals.h"
 #include "xeen/party.h"
 #include "xeen/byte_order.h"
+#include "xeen/mod/mod_rules.h"
+#include "xeen/mod/addon/learning_sites.h" /* Mod Phase 018: the mod's sites (owner decision Q14) */
 #include <string.h>
 
-enum lesson_policy { LESSON, PRICE, REWARD, BUNDLE, BUNDLE_PRICE };
-typedef struct {
-    uint8_t world, map, x, y, direction;
-    uint16_t offset;
-    uint8_t opcode, bytes, operands[7], mode, value, policy;
-} learning_site;
+/* The row and its policies are xeen/mod/addon/learning_sites.h's (one definition; the mod's sites share it). */
+enum lesson_policy { LESSON = XEEN_LEARNING_LESSON, PRICE = XEEN_LEARNING_PRICE, REWARD = XEEN_LEARNING_REWARD,
+                     BUNDLE = XEEN_LEARNING_BUNDLE, BUNDLE_PRICE = XEEN_LEARNING_BUNDLE_PRICE };
+typedef xeen_learning_site learning_site;
 static const learning_site sites[] = {
 #include "sites.inc"
 };
@@ -25,9 +25,12 @@ static const learning_site *find_site(const uint8_t *records, size_t size, const
                                       const xeen_event_execution *execution)
 {
     const xeen_event_state *s = &execution->state;
-    size_t i;
-    for (i = 0; i < sizeof sites / sizeof sites[0]; ++i) {
-        const learning_site *site = &sites[i];
+    size_t i, count;
+    /* Mod Phase 018 (owner decision Q14, replacing QA3's off-switch): the sites of the game's mode (the mod's own,
+     * scanned from its scripts at session open; xeen/mod/addon/learning_sites.h) */
+    const learning_site *table = xeen_rule_addon_learning_sites(s->mod_mode, sites, sizeof sites / sizeof sites[0], &count);
+    for (i = 0; i < count; ++i) {
+        const learning_site *site = &table[i];
         size_t off = site->offset;
         if (site->world != ds[XEEN_DS_WORLD] || site->map != ds[XEEN_DS_PARTY_MAP] ||
             site->x != s->x || site->y != s->y || off != s->offset ||

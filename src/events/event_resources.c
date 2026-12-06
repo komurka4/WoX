@@ -20,6 +20,16 @@ xeen_resource_status xeen_event_resources_load(xeen_event_resources *out, const 
                                                uint8_t *text_storage, size_t text_capacity,
                                                xeen_event_index *index)
 {
+    return xeen_event_resources_load_mode(out, state, assets, map, backing, backing_capacity, resident,
+                                          resident_capacity, text_storage, text_capacity, 0u, index);
+}
+xeen_resource_status xeen_event_resources_load_mode(xeen_event_resources *out, const xeen_archive *state,
+                                                    const xeen_archive *assets, uint16_t map,
+                                                    uint8_t *backing, size_t backing_capacity,
+                                                    uint8_t *resident, size_t resident_capacity,
+                                                    uint8_t *text_storage, size_t text_capacity,
+                                                    unsigned mode, xeen_event_index *index)
+{
     xeen_event_resources next;
     xeen_event_index decoded;
     xeen_resource_info info;
@@ -56,7 +66,7 @@ xeen_resource_status xeen_event_resources_load(xeen_event_resources *out, const 
         return status;
     }
     next.text_status =
-            xeen_events_decode(backing, bytes, next.texts.bytes, next.texts.size, &decoded);
+            xeen_events_decode_mode(backing, bytes, next.texts.bytes, next.texts.size, mode, &decoded);
     if (next.text_status != XE_OK) {
         return next.text_status == XE_CAPACITY ? XR_CAPACITY : XR_BAD_INPUT;
     }

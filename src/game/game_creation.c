@@ -4,6 +4,7 @@
  * name (2894F) and the record (3FF1C), and the stat exchange 3F9C4.
  */
 #include "game_internal.h"
+#include "xeen/mod/mod_rules.h" /* Mod Phase 004: the creation far tables of mod mode (m->mod_mode) */
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -63,6 +64,13 @@ static const uint8_t create_spells[40] = {255, 255, 255, 255, 21,  255, 255, 255
                                           255, 255, 21,  1,   14,  255, 22,  0,   25,  255,
                                           255, 255, 255, 255, 255, 255, 255, 255, 255, 255,
                                           255, 255, 20,  1,   11,  23,  20,  1,   255, 255};
+/* Mod Phase 004: the creation table ID of the session's mode: the CD's CD (SIZE bytes) in mode 0, the mod's far table
+ * in mod mode (46D0, 46D1, 46D3:000A through the data view; the mod's create_text 3FADB and record 3F61D read them as
+ * the CD's do). The skill name lengths (46D3:0000) and the race name offsets (46D2) are the CD's in the mod. */
+static const uint8_t *creation_table(const xeen_game *g, unsigned id, const uint8_t *cd, size_t size)
+{
+    return xeen_rule_far_table(g->movement.mod_mode, id, cd, size);
+}
 /* 4085E..40B8B: the static create.icn frames (frame, x, y). */
 static const uint8_t create_frames[30][3] = {
         {0xa, 0xa8, 0x13},  {0xc, 0xa8, 0x2b},  {0xe, 0xa8, 0x43},  {0x10, 0xa8, 0x5b},
@@ -133,19 +141,21 @@ static int create_roll(xeen_game *g)
  * name line (into the text buffer). Returns the highlight to show: the first allowed class while none is chosen,
  * else the current highlight; -2 when the text does not fit.
  * Original: 403D4 (the text 7447; the class line "\t062\v168%s" into A827). */
-static int create_text(xeen_game *g)
+int create_text(xeen_game *g)
 {
     xeen_movement *m = &g->movement;
+    const uint8_t *class_skill = creation_table(g, XEEN_MOD_FAR_CLASS_SKILL, create_class_skill, 10u),
+                  *race_skills = creation_table(g, XEEN_MOD_FAR_RACE_SKILL, create_race_skill, 5u);
     char skill[14], line[64];
     const char *cls = "", *race_skill = "", *picked = "";
     uint8_t colours[10];
     int first = CREATE_NO_CLASS, k, n;
     unsigned race = g->create_race, cl = g->create_class;
     if (cl != CREATE_NO_CLASS) {
-        if (create_class_skill[cl] != CREATE_NO_SKILL) {
+        if (class_skill[cl] != CREATE_NO_SKILL) {
             memset(skill, 0, sizeof skill);
             memcpy(skill,
-                   far_text(g, XEEN_DS_SKILL_NAMES, create_class_skill[cl]),
+                   far_text(g, XEEN_DS_SKILL_NAMES, class_skill[cl]),
                    create_skill_length[cl]);
             cls = skill;
         }
@@ -154,9 +164,9 @@ static int create_text(xeen_game *g)
         ds_put_text(g, XEEN_DS_TEXT_BUFFER, line);
         picked = ds_text(g, XEEN_DS_TEXT_BUFFER);
     }
-    if (create_race_skill[race] != CREATE_NO_SKILL) {
+    if (race_skills[race] != CREATE_NO_SKILL) {
         race_skill = ds_text(
-                g, (uint16_t)(xeen_read16(m, (uint16_t)(XEEN_DS_SKILL_NAMES + 4u * create_race_skill[race])) +
+                g, (uint16_t)(xeen_read16(m, (uint16_t)(XEEN_DS_SKILL_NAMES + 4u * race_skills[race])) +
                               create_race_offset[race]));
     }
     memset(colours, 2, sizeof colours);
@@ -416,6 +426,9 @@ xeen_status create_named(xeen_game *g)
 {
     xeen_movement *m = &g->movement;
     uint8_t *ds = m->ds, *r;
+    const uint8_t *spells = creation_table(g, XEEN_MOD_FAR_CLASS_SPELLS, create_spells, 40u),
+                  *class_skill = creation_table(g, XEEN_MOD_FAR_CLASS_SKILL, create_class_skill, 10u),
+                  *race_skills = creation_table(g, XEEN_MOD_FAR_RACE_SKILL, create_race_skill, 5u);
     unsigned i, len = g->panel_name_length, race, cl, sp;
     panel_window(g, XEEN_WINDOW_SCROLL, 0);
     xeen_button_stack(ds, XEEN_BUTTON_POP, XEEN_DS_SEGMENT);
@@ -452,18 +465,18 @@ xeen_status create_named(xeen_game *g)
     r[XEEN_CHARACTER_CASTER] = 0;
     r[XEEN_CHARACTER_READY_SPELL] = XEEN_NO_READY_SPELL;
     for (i = 0; i < 4u; ++i) {
-        sp = create_spells[cl * 4u + i];
+        sp = spells[cl * 4u + i];
         if (sp != CREATE_NO_SPELL) {
             r[XEEN_CHARACTER_CASTER] = 1;
             r[XEEN_CHARACTER_SPELLS + sp] = 1;
-            r[XEEN_CHARACTER_READY_SPELL] = create_spells[cl * 4u];
+            r[XEEN_CHARACTER_READY_SPELL] = spells[cl * 4u];
         }
     }
-    if (create_class_skill[cl] != CREATE_NO_SKILL) {
-        r[XEEN_CHARACTER_SKILLS + create_class_skill[cl]] = 1;
+    if (class_skill[cl] != CREATE_NO_SKILL) {
+        r[XEEN_CHARACTER_SKILLS + class_skill[cl]] = 1;
     }
-    if (create_race_skill[race] != CREATE_NO_SKILL) {
-        r[XEEN_CHARACTER_SKILLS + create_race_skill[race]] = 1;
+    if (race_skills[race] != CREATE_NO_SKILL) {
+        r[XEEN_CHARACTER_SKILLS + race_skills[race]] = 1;
     }
     {
         uint16_t hp = xeen_combat_max_hp(m, r);

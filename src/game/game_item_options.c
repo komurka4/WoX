@@ -5,6 +5,7 @@
  * Original: 3BAEE (the options), 424C3/422D8 (equip), 3BCF7 (Use); the dialog 44F92.
  */
 #include "game_items.h"
+#include "xeen/mod/mod_rules.h"
 #include "xeen/item_tables.h"
 #include "xeen/monster_record.h"
 #include <stdarg.h>
@@ -626,12 +627,15 @@ static xeen_status use_power(xeen_game *g, unsigned power)
     if (ds[XEEN_DS_UI_MODE] == XEEN_UI_MODE_COMBAT && exploration_only_spell(id) && id != XEEN_SPELL_ENCHANT_ITEM) {
         return use_engaged(g, id);
     }
-    /* cast_volley(damage, type, mode, sound effect, volley icon, the sound's stop) */
+    /* cast_volley(the rule key, damage, type, mode, sound effect, volley icon, the sound's stop); Mod Phase 006: the
+     * mod's rows of these two (xeen_rule_volley: mod 39CA7 80 cold damage, 3AB86 400 fire) by the power's key */
     if (power == USE_POWER_FROST_VOLLEY) {
-        return cast_volley(g, 35, XEEN_ATTACK_COLD, XEEN_VOLLEY_ONE, 15, 9, USE_STOP_FROST_VOLLEY_SOUND);
+        return cast_volley(g, XEEN_MOD_VOLLEY_USE + power, 35, XEEN_ATTACK_COLD, XEEN_VOLLEY_ONE, 15, 9,
+                           USE_STOP_FROST_VOLLEY_SOUND);
     }
     if (power == USE_POWER_FIRE_VOLLEY) {
-        return cast_volley(g, 250, XEEN_ATTACK_FIRE, XEEN_VOLLEY_ONE, 13, 2, USE_STOP_FIRE_VOLLEY_SOUND);
+        return cast_volley(g, XEEN_MOD_VOLLEY_USE + power, 250, XEEN_ATTACK_FIRE, XEEN_VOLLEY_ONE, 13, 2,
+                           USE_STOP_FIRE_VOLLEY_SOUND);
     }
     if (id == XEEN_SPELL_LLOYDS_BEACON || id == XEEN_SPELL_TOWN_PORTAL) {
         /* 4489D/449A9: 190A3(cast.icn) (96C1 + 1, 95A8[96C1] = 98D4, 98D4

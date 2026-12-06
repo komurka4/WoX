@@ -126,6 +126,7 @@ static xeen_status combat_cell_event(void *user, xeen_movement *m)
     }
     g->combat_cell = 1;
     d->execution.state.edition = (uint8_t)g->edition; /* Phase 362 */
+    d->execution.state.mod_mode = m->mod_mode; /* Mod Phase 008 (QA3) */
     if (s == XD_RUNNING) {
         s = xeen_event_dispatch_run(d, g->resident, g->resources.record_bytes, &g->index, m->ds,
                                     sizeof m->ds, 256, xeen_event_resource_service, &g->resources);

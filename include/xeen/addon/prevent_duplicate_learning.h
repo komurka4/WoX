@@ -3,7 +3,11 @@
 #include "xeen/event_exec.h"
 /* Owner-approved Phase343 add-on, not original behavior; off by default.
  * The event interpreter owns these optional transaction callbacks (NULL off),
- * so standalone original-byte tools need no add-on dependency. No save state. */
+ * so standalone original-byte tools need no add-on dependency. No save state.
+ * The Ludmeister mod edition (owner decision Q14, 2026-12-06; Mod Phase 018, superseding QA3's off-switch): in
+ * mod mode the sites are the mod's own, Phase 343's rule run over the mod's pristine scripts at session open
+ * (xeen/mod/addon/learning_sites.h: 108 rows, the CD's 106 moved or kept and Vertigo's new teaching site); the
+ * guild's refusal reads the live class lists as in the CD. No mod site is stored here. */
 enum xeen_learning_action {
     XEEN_LEARNING_PASS, XEEN_LEARNING_END,
     XEEN_LEARNING_WAIT, XEEN_LEARNING_ERROR

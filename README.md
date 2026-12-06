@@ -22,8 +22,9 @@ And that is how this project started.
 **WoX** (`wox`) is an unofficial, native C11 reconstruction of **Might and Magic: World of Xeen** — the combined game formed
 by *Might and Magic IV: Clouds of Xeen* and *Might and Magic V: Darkside of Xeen* (DOS, New World Computing, 1993).
 It runs on **Windows** and **Linux** using the game files from your own copy of the original game: the **CD-ROM
-release** (also as CUE/BIN disc images, or the GOG.com release's disc images) or the **floppy release**. No game files
-are included in this repository.
+release** (also as CUE/BIN disc images, or the GOG.com release's disc images) or the **floppy release**, and since
+1.2.0 also the fan modification **Ludmeister's Monster Spawn Mod v1.0** (below). No game files are included in this
+repository.
 
 What changed in each version: [CHANGELOG.md](CHANGELOG.md).
 
@@ -118,7 +119,8 @@ What is necessarily different:
   the original behaviour).
 
 How well this is verified: during development, each feature was compared with the original program where possible
-(the floppy edition's, with the original floppy program, including play-throughs to all three endings), and a full
+(the floppy edition's, with the original floppy program, including play-throughs to all three endings; the mod's,
+with the mod's own program, step by step over more than 200 played stretches of both worlds), and a full
 regression run of the development test suite (302 of 302 historical original-versus-native comparison steps and 424
 of 424 unit tests in each of three build configurations, with no discrepancy found) passed on the development tree of
 29 November 2026. **Later changes have received only the development project's standard checks, not that full
@@ -137,14 +139,18 @@ Please report them (see [Reporting problems](#reporting-problems)).
 - From it: `XEEN.CC` and `DARK.CC` (required), `INTRO.CC` (the intro and ending movies and the music drivers),
   `XEEN.CFG` (the game's sound configuration; `setup` can create one) and your saves (CD: `XEENnn.WOX`/`DARKnn.WOX`;
   floppy: `.SAV`). The game detects the edition from these files; do not mix the two editions' files in one folder.
+- **Ludmeister's Monster Spawn Mod v1.0** (Jeff Ludwig, 2011; a modified floppy edition with more and stronger
+  monsters and changed rules): its `XEEN.CC`, `DARK.CC` and its own `XEEN.DAT` in the data folder. wox reads the mod's
+  data and rules from that `XEEN.DAT` (read only) and accepts only the exact files of v1.0 (checked by SHA-256);
+  mod saves are kept in a `ludmeister` folder inside the save folder. See
+  [docs/CONFIGURATION.md](docs/CONFIGURATION.md#ludmeisters-monster-spawn-mod-release-120).
 - For the CD edition, instead of the loose files, the data folder may hold:
   - the original CDs' **CUE/BIN images** (the `.cue` and `.bin` files of both CDs; one BIN per disc or one per
     track): the game data and the CD voice and audio are then read straight from them;
   - or a disc image named `GAME1.GOG` or `GAME2.GOG` (the GOG release's images; an ISO 9660 or raw mode-1 image of
     the original CD renamed so also works).
 - To **build** the game: the original CD edition's `XEEN.DAT` (the CD's `GAME\XEEN.DAT`, or `WORLD\XEEN.DAT` from a
-  GOG.com installation), once (see [Building](#building)). The built game plays both editions.
-- To **build** the game: the original `XEEN.DAT` from the same copy, once (see [Building](#building)).
+  GOG.com installation), once (see [Building](#building)). The built game plays both editions and the mod.
 - Optional: Roland **MT-32** ROMs (`MT32_CONTROL.ROM`, `MT32_PCM.ROM`) and/or **SC-55** ROMs for the Roland music
   options, and, unless you use the CUE/BIN images, Ogg Vorbis rips of the CD's audio tracks for the CD speech/music
   (the floppy edition has no CD audio). None of these are included; you must obtain them yourself where you are
@@ -225,7 +231,7 @@ the native code with the original program and needs the original files, so it is
 
 ## Versions
 
-Each program has its own version number, written once in [`versions.cmake`](versions.cmake) (both are `1.1.0`).
+Each program has its own version number, written once in [`versions.cmake`](versions.cmake) (both are `1.2.0`).
 See [docs/VERSIONING.md](docs/VERSIONING.md); the changes of each version are in [CHANGELOG.md](CHANGELOG.md).
 
 ## Known limitations

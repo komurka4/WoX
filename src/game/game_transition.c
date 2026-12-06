@@ -83,10 +83,10 @@ static xeen_resource_status map_load_head(xeen_game *next, const xeen_owned_byte
 static xeen_resource_status map_load_events(xeen_game *next)
 {
     xeen_resource_status status;
-    status = xeen_event_resources_load(&next->resources, &next->state, &next->assets, next->map_id,
-                                       next->backing, sizeof next->backing, next->resident,
-                                       sizeof next->resident, next->texts, sizeof next->texts,
-                                       &next->index);
+    status = xeen_event_resources_load_mode(&next->resources, &next->state, &next->assets, next->map_id,
+                                            next->backing, sizeof next->backing, next->resident,
+                                            sizeof next->resident, next->texts, sizeof next->texts,
+                                            next->movement.mod_mode, &next->index); /* Mod Phase 009: Q1 */
     if (status != XR_OK) {
         return status;
     }

@@ -4,6 +4,7 @@
  * message) and Bash (its forward step past 177AE's gate).
  */
 #include "game_internal.h"
+#include "xeen/mod/mod_rules.h" /* Mod Phase 004: the unlock's experience (m->mod_mode) */
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -233,8 +234,9 @@ static xeen_status unlock_tail(xeen_game *g)
     return scene_wait(g, 1, XEEN_TIMER_SCENE_MARK);
 }
 /* The lock-picking roll of MEMBER: its Thievery plus a 1..20 roll (unlock_random) against the map's door lock, compared
- * signed. Success earns the member 10 x level x lock experience (32-bit) and opens the door (unlock_open); failure is
- * unlock_tail's. Original: 1715D: 3CF5B + 504DA(1, 20) against C0FE; 2C909. */
+ * signed. Success earns the member 10 x level x lock experience (a 16-bit product added to the 32-bit experience;
+ * mod mode, Mod Phase 004: 25 x lock, mod 16FB1..16FB3) and opens the door (unlock_open); failure is unlock_tail's.
+ * Original: 1715D: 3CF5B + 504DA(1, 20) against C0FE; 2C909. */
 xeen_status unlock_roll(xeen_game *g, uint16_t member)
 {
     xeen_movement *m = &g->movement;
@@ -242,9 +244,8 @@ xeen_status unlock_roll(xeen_game *g, uint16_t member)
     int16_t thievery = xeen_combat_thievery(m, m->ds + record);
     roll = unlock_random(g, (uint16_t)thievery, 1, 20);
     if ((int16_t)((uint16_t)thievery + roll) >= (int16_t)m->ds[XEEN_DS_MAP_FIELD(DOOR_LOCK)]) {
-        uint16_t gain = (uint16_t)((uint16_t)(xeen_character_current_level(m->ds + record) *
-                                              m->ds[XEEN_DS_MAP_FIELD(DOOR_LOCK)]) *
-                                   10u);
+        uint16_t gain = xeen_rule_unlock_experience(m->mod_mode, xeen_character_current_level(m->ds + record),
+                                                    m->ds[XEEN_DS_MAP_FIELD(DOOR_LOCK)]);
         uint16_t experience = (uint16_t)(record + XEEN_CHARACTER_EXPERIENCE);
         xeen_ds_write32(m, experience, xeen_ds_read32(m, experience) + gain);
         return unlock_open(g);

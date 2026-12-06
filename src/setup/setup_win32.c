@@ -57,6 +57,7 @@ typedef struct {
     HWND window, edit[SETUP_DIRS], speech, music, cfg_note, cfg_create, rom_note, rom_get, aspect_note;
     /* Phase 373 (owner request): the data folder first; its edition decides XEEN.CFG's format and the audio lists */
     HWND edition_note, audio_note, speech_label, music_label;
+    HWND save_suffix;    /* owner request after Mod Phase 016: "\\ludmeister" after the Save location (the mod) */
     HWND cd_images_note; /* Phase 398: in the CD tracks row while the data folder holds a CUE/BIN set (P403: or floppy data) */
     xeen_edition edition;          /* the data folder's edition (valid while data_ok) */
     int data_ok;                   /* the data folder holds one edition's archives */
@@ -247,6 +248,7 @@ typedef struct {
     HFONT note_font[2];
     /* the flag lists */
     int addons;
+    int mod; /* owner request after Mod Phase 016: the data folder holds the Ludmeister mod (its mod-off rows grayed) */
     HWND check[32], style[SETUP_WIZARD_STYLES];
 } modal_state;
 
@@ -305,7 +307,8 @@ static void flags_follow(modal_state *m)
     for (unsigned i = 0; i < setup_addon_count; ++i) {
         if (setup_addons[i].parent >= 0 && m->check[i]) {
             EnableWindow(m->check[i],
-                         SendMessageW(m->check[setup_addons[i].parent], BM_GETCHECK, 0, 0) == BST_CHECKED);
+                         SendMessageW(m->check[setup_addons[i].parent], BM_GETCHECK, 0, 0) == BST_CHECKED &&
+                                 !(m->mod && setup_flag_mod_off(&setup_addons[i])));
         }
     }
     for (unsigned k = 0; k < SETUP_WIZARD_STYLES; ++k) {
@@ -428,12 +431,13 @@ static void flags_window(int addons)
     unsigned count = addons ? setup_addon_count : setup_bugfix_count;
     const int *values = addons ? app.s.addon : app.s.bugfix;
     char data[SETUP_PATH_MAX];
-    int floppy, rows[2] = {0, 0}, columns, width, height, y;
+    int floppy, mod, rows[2] = {0, 0}, columns, width, height, y;
     unsigned split;
     modal_state m;
     HWND w;
     get_text(app.edit[SETUP_DIR_DATA], data, sizeof data);
     floppy = addons && setup_data_floppy(app.exe_dir, data);
+    mod = setup_data_mod(app.exe_dir, data); /* owner request after Mod Phase 016: the mod-off rows grayed */
     /* Phase 404: two columns from SETUP_LAYOUT_FLAG_COLUMNS_FROM offered flags (setup_flag_split), so the Addons window
      * stays within 900 pixels at 150 % scaling; each column a check box and its wox.cfg key */
     split = setup_flag_split(flags, count, floppy);
@@ -449,9 +453,11 @@ static void flags_window(int addons)
     memset(&m, 0, sizeof m);
     m.flag_list = 1;
     m.addons = addons;
+    m.mod = mod;
     w = top_window(modal_class, addons ? L"Addons" : L"Bugfixes", width, height, app.window, &m);
-    gray_text(w, addons ? L"Optional additions that are not part of the original game."
-                        : L"Corrections of original game errors (not original behaviour).",
+    gray_text(w, mod ? (addons ? SETUP_WIDE(SETUP_TEXT_ADDONS_MOD) : SETUP_WIDE(SETUP_TEXT_BUGFIXES_MOD))
+                     : addons ? L"Optional additions that are not part of the original game."
+                              : L"Corrections of original game errors (not original behaviour).",
               18, 14, 600, 18);
     y = 40;
     for (unsigned i = 0; i < count; ++i) {
@@ -472,6 +478,9 @@ static void flags_window(int addons)
         m.check[i] = control(w, L"BUTTON", label, BS_AUTOCHECKBOX | WS_TABSTOP, x + indent, y,
                              SETUP_LAYOUT_FLAG_LABEL_W - indent, 22, ID_FLAG + (int)i, NULL);
         SendMessageW(m.check[i], BM_SETCHECK, values[i] ? BST_CHECKED : BST_UNCHECKED, 0);
+        if (mod && setup_flag_mod_off(&flags[i])) { /* off for the mod: grayed, the value kept */
+            EnableWindow(m.check[i], FALSE);
+        }
         gray_text(w, key, x + SETUP_LAYOUT_FLAG_LABEL_W + 10, y + 3, SETUP_LAYOUT_FLAG_KEY_W, 18);
         y += SETUP_LAYOUT_FLAG_ROW;
     }
@@ -853,6 +862,7 @@ static void fill_lists(void)
     SetWindowTextW(app.speech_label, floppy ? L"Speech hardware" : L"Speech");
     SetWindowTextW(app.music_label, floppy ? L"Music and effects" : L"Music");
 }
+static void save_row_suffix(const setup_data_info *info);
 /** The data folder's edition (re-detected when its text changed): its line under the folder, and XEEN.CFG's
  * location enabled only with a detected edition. */
 static void read_data(void)
@@ -867,11 +877,9 @@ static void read_data(void)
     }
     snprintf(app.data_read, sizeof app.data_read, "%s", data);
     setup_data_source(app.exe_dir, data, &info);
-    app.data_ok = info.state == SETUP_DATA_CD || info.state == SETUP_DATA_FLOPPY;
-    if (app.data_ok) {
-        app.edition = info.state == SETUP_DATA_FLOPPY ? XEEN_EDITION_FLOPPY : XEEN_EDITION_CD;
-    }
+    app.data_ok = setup_data_cfg_edition(info.state, &app.edition); /* Mod Phase 013 (QS): the mod's is the floppy's */
     set_text(app.edition_note, info.note);
+    save_row_suffix(&info); /* owner request after Mod Phase 016 */
     /* Phase 398 (owner decision Q3) and Phase 403 (owner decision 6): the CD tracks row's path and Browse... hidden,
      * a text shown instead (setup_cd_row_note), while the CUE/BIN set supplies the CD audio or the data folder is the
      * floppy edition; the field's value is kept for wox.cfg. A hidden control takes no Tab (WS_TABSTOP skips hidden
@@ -1268,6 +1276,29 @@ static void path_row(int y, setup_dir k)
                                   GetModuleHandleW(NULL), NULL);
     SendMessageW(app.edit[k], WM_SETFONT, (WPARAM)app.font, TRUE);
     control(app.window, L"BUTTON", L"Browse...", BS_PUSHBUTTON | WS_TABSTOP, 528, y, 90, 24, ID_BROWSE + (int)k, NULL);
+    if (k == SETUP_DIR_SAVE) {
+        /* Owner request after Mod Phase 016 (option 1): the mod's save folder, read only, in the field's last 90 units
+         * while the data folder holds the Ludmeister mod (save_row_suffix); hidden otherwise */
+        app.save_suffix = control(app.window, L"STATIC", L"", SS_LEFT, 434, y + 3, 90, 20, -1, NULL);
+        ShowWindow(app.save_suffix, SW_HIDE);
+    }
+}
+/** Owner request after Mod Phase 016 (option 1): the Save location field at full width, or 90 units shorter with the
+ * mod's save folder (setup_save_row_suffix) shown read only after it; the field keeps the base folder wox.cfg holds. */
+static void save_row_suffix(const setup_data_info *info)
+{
+    const char *suffix = setup_save_row_suffix(info);
+    if (!app.save_suffix) {
+        return;
+    }
+    if (suffix) {
+        char text[64];
+        snprintf(text, sizeof text, "\\%s", suffix);
+        set_text(app.save_suffix, text);
+    }
+    SetWindowPos(app.edit[SETUP_DIR_SAVE], NULL, 0, 0, px(suffix ? 250 : 340), px(24),
+                 SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+    ShowWindow(app.save_suffix, suffix ? SW_SHOW : SW_HIDE);
 }
 static void build_window(void)
 {

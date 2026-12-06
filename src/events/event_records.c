@@ -1,8 +1,14 @@
 #include "xeen/events.h"
 #include "xeen/byte_order.h"
+#include "xeen/mod/mod_rules.h" /* Mod Phase 009: owner decision Q1 (the partial final record, mod mode only) */
 #include <string.h>
 xeen_event_status xeen_events_decode(const uint8_t *records, size_t size, const uint8_t *texts,
                                      size_t text_size, xeen_event_index *out)
+{
+    return xeen_events_decode_mode(records, size, texts, text_size, XEEN_MOD_MODE_NONE, out);
+}
+xeen_event_status xeen_events_decode_mode(const uint8_t *records, size_t size, const uint8_t *texts,
+                                          size_t text_size, unsigned mode, xeen_event_index *out)
 {
     xeen_event_index next = {0};
     size_t offset = 0;
@@ -20,7 +26,10 @@ xeen_event_status xeen_events_decode(const uint8_t *records, size_t size, const 
         if (length < 4u || length > 127u) {
             return XE_BAD_LENGTH;
         }
-        if (length + 1u > size - offset) {
+        if (length + 1u > size - offset &&
+            (!xeen_rule_event_partial_final(mode) || size - offset < 5u)) {
+            /* Mod Phase 009 (Q1): in mod mode a final record whose 4-byte header lies inside the stream is indexed,
+             * as 2C6CE (mod 2C33A) indexes it; its offset then passes the end and the loop leaves */
             return XE_TRUNCATED;
         }
         if (next.record_count == XEEN_EVENT_MAX_RECORDS) {

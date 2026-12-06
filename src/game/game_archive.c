@@ -5,13 +5,20 @@
  * session unit reads its resources through them; a map's resources are game_resources.c's.
  */
 #include "game_internal.h"
+#include "xeen/mod/mod_rules.h" /* Mod Phase 004: the mod's texts kept out of their CD slots (mod mode) */
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+/* The DS text at OFFSET as the session reads it: in mod mode the mod's text that does not fit its CD slot (Mod Phase
+ * 004: the data view, xeen_rule_text; the class names' entry 2 among them), else the edition's external text, else
+ * the live DS. */
 const char *ds_text(const xeen_game *g, uint16_t offset)
 {
-    const char *text = xeen_edition_text(g->edition, offset);
+    const char *text = xeen_rule_text(g->movement.mod_mode, offset);
+    if (!text) {
+        text = xeen_edition_text(g->edition, offset);
+    }
     return text ? text : (const char *)g->movement.ds + offset;
 }
 /* Whether C ends a printf conversion specification (the conversions the program data's formats use). */

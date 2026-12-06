@@ -3,8 +3,10 @@
  * src/game/game_combat.c (its translation unit) before 1DA2D's
  * functions, which call it through one-line hooks; each is a no-op while the
  * add-on is off. Nothing here writes the game's state. */
-/** Nonzero while the add-on is on for this game. */
-static int world_map_enabled(const xeen_game *g){return g->addons && g->addons->world_map && xeen_world_map_on;}
+#include "xeen/mod/mod_rules.h" /* Mod Phase 009: owner decision QA6 (g->movement.mod_mode) */
+/** Nonzero while the add-on is on for this game; off in mod mode (owner decision QA6, Mod Phase 009: as disabled). */
+static int world_map_enabled(const xeen_game *g)
+{return g->addons && g->addons->world_map && xeen_world_map_on;}
 /** Hook (map_view, after the pass): the button's overlay is live, with the map's blink. */
 static void world_map_pass(xeen_game *g){if(world_map_enabled(g))xeen_world_map_pass(g->map_view.blink,&g->assets);}
 /** Hook (map_end): the world map and its button end with the M map. */

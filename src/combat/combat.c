@@ -21,6 +21,7 @@
 #include "xeen/addon/town_icons.h"
 #include "xeen/addon/wizard_eye_plus.h"
 #include "xeen/byte_order.h"
+#include "xeen/mod/mod_rules.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -1370,6 +1371,19 @@ static int16_t element_extra(const xeen_movement *m, const uint8_t *row, unsigne
     }
     return extra;
 }
+/* The hit effects' draw scale of the element EXTRA and of the blow's DAMAGE: the CD's XEEN_HIT_SCALE (3667D), or in mod
+ * mode the mod's form (Mod Phase 008, batch 010: mod 35D52, xeen_mod_hit_scale) on the registers its callers leave:
+ * the extra's 16 bits and sign (mod 35FD2), the damage's high and low words (mod 3609A). */
+static uint16_t element_scale(const xeen_movement *m, int16_t extra)
+{
+    return xeen_rule_hit_scale_octaves(m->mod_mode) ? xeen_mod_hit_scale((uint16_t)extra, extra < 0 ? 0xffffu : 0u)
+                                                    : XEEN_HIT_SCALE(extra);
+}
+static uint16_t damage_scale(const xeen_movement *m, uint32_t damage)
+{
+    return xeen_rule_hit_scale_octaves(m->mod_mode) ? xeen_mod_hit_scale((uint16_t)(damage >> 16), (uint16_t)damage)
+                                                    : XEEN_HIT_SCALE(damage);
+}
 /* The defences against a nonzero hit of KIND (enum hit_kind) on the monster at RECORD (database ROW), in the original's
  * order:
  *   Lord Xeen (Clouds) takes 100 more. The original's test meant for the Xeen Slayer Sword compares a boolean with the
@@ -1413,7 +1427,7 @@ static uint32_t defended_damage(xeen_movement *m, uint16_t record, const uint8_t
     damage = (uint32_t)((int32_t)damage + extra);
     if (extra > 0) {
         m->ds[XEEN_DS_HIT_ELEMENT + slot] = (uint8_t)(element_category(material) + 1u);
-        xeen_write16(m, (uint16_t)(XEEN_DS_HIT_ELEMENT_SCALE + 2u * slot), XEEN_HIT_SCALE(extra));
+        xeen_write16(m, (uint16_t)(XEEN_DS_HIT_ELEMENT_SCALE + 2u * slot), element_scale(m, extra));
     } else if (kind != HIT_MISSILE) {
         m->ds[XEEN_DS_HIT_ELEMENT + slot] = 0;
     }
@@ -1446,9 +1460,11 @@ static uint32_t saved_damage(uint16_t spell, uint32_t damage)
  * program data), 36A51 187E9. */
 static int hit_sound(run *r, uint8_t weapon)
 {
-    static const uint8_t power[40] = {0, 5, 4, 5, 5, 5, 5, 2, 4, 5, 3, 5, 4, 2,
-                                      3, 2, 2, 4, 5, 5, 5, 5, 5, 1, 3, 2, 5, 1,
-                                      1, 1, 0, 0, 0, 2, 2, 0, 0, 0, 0, 0};
+    static const uint8_t cd_power[40] = {0, 5, 4, 5, 5, 5, 5, 2, 4, 5, 3, 5, 4, 2,
+                                         3, 2, 2, 4, 5, 5, 5, 5, 5, 1, 3, 2, 5, 1,
+                                         1, 1, 0, 0, 0, 2, 2, 0, 0, 0, 0, 0};
+    /* Mod Phase 007 (batch 008): the mod's table (far 46BF, read by mod 360D2..36117) through the data view */
+    const uint8_t *power = xeen_rule_far_table(r->m->mod_mode, XEEN_MOD_FAR_WEAPON_POWER, cd_power, sizeof cd_power);
     (void)snprintf(sample_name(r->m), SAMPLE_NAME_BYTES, (const char *)r->m->ds + XEEN_TEXT_HIT_VOICE_FORMAT,
                    (int)power[weapon]);
     if (!play_effect(r, (uint16_t)(60u + power[weapon]))) {
@@ -1531,7 +1547,7 @@ static int monster_damage(run *r, uint32_t damage, unsigned kind)
         return monster_missed(r, target);
     }
     xeen_put_le32(m->ds + 0xfafa, damage); /* FAFA: written only (17949, 369CB), so numeric (DS_GLOBALS.md) */
-    xeen_write16(m, (uint16_t)(XEEN_DS_HIT_DAMAGE_SCALE + 2u * slot), XEEN_HIT_SCALE(damage));
+    xeen_write16(m, (uint16_t)(XEEN_DS_HIT_DAMAGE_SCALE + 2u * slot), damage_scale(m, damage));
     if (!scene(r)) {
         return 0;
     }
@@ -2320,7 +2336,8 @@ uint16_t xeen_combat_max_sp(const xeen_movement *m, const uint8_t *ch)
 /* Subtracts DAMAGE from the member's HP (a 16-bit word). Below 1 the member falls: dead (condition 13) when HP plus
  * the maximum HP is below 1, else unconscious (12, with its sound). At death or at -10 HP or below, every equipped
  * armor piece (a nonzero id) breaks (bit 80h). Original: 2A152 (its SI marks -10 or below); 2A17D; the sound 26h;
- * 2A1CB. */
+ * 2A1CB. Mod Phase 005 (AGENTS.md section 1B): the break's HP by the movement's mode (the Ludmeister mod's -80, mod
+ * 29DCA; xeen/mod/mod_rules.h). */
 xeen_status xeen_character_subtract_hp(xeen_movement *m, uint8_t *ch, uint16_t damage,
                                        xeen_native_audio *audio, int *downed)
 {
@@ -2335,7 +2352,7 @@ xeen_status xeen_character_subtract_hp(xeen_movement *m, uint8_t *ch, uint16_t d
     }
     XEEN_DAMAGE_NUMBERS(hp_ptr(m->ds, ch, -(int32_t)(int16_t)damage)); /* add-on hook */
     hp = (int16_t)(xeen_sign16(xeen_get_le16(ch + XEEN_CHARACTER_HP)) - (int16_t)damage);
-    broken = hp <= -10;
+    broken = hp <= xeen_rule_armor_break_hp(m->mod_mode);
     xeen_put_le16(ch + XEEN_CHARACTER_HP, (uint16_t)hp);
     if (hp >= 1) {
         return XEEN_OK;
@@ -2389,7 +2406,8 @@ static int subtract_hp(run *r, uint8_t *ch, uint16_t damage)
  * routine never loads its register then, and both callers pass the type in it). The member saves when the roll,
  * signed, is at most the threshold; the caller uses the bound's low byte as the roll's second argument.
  * Original: 37A02(ch, type): 2C909 the level, 2C92E the bonus of 2BD94 stat 6; 2BAFA the items' bonus, the 37B61
- * table; SI kept above 6 (the callers 37C9E); AL the pushed bound's low byte. */
+ * table; SI kept above 6 (the callers 37C9E); AL the pushed bound's low byte. Mod Phase 008: in mod mode both bounds
+ * are the mod's 50 (mod 370E4's 37120 and 37224; xeen_rule_save_bound). */
 uint16_t xeen_combat_save_threshold(const xeen_movement *m, const uint8_t *ch, unsigned type,
                                     uint16_t *high)
 {
@@ -2412,13 +2430,13 @@ uint16_t xeen_combat_save_threshold(const xeen_movement *m, const uint8_t *ch, u
         uint16_t luck = xeen_combat_stat(m, ch, XEEN_STAT_LUCK, 0);
         threshold = (uint16_t)(xeen_character_current_level(ch) +
                                (uint16_t)xeen_combat_stat_bonus(m, (uint16_t)(luck * 2u)));
-        *high = (uint16_t)(threshold + 20u);
+        *high = (uint16_t)(threshold + xeen_rule_save_bound(m->mod_mode, 0)); /* mod: 50 (Mod Phase 008) */
     } else {
         threshold = type > XEEN_ATTACK_ENERGY ? (uint16_t)type
                               : (uint16_t)(ch[resist[type - 1u]] +
                                            (uint16_t)item_scan(m, ch, stat[type - 1u]) +
                                            ch[resist[type - 1u] + 1u]);
-        *high = (uint16_t)(threshold + 40u);
+        *high = (uint16_t)(threshold + xeen_rule_save_bound(m->mod_mode, 1)); /* mod: 50 (Mod Phase 008) */
     }
     return threshold;
 }

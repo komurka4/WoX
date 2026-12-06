@@ -1,4 +1,5 @@
 #include "game_cast.h"
+#include "xeen/mod/mod_rules.h"
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
@@ -507,11 +508,23 @@ int exploration_only_spell(unsigned spell)
 }
 /* Day of Protection (handler 3B764): four effect bytes (Walk on Water, Heroism, Holy Bonus, Bless), the four
  * protections and the light = the caster's level (AL; the words with AH 0). Returns its sound (20), which
- * cast_dispatch then plays. */
+ * cast_dispatch then plays.
+ * Mod Phase 006 (AGENTS.md 1B, batch 006): the mod's form (mod 3AE52..3AE87, xeen_rule_day_of_protection_heroism):
+ * Walk on Water, Holy Bonus and Bless = AL, each protection's low byte = AL (its high byte kept), Heroism the mod's
+ * constant, the light the level's whole 16-bit value (no AH cleared). */
 static uint16_t apply_day_of_protection(xeen_game *g)
 {
     xeen_movement *m = &g->movement;
     uint8_t *ds = m->ds, level = (uint8_t)caster_level(g);
+    uint8_t heroism = xeen_rule_day_of_protection_heroism(m->mod_mode);
+    if (heroism) {
+        ds[XEEN_DS_EFFECT_WALK_ON_WATER] = ds[XEEN_DS_EFFECT_HOLY_BONUS] = ds[XEEN_DS_EFFECT_BLESS] = level;
+        ds[XEEN_DS_PROTECTION_POISON] = ds[XEEN_DS_PROTECTION_COLD] = ds[XEEN_DS_PROTECTION_ELECTRICITY] =
+                ds[XEEN_DS_PROTECTION_FIRE] = level;
+        ds[XEEN_DS_EFFECT_HEROISM] = heroism;
+        xeen_write16(m, XEEN_DS_PARTY_LIGHT, caster_level(g));
+        return 20u;
+    }
     ds[XEEN_DS_EFFECT_WALK_ON_WATER] = ds[XEEN_DS_EFFECT_HEROISM] = ds[XEEN_DS_EFFECT_HOLY_BONUS] =
             ds[XEEN_DS_EFFECT_BLESS] = level;
     xeen_write16(m, XEEN_DS_PROTECTION_POISON, level);
@@ -633,7 +646,8 @@ static xeen_status cast_item_spell(xeen_game *g, unsigned spell)
  * most 200. */
 static xeen_status cast_protection_from_elements(xeen_game *g)
 {
-    int v = (int)(int16_t)caster_level(g) * 2 + 5;
+    /* Mod Phase 006: the bonus over level x 2 (CD 39FFF add ax, 5; mod 396EC add ax, 0) */
+    int v = (int)(int16_t)caster_level(g) * 2 + xeen_rule_protection_bonus(g->movement.mod_mode);
     g->element_value = (uint16_t)(v > 200 ? 200 : v);
     return cast_element(g);
 }
@@ -838,7 +852,10 @@ xeen_status cast_dispatch(xeen_game *g, unsigned spell)
             if (sound_effect(g, spell == XEEN_SPELL_POWER_SHIELD ? 20u : 30u) != XEEN_OK) {
                 return panel_stop(g, spell_handlers[spell]);
             }
-            g->movement.ds[blessing_effect(spell)] = (uint8_t)caster_level(g);
+            /* Mod Phase 006: the mod's Heroism stores a constant (mod 39C85; CD 3A5A5 the level) */
+            g->movement.ds[blessing_effect(spell)] =
+                    spell == XEEN_SPELL_HEROISM ? xeen_rule_heroism_value(g->movement.mod_mode, caster_level(g))
+                                                : (uint8_t)caster_level(g);
             return cast_handled(g);
         default:
             return panel_stop(g, spell_handlers[spell]);

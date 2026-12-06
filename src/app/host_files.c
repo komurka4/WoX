@@ -2,6 +2,7 @@
 #define _POSIX_C_SOURCE 200809L
 #define _DEFAULT_SOURCE /* struct dirent's d_type (glibc) */
 #include "host_files.h"
+#include "xeen/mod/mod.h" /* Mod Phase 013: xeen_mod_slot_name (Q5) */
 #include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -30,6 +31,14 @@ static unsigned save_list(void *u, const char *pattern, char names[][13], unsign
     static char all[2u * SAVE_LIST_HALF][13];
     const save_directory *d = u;
     unsigned n = host_directory_names(d->dir, all, SAVE_LIST_HALF), i, j, matched = 0;
+    if (d->mod_saves) { /* Mod Phase 013 (Q5): the data directory's save files are not the mod session's */
+        for (i = j = 0; i < n; ++i) {
+            if (xeen_mod_slot_name(all[i]) == XEEN_MOD_SAVE_OTHER) {
+                memmove(all[j++], all[i], 13);
+            }
+        }
+        n = j;
+    }
     if (d->save_dir) {
         /* the save directory's names that the resources do not have, moved down after the resources' */
         unsigned extra = host_directory_names(d->save_dir, all + n, SAVE_LIST_HALF), added = 0;
@@ -79,6 +88,9 @@ uint8_t *host_save_read(void *u, const char *name, size_t *size)
     if (d->save_dir && host_dos_path(d->save_dir, name, path, sizeof path)) {
         return host_read_file(path, size);
     }
+    if (d->mod_saves && xeen_mod_slot_name(name) != XEEN_MOD_SAVE_OTHER) {
+        return NULL; /* Mod Phase 013 (Q5): a mod session's save files only from its mod-only folder */
+    }
     return host_dos_path(d->dir, name, path, sizeof path) ? host_read_file(path, size) : NULL;
 }
 /* 195C5 writes a slot file: only into the writable save directory (an
@@ -125,7 +137,9 @@ static int save_remove(void *u, const char *name)
     char path[1024];
     struct stat st;
     int ok = 0;
-    if (!host_dos_path(d->dir, name, path, sizeof path) && d->save_dir &&
+    /* Mod Phase 013 (Q5): in a mod session the data directory does not shadow its save files */
+    if ((!host_dos_path(d->dir, name, path, sizeof path) ||
+         (d->mod_saves && xeen_mod_slot_name(name) != XEEN_MOD_SAVE_OTHER)) && d->save_dir &&
         host_dos_path(d->save_dir, name, path, sizeof path) && !stat(path, &st)) {
 #ifdef _WIN32
         if (st.st_mode & _S_IWRITE) {

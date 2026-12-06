@@ -265,11 +265,12 @@ static xeen_dispatch_status dispatch_start(xeen_event_dispatch *c, uint8_t *d, s
     {
         /* The release (Phase 362, set by the dispatcher's owner after xeen_event_dispatch_begin) is the session's,
          * not the script's: it survives the execution's fresh state (Phase 363: the floppy op 47 reads it). */
-        uint8_t edition = c->execution.state.edition;
+        uint8_t edition = c->execution.state.edition, mod_mode = c->execution.state.mod_mode; /* Mod Phase 008 */
         if (xeen_event_execution_begin(&c->execution, d, n) != XEE_DONE) {
             return c->status = XD_INTERNAL;
         }
         c->execution.state.edition = edition;
+        c->execution.state.mod_mode = mod_mode;
     }
     c->execution.selected_character = 1;   /* 313EA BP-C = 1 (member 0), with 98D7 */
     c->execution.state.reload_pending = 1; /* original 313FD, including initial restore */

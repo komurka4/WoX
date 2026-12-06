@@ -4,6 +4,7 @@
  * monsters. cast_dispatch, which calls them, is game_cast.c's.
  */
 #include "game_cast.h"
+#include "xeen/mod/mod_rules.h"
 #include "xeen/monster_record.h"
 #include <stdarg.h>
 #include <stdio.h>
@@ -145,13 +146,27 @@ static xeen_status cast_element_done(xeen_game *g, int answer)
  * the sound is refused, and at the volley's boundary (the 281A7 call's own when it names none) when the volley stops. A
  * treasure dialog the volley opens (no monster in sight, treasure pending) is the shared one (owner 4); its
  * settlement resumes the spell. Otherwise cast_volley_done ends the spell.
+ * Mod Phase 006 (AGENTS.md 1B, batch 006): RULE_KEY names the handler (the spell, or XEEN_MOD_VOLLEY_USE + a Use
+ * power); in the mod's mode its row (xeen_rule_volley) replaces the arguments its handler sets differently (mod 3948F
+ * .. 3B014 and Use's 39CA7 / 3AB86; the damage and type a roll computes, and the storm's table effect and icon, kept);
+ * mode 0 has no row: the CD's arguments.
  * Original: 9730, 972E, 972C; 281A7(icon) (37621's 972E table); 287FF's 2EA68; 3E0A9. */
-xeen_status cast_volley(xeen_game *g, uint16_t damage, uint16_t type, uint16_t mode, int fx,
-                               unsigned icon, uint32_t site)
+xeen_status cast_volley(xeen_game *g, unsigned rule_key, uint16_t damage, uint16_t type, uint16_t mode, int fx,
+                        unsigned icon, uint32_t site)
 {
     xeen_movement *m = &g->movement;
     xeen_sprite_archives archives = sprite_archives(g, NULL);
     uint32_t boundary = 0;
+    const xeen_mod_volley *rule = xeen_rule_volley(m->mod_mode, rule_key);
+    if (rule) {
+        damage = rule->damage == XEEN_MOD_VOLLEY_COMPUTED ? damage : rule->damage;
+        type = rule->type == XEEN_MOD_VOLLEY_COMPUTED ? type : rule->type;
+        mode = rule->mode;
+        if (rule->fx != XEEN_MOD_VOLLEY_TABLE_FX) {
+            fx = rule->fx;
+            icon = rule->icon;
+        }
+    }
     xeen_write16(m, XEEN_DS_VOLLEY_DAMAGE, damage);
     xeen_write16(m, XEEN_DS_DAMAGE_TYPE, type);
     xeen_write16(m, XEEN_DS_VOLLEY_MODE, mode);
@@ -193,10 +208,12 @@ xeen_status moon_ray_next(xeen_game *g)
         return cast_handled(g);
     }
     ++g->moon_next;
-    if (sound_effect(g, 30u) != XEEN_OK) {
+    /* Mod Phase 006: the sound and the heal's maximum (CD 30, 30; mod 3AAD3 / 3AADB: 100, 100) */
+    if (sound_effect(g, xeen_rule_moon_ray_sound(m->mod_mode)) != XEEN_OK) {
         return panel_stop(g, MOON_RAY_STOP_SOUND);
     }
-    (void)xeen_entity_rng_range(g->event_random(g->event_random_user, 0), 1u, 30u, &v);
+    (void)xeen_entity_rng_range(g->event_random(g->event_random_user, 0), 1u, xeen_rule_moon_ray_heal_max(m->mod_mode),
+                                &v);
     g->heal_tail = XEEN_SPELL_MOON_RAY;
     g->whom_record = member;
     return cast_heal(g, member, v);
@@ -215,10 +232,15 @@ xeen_status moon_ray_next(xeen_game *g)
  * Light's 972E is random(0, 6). Moon Ray continues after 281A7
  * (moon_ray_next). */
 /* A volley handler's random(LO, HI) before its 281A7 call: the event RNG entered with the handler's AX (still the
- * spell id from the dispatcher, 3DBF9). */
-static uint16_t handler_roll(xeen_game *g, uint16_t lo, uint16_t hi)
+ * spell id from the dispatcher, 3DBF9). Mod Phase 006: SPELL's mod row gives the mod's bounds (xeen_rule_volley). */
+static uint16_t handler_roll(xeen_game *g, unsigned spell, uint16_t lo, uint16_t hi)
 {
     uint16_t v = 0;
+    const xeen_mod_volley *rule = xeen_rule_volley(g->movement.mod_mode, spell);
+    if (rule && rule->roll_hi) {
+        lo = rule->roll_lo;
+        hi = rule->roll_hi;
+    }
     (void)xeen_entity_rng_range(g->event_random(g->event_random_user, g->handler_ax), lo, hi, &v);
     return v;
 }
@@ -231,97 +253,97 @@ xeen_status cast_attack(xeen_game *g, unsigned spell)
                          storm_icon[4] = {0, 5, 9, 10};
     switch (spell) {
         case XEEN_SPELL_DANCING_SWORD: /* 3B350 */
-            v = handler_roll(g, 6u, 14u);
-            return cast_volley(g, (uint16_t)(v * level), XEEN_ATTACK_PHYSICAL, XEEN_VOLLEY_CELL, 18, 14,
+            v = handler_roll(g, spell, 6u, 14u);
+            return cast_volley(g, spell, (uint16_t)(v * level), XEEN_ATTACK_PHYSICAL, XEEN_VOLLEY_CELL, 18, 14,
                                VOLLEY_STOP_DANCING_SWORD);
         case XEEN_SPELL_DRAGON_SLEEP:
-            return cast_volley(g, 0, XEEN_DAMAGE_DRAGON_SLEEP, XEEN_VOLLEY_ONE, 18, 7, VOLLEY_STOP_DRAGON_SLEEP);
+            return cast_volley(g, spell, 0, XEEN_DAMAGE_DRAGON_SLEEP, XEEN_VOLLEY_ONE, 18, 7, VOLLEY_STOP_DRAGON_SLEEP);
         case XEEN_SPELL_ELEMENTAL_STORM: /* 3B4BB */
-            v = handler_roll(g, 2u, 5u);
+            v = handler_roll(g, spell, 2u, 5u);
             /* v: XEEN_ATTACK_FIRE .. XEEN_ATTACK_POISON */
-            return cast_volley(g, 150, v, XEEN_VOLLEY_COLUMN, storm_fx[v - 2u], storm_icon[v - 2u],
+            return cast_volley(g, spell, 150, v, XEEN_VOLLEY_COLUMN, storm_fx[v - 2u], storm_icon[v - 2u],
                                VOLLEY_STOP_ELEMENTAL_STORM);
         case XEEN_SPELL_HOLY_WORD:
-            return cast_volley(g, 0, XEEN_DAMAGE_HOLY_WORD, XEEN_VOLLEY_CELL, 18, 13, VOLLEY_STOP_HOLY_WORD);
+            return cast_volley(g, spell, 0, XEEN_DAMAGE_HOLY_WORD, XEEN_VOLLEY_CELL, 18, 13, VOLLEY_STOP_HOLY_WORD);
         case XEEN_SPELL_HYPNOTIZE:
-            return cast_volley(g, 0, XEEN_DAMAGE_HYPNOTIZE, XEEN_VOLLEY_CELL, 18, 7, VOLLEY_STOP_HYPNOTIZE);
+            return cast_volley(g, spell, 0, XEEN_DAMAGE_HYPNOTIZE, XEEN_VOLLEY_CELL, 18, 7, VOLLEY_STOP_HYPNOTIZE);
         case XEEN_SPELL_IMPLOSION:
-            return cast_volley(g, 1000, XEEN_ATTACK_ENERGY, XEEN_VOLLEY_ONE, 18, 6, VOLLEY_STOP_IMPLOSION);
+            return cast_volley(g, spell, 1000, XEEN_ATTACK_ENERGY, XEEN_VOLLEY_ONE, 18, 6, VOLLEY_STOP_IMPLOSION);
         case XEEN_SPELL_INCINERATE:
-            return cast_volley(g, 250, XEEN_ATTACK_FIRE, XEEN_VOLLEY_ONE, 22, 1, VOLLEY_STOP_INCINERATE);
+            return cast_volley(g, spell, 250, XEEN_ATTACK_FIRE, XEEN_VOLLEY_ONE, 22, 1, VOLLEY_STOP_INCINERATE);
         case XEEN_SPELL_INFERNO:
-            return cast_volley(g, 250, XEEN_ATTACK_FIRE, XEEN_VOLLEY_CELL, 13, 1, VOLLEY_STOP_INFERNO);
+            return cast_volley(g, spell, 250, XEEN_ATTACK_FIRE, XEEN_VOLLEY_CELL, 13, 1, VOLLEY_STOP_INFERNO);
         case XEEN_SPELL_MASS_DISTORTION:
-            return cast_volley(g, 0, XEEN_DAMAGE_MASS_DISTORTION, XEEN_VOLLEY_CELL, 18, 6, VOLLEY_STOP_MASS_DISTORTION);
+            return cast_volley(g, spell, 0, XEEN_DAMAGE_MASS_DISTORTION, XEEN_VOLLEY_CELL, 18, 6, VOLLEY_STOP_MASS_DISTORTION);
         case XEEN_SPELL_MEGA_VOLTS:
-            return cast_volley(g, 150, XEEN_ATTACK_ELECTRICITY, XEEN_VOLLEY_CELL, 14, 4, VOLLEY_STOP_MEGA_VOLTS);
+            return cast_volley(g, spell, 150, XEEN_ATTACK_ELECTRICITY, XEEN_VOLLEY_CELL, 14, 4, VOLLEY_STOP_MEGA_VOLTS);
         case XEEN_SPELL_MOON_RAY:
             g->moon_active = 1;
             g->moon_next = 0;
-            return cast_volley(g, 30, XEEN_ATTACK_ENERGY, XEEN_VOLLEY_COLUMN, 16, 13, VOLLEY_STOP_MOON_RAY);
+            return cast_volley(g, spell, 30, XEEN_ATTACK_ENERGY, XEEN_VOLLEY_COLUMN, 16, 13, VOLLEY_STOP_MOON_RAY);
         case XEEN_SPELL_PRISMATIC_LIGHT: /* 3B392 */
-            v = handler_roll(g, 0u, 6u);
+            v = handler_roll(g, spell, 0u, 6u);
             /* v: any attack type, XEEN_ATTACK_PHYSICAL .. XEEN_ATTACK_ENERGY */
-            return cast_volley(g, 80, v, XEEN_VOLLEY_COLUMN, 18, 14, VOLLEY_STOP_PRISMATIC_LIGHT);
+            return cast_volley(g, spell, 80, v, XEEN_VOLLEY_COLUMN, 18, 14, VOLLEY_STOP_PRISMATIC_LIGHT);
         case XEEN_SPELL_STAR_BURST:
-            return cast_volley(g, 500, XEEN_ATTACK_FIRE, XEEN_VOLLEY_COLUMN, 13, 15, VOLLEY_STOP_STAR_BURST);
+            return cast_volley(g, spell, 500, XEEN_ATTACK_FIRE, XEEN_VOLLEY_COLUMN, 13, 15, VOLLEY_STOP_STAR_BURST);
         case XEEN_SPELL_SUN_RAY:
-            return cast_volley(g, 200, XEEN_ATTACK_ENERGY, XEEN_VOLLEY_COLUMN, 16, 13, VOLLEY_STOP_SUN_RAY);
+            return cast_volley(g, spell, 200, XEEN_ATTACK_ENERGY, XEEN_VOLLEY_COLUMN, 16, 13, VOLLEY_STOP_SUN_RAY);
         case XEEN_SPELL_ACID_SPRAY:
-            return cast_volley(g, 15, XEEN_ATTACK_POISON, XEEN_VOLLEY_COLUMN, 17, 10, VOLLEY_STOP_ACID_SPRAY);
+            return cast_volley(g, spell, 15, XEEN_ATTACK_POISON, XEEN_VOLLEY_COLUMN, 17, 10, VOLLEY_STOP_ACID_SPRAY);
         case XEEN_SPELL_BEAST_MASTER:
-            return cast_volley(g, 0, XEEN_DAMAGE_BEAST_MASTER, XEEN_VOLLEY_CELL, 18, 7, VOLLEY_STOP_BEAST_MASTER);
+            return cast_volley(g, spell, 0, XEEN_DAMAGE_BEAST_MASTER, XEEN_VOLLEY_CELL, 18, 7, VOLLEY_STOP_BEAST_MASTER);
         case XEEN_SPELL_COLD_RAY: /* 3AB9F */
-            v = handler_roll(g, 2u, 4u);
-            return cast_volley(g, (uint16_t)(v * level), XEEN_ATTACK_COLD, XEEN_VOLLEY_COLUMN, 15, 8,
+            v = handler_roll(g, spell, 2u, 4u);
+            return cast_volley(g, spell, (uint16_t)(v * level), XEEN_ATTACK_COLD, XEEN_VOLLEY_COLUMN, 15, 8,
                                VOLLEY_STOP_COLD_RAY);
         case XEEN_SPELL_DEADLY_SWARM:
-            return cast_volley(g, 40, XEEN_ATTACK_PHYSICAL, XEEN_VOLLEY_CELL, 13, 15, VOLLEY_STOP_DEADLY_SWARM);
+            return cast_volley(g, spell, 40, XEEN_ATTACK_PHYSICAL, XEEN_VOLLEY_CELL, 13, 15, VOLLEY_STOP_DEADLY_SWARM);
         case XEEN_SPELL_ENERGY_BLAST: /* 39EC4 */
-            v = handler_roll(g, 2u, 6u);
-            return cast_volley(g, (uint16_t)(v * level), XEEN_ATTACK_ENERGY, XEEN_VOLLEY_ONE, 16, 13,
+            v = handler_roll(g, spell, 2u, 6u);
+            return cast_volley(g, spell, (uint16_t)(v * level), XEEN_ATTACK_ENERGY, XEEN_VOLLEY_ONE, 16, 13,
                                VOLLEY_STOP_ENERGY_BLAST);
         case XEEN_SPELL_FANTASTIC_FREEZE:
-            return cast_volley(g, 40, XEEN_ATTACK_COLD, XEEN_VOLLEY_CELL, 15, 8, VOLLEY_STOP_FANTASTIC_FREEZE);
+            return cast_volley(g, spell, 40, XEEN_ATTACK_COLD, XEEN_VOLLEY_CELL, 15, 8, VOLLEY_STOP_FANTASTIC_FREEZE);
         case XEEN_SPELL_FIERY_FLAIL:
-            return cast_volley(g, 100, XEEN_ATTACK_FIRE, XEEN_VOLLEY_ONE, 13, 2, VOLLEY_STOP_FIERY_FLAIL);
+            return cast_volley(g, spell, 100, XEEN_ATTACK_FIRE, XEEN_VOLLEY_ONE, 13, 2, VOLLEY_STOP_FIERY_FLAIL);
         case XEEN_SPELL_FINGER_OF_DEATH:
-            return cast_volley(g, 0, XEEN_DAMAGE_FINGER_OF_DEATH, XEEN_VOLLEY_CELL, 18, 14,
+            return cast_volley(g, spell, 0, XEEN_DAMAGE_FINGER_OF_DEATH, XEEN_VOLLEY_CELL, 18, 14,
                                VOLLEY_STOP_FINGER_OF_DEATH);
         case XEEN_SPELL_FIRE_BALL: /* 3A97F */
-            v = handler_roll(g, 3u, 7u);
-            return cast_volley(g, (uint16_t)(v * level), XEEN_ATTACK_FIRE, XEEN_VOLLEY_CELL, 13, 0,
+            v = handler_roll(g, spell, 3u, 7u);
+            return cast_volley(g, spell, (uint16_t)(v * level), XEEN_ATTACK_FIRE, XEEN_VOLLEY_CELL, 13, 0,
                                VOLLEY_STOP_FIRE_BALL);
         case XEEN_SPELL_FROST_BITE:
-            return cast_volley(g, 35, XEEN_ATTACK_COLD, XEEN_VOLLEY_ONE, -1, 8, VOLLEY_STOP_FROST_BITE);
+            return cast_volley(g, spell, 35, XEEN_ATTACK_COLD, XEEN_VOLLEY_ONE, -1, 8, VOLLEY_STOP_FROST_BITE);
         case XEEN_SPELL_GOLEM_STOPPER:
-            return cast_volley(g, 0, XEEN_DAMAGE_GOLEM_STOPPER, XEEN_VOLLEY_ONE, 16, 6, VOLLEY_STOP_GOLEM_STOPPER);
+            return cast_volley(g, spell, 0, XEEN_DAMAGE_GOLEM_STOPPER, XEEN_VOLLEY_ONE, 16, 6, VOLLEY_STOP_GOLEM_STOPPER);
         case XEEN_SPELL_LIGHTNING_BOLT: /* 3A54B */
-            v = handler_roll(g, 4u, 6u);
-            return cast_volley(g, (uint16_t)(v * level), XEEN_ATTACK_ELECTRICITY, XEEN_VOLLEY_CELL, 14, 3,
+            v = handler_roll(g, spell, 4u, 6u);
+            return cast_volley(g, spell, (uint16_t)(v * level), XEEN_ATTACK_ELECTRICITY, XEEN_VOLLEY_CELL, 14, 3,
                                VOLLEY_STOP_LIGHTNING_BOLT);
         case XEEN_SPELL_POISON_VOLLEY:
-            return cast_volley(g, 10, XEEN_DAMAGE_POISON_VOLLEY, XEEN_VOLLEY_COLUMN, 49, 11, VOLLEY_STOP_POISON_VOLLEY);
+            return cast_volley(g, spell, 10, XEEN_DAMAGE_POISON_VOLLEY, XEEN_VOLLEY_COLUMN, 49, 11, VOLLEY_STOP_POISON_VOLLEY);
         case XEEN_SPELL_TURN_UNDEAD:
-            return cast_volley(g, 0, XEEN_DAMAGE_TURN_UNDEAD, XEEN_VOLLEY_CELL, 18, 13, VOLLEY_STOP_TURN_UNDEAD);
+            return cast_volley(g, spell, 0, XEEN_DAMAGE_TURN_UNDEAD, XEEN_VOLLEY_CELL, 18, 13, VOLLEY_STOP_TURN_UNDEAD);
         case XEEN_SPELL_FLYING_FIST:
-            return cast_volley(g, 6, XEEN_ATTACK_PHYSICAL, XEEN_VOLLEY_ONE, 18, 14, VOLLEY_STOP_FLYING_FIST);
+            return cast_volley(g, spell, 6, XEEN_ATTACK_PHYSICAL, XEEN_VOLLEY_ONE, 18, 14, VOLLEY_STOP_FLYING_FIST);
         case XEEN_SPELL_INSECT_SPRAY:
-            return cast_volley(g, 0, XEEN_DAMAGE_INSECT_SPRAY, XEEN_VOLLEY_CELL, 17, 10, VOLLEY_STOP_INSECT_SPRAY);
+            return cast_volley(g, spell, 0, XEEN_DAMAGE_INSECT_SPRAY, XEEN_VOLLEY_CELL, 17, 10, VOLLEY_STOP_INSECT_SPRAY);
         case XEEN_SPELL_MAGIC_ARROW:
-            return cast_volley(g, 0, XEEN_DAMAGE_MAGIC_ARROW, XEEN_VOLLEY_ONE, -1, 11, VOLLEY_STOP_MAGIC_ARROW);
+            return cast_volley(g, spell, 0, XEEN_DAMAGE_MAGIC_ARROW, XEEN_VOLLEY_ONE, -1, 11, VOLLEY_STOP_MAGIC_ARROW);
         case XEEN_SPELL_PAIN:
-            return cast_volley(g, 8, XEEN_ATTACK_PHYSICAL, XEEN_VOLLEY_CELL, 18, 14, VOLLEY_STOP_PAIN);
+            return cast_volley(g, spell, 8, XEEN_ATTACK_PHYSICAL, XEEN_VOLLEY_CELL, 18, 14, VOLLEY_STOP_PAIN);
         case XEEN_SPELL_SHRAPMETAL:
-            return cast_volley(g, (uint16_t)(level << 1), XEEN_ATTACK_PHYSICAL, XEEN_VOLLEY_CELL, 16, 15,
+            return cast_volley(g, spell, (uint16_t)(level << 1), XEEN_ATTACK_PHYSICAL, XEEN_VOLLEY_CELL, 16, 15,
                                VOLLEY_STOP_SHRAPMETAL);
         case XEEN_SPELL_SLEEP:
-            return cast_volley(g, 0, XEEN_DAMAGE_SLEEP, XEEN_VOLLEY_CELL, 18, 7, VOLLEY_STOP_SLEEP);
+            return cast_volley(g, spell, 0, XEEN_DAMAGE_SLEEP, XEEN_VOLLEY_CELL, 18, 7, VOLLEY_STOP_SLEEP);
         case XEEN_SPELL_SPARKS:
-            return cast_volley(g, (uint16_t)(level << 1), XEEN_ATTACK_ELECTRICITY, XEEN_VOLLEY_CELL, 14, 5,
+            return cast_volley(g, spell, (uint16_t)(level << 1), XEEN_ATTACK_ELECTRICITY, XEEN_VOLLEY_CELL, 14, 5,
                                VOLLEY_STOP_SPARKS);
         case XEEN_SPELL_TOXIC_CLOUD:
-            return cast_volley(g, 10, XEEN_ATTACK_POISON, XEEN_VOLLEY_CELL, 17, 10, VOLLEY_STOP_TOXIC_CLOUD);
+            return cast_volley(g, spell, 10, XEEN_ATTACK_POISON, XEEN_VOLLEY_CELL, 17, 10, VOLLEY_STOP_TOXIC_CLOUD);
         default:
             return panel_stop(g, ATTACK_STOP_UNKNOWN_SPELL);
     }

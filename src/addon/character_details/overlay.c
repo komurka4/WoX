@@ -13,6 +13,7 @@
 #include "xeen/party.h"
 #include "xeen/game.h"
 #include "xeen/input_poll.h"
+#include "xeen/mod/mod_rules.h"
 #include "xeen/resources.h"
 #include "xeen/sprites.h"
 #include "xeen/text_window.h"
@@ -176,10 +177,17 @@ static const uint8_t *compose(const uint8_t *page)
 }
 const uint8_t *xeen_character_details_page(const uint8_t *page){return compose(page);}
 
+/* The game's movement is there (Mod Phase 018, owner decision Q14: the mod's mode too, replacing QA5's off-switch). */
+static int cd_mode_on(const xeen_game *g)
+{
+    return xeen_game_movement(g)!=NULL;
+}
+
 int xeen_character_details_click(const xeen_game *g)
 {
     xeen_game_details_view v;const uint8_t *ds;int list[20];unsigned n,mx,my,line;
-    if(!cd.started || !g || !xeen_game_details(g,&v) || (v.stat!=CD_STAT_SKILLS && v.stat!=CD_STAT_CONDITIONS))return 0;
+    if(!cd.started || !g || !cd_mode_on(g))return 0;
+    if(!xeen_game_details(g,&v) || (v.stat!=CD_STAT_SKILLS && v.stat!=CD_STAT_CONDITIONS))return 0;
     if(!(ds=xeen_game_ds(g)) || (uint32_t)v.record+XEEN_CHARACTER_BYTES>0x10000u)return 0;
     mx=xeen_get_le16(ds+XEEN_DS_MOUSE_X);my=xeen_get_le16(ds+XEEN_DS_MOUSE_Y);   /* 18C0C's click point */
     if(mx<v.rect[0] || mx>=(unsigned)v.rect[0]+v.rect[2] || my<(unsigned)v.rect[1]+8u+9u)return 0;
@@ -194,7 +202,7 @@ int xeen_character_details_click(const xeen_game *g)
 int xeen_character_details_key(const xeen_game *g,uint16_t key)
 {
     xeen_game_details_view v;const uint8_t *ds;int list[20],at=-1,first=-1,to=-1,k;unsigned n;
-    if(!cd.started || !g || (key!=XEEN_KEY_UP && key!=XEEN_KEY_DOWN))return 0;
+    if(!cd.started || !g || !cd_mode_on(g) || (key!=XEEN_KEY_UP && key!=XEEN_KEY_DOWN))return 0;
     if(!xeen_game_details(g,&v) || (v.stat!=CD_STAT_SKILLS && v.stat!=CD_STAT_CONDITIONS))return 0;
     if(!(ds=xeen_game_ds(g)) || (uint32_t)v.record+XEEN_CHARACTER_BYTES>0x10000u)return 0;
     n=entries(ds,v.record,v.stat,list);

@@ -1615,7 +1615,7 @@ uint16_t cd_mouth(xeen_game *g, uint32_t site);
  */
 xeen_game *create_seeded(const uint8_t *state, size_t sn, const uint8_t *assets, size_t an,
                          xeen_game_start start, xeen_ui_present_fn fn, void *user,
-                         const uint8_t *seed, int flag19, char *error, size_t en);
+                         const uint8_t *seed, int flag19, unsigned mod_mode, char *error, size_t en);
 int clouds_flag19(const uint8_t *ds);
 
 /* game_resources.c: a map's resources: its case (19F31's files), objects (with the map text and selectors),
@@ -1990,6 +1990,8 @@ uint32_t inn_save_files(xeen_game *g);
  * the name and the stat exchange 3F9C4
  */
 xeen_status create_named(xeen_game *g);
+/* 403D4: the creation screen's text (game_creation.c; the Mod Phase 004 probe reads it, tests/mod_batch004_probe.c). */
+int create_text(xeen_game *g);
 /* The floppy op 47 manual-word check (game_protection.c): its start at the interpreter's XEEN_EVENT_PROTECTION, the
  * entered word (the line entry's owner NAME_PROTECTION) and the "Incorrect!" wait's stage. */
 xeen_status protection_begin(xeen_game *g);
@@ -2229,7 +2231,7 @@ void cast_restore(xeen_game *g);
  * treasure (game_treasure.c)
  */
 xeen_status cast_volley_done(xeen_game *g);
-xeen_status cast_volley(xeen_game *g, uint16_t damage, uint16_t type, uint16_t mode, int fx,
+xeen_status cast_volley(xeen_game *g, unsigned rule_key, uint16_t damage, uint16_t type, uint16_t mode, int fx,
                         unsigned icon, uint32_t site);
 
 /* game_cast_travel.c: the travel spells' amount entries (Teleport's and Town Portal's, answered through the
@@ -2292,6 +2294,8 @@ xeen_status handoff_teardown(xeen_game *g);
  * training key hook
  */
 int training_preview_key(xeen_game *g,uint16_t key);
+/* Its ladder's top level: the town's, in the game's mode (Mod Phase 018) */
+unsigned training_preview_top(const xeen_game *g);
 
 /* add-on spell_list_sort (src/addon/spell_list_sort/glue.inc): the guild list hooks */
 void spell_list_sort_page(xeen_game *g);

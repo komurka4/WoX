@@ -10,6 +10,7 @@
 #include "xeen/treasure.h"
 #include "xeen/items.h"
 #include "xeen/windows.h"
+#include "xeen/mod/mod_rules.h" /* Mod Phase 009: owner decision Q1 (the index's partial final record) */
 /* add-on damage_numbers: its HP hook (NULL while the add-on is off). */
 void (*xeen_damage_numbers_event_hp)(const uint8_t *ds, uint16_t record, uint16_t value,
                                      int restore);
@@ -78,7 +79,12 @@ enum {
     GIVE_STOP_DAYS_CLOCK = 0x30cf3,               /* the host could not advance the clock by the days */
     GIVE_STOP_DAYS_REST = 0x30db3,                /* the days reached the "The Party needs rest!" branch */
     GIVE_STOP_MAXIMUM_HP = 0x2aac2,               /* the host could not compute the member's maximum HP */
-    GIVE_STOP_MAXIMUM_SP = 0x46470                /* ... the maximum SP */
+    GIVE_STOP_MAXIMUM_SP = 0x46470,               /* ... the maximum SP */
+    /* Mod Phase 009 (owner decision Q1): mod mode only, a MOD analysis address (the mod dispatcher's first operand
+     * read of the selected record, mod 30CE9 = CD 3156D): a record whose length runs past the stream (indexed as the
+     * mod's 2C33A indexes it) is about to run; the mod's data has one, Darkside maze0045.evt's at 2043, which no
+     * search can select (it faces 8) */
+    MOD_STOP_PARTIAL_RECORD = 0x30ce9
 };
 /** Adds V to the little-endian dword at P (the original's two-word ADD/ADC). */
 static void add_le32(uint8_t *p, uint32_t v)
@@ -1241,8 +1247,10 @@ xeen_exec_status xeen_event_begin(xeen_event_state *s, const uint8_t *ds, size_t
 }
 /* Validate the complete index against the borrowed resource. A forged index
  * cannot make one record borrow operation-specific operands from its neighbor.
- * The original common text-selector read at +6 may cross a row boundary. */
-static int valid(const uint8_t *b, size_t n, const xeen_event_index *idx)
+ * The original common text-selector read at +6 may cross a row boundary.
+ * Mod Phase 009 (Q1): under MODE's rule (xeen_rule_event_partial_final) the last record may run past the stream when
+ * its 4-byte header lies inside it, as xeen_events_decode_mode indexes it. */
+static int valid(const uint8_t *b, size_t n, const xeen_event_index *idx, unsigned mode)
 {
     size_t p = 0;
     if (n > 65535u || idx->record_count > XEEN_EVENT_MAX_RECORDS) {
@@ -1255,12 +1263,17 @@ static int valid(const uint8_t *b, size_t n, const xeen_event_index *idx)
             return 0;
         }
         len = b[p];
-        if (len < 4u || len > 127u || len + 1u > n - p) {
+        if (len < 4u || len > 127u ||
+            (len + 1u > n - p &&
+             (!xeen_rule_event_partial_final(mode) || n - p < 5u || i + 1u != idx->record_count))) {
             return 0;
         }
         if (r->field1 != xeen_sign8(b[p + 1]) || r->field2 != xeen_sign8(b[p + 2]) ||
             r->field3 != xeen_sign8(b[p + 3]) || r->field4 != b[p + 4]) {
             return 0;
+        }
+        if (len + 1u > n - p) {
+            return 1; /* Mod Phase 009 (Q1): the partial final record ends the index */
         }
         p += len + 1u;
     }
@@ -1276,7 +1289,9 @@ static xeen_exec_status script_end(xeen_event_state *s)
 }
 /** Jumps the script to LINE, a record's signed byte: the next line is LINE - 1 here, and the dispatcher's common
  * tail steps it on to LINE after the operation (the original's BP-4 = CBW(LINE) - 1 before 3346B). The If
- * operations' unsigned target and the mirror's word are other computations (no CBW) and do not use this. */
+ * operations' unsigned target and the mirror's word are other computations (no CBW) and do not use this. The If
+ * target stays unsigned in every edition, though the floppy (2CE5B) and the mod (312BC) sign-extend it: owner
+ * decision Q9 (2026-12-04, no change; unobservable in the shipped scripts). */
 static void jump_to_line(xeen_event_state *s, uint8_t line)
 {
     s->sequence = (uint16_t)((uint16_t)xeen_sign8(line) - 1u);
@@ -2949,7 +2964,7 @@ static void op_choose_numeric(exec_step *st)
     if (st->result == XEE_DONE && extended->choice_ax &&
         step_served(st, XEEN_REQUEST_RESTORE_EVENTS, 0, 0, 0, 0)) {
         size_t at = 6u + (size_t)extended->choice_ax;
-        if (!valid(b, n, idx) || n - (size_t)r->offset <= at) {
+        if (!valid(b, n, idx, s->mod_mode) || n - (size_t)r->offset <= at) {
             st->result = XEE_MALFORMED;
         } else {
             jump_to_line(s, b[(size_t)r->offset + at]);
@@ -4298,7 +4313,7 @@ static xeen_exec_status reload_store(const exec_run *run, uint16_t *ax)
     if (service != 1) {
         return XEE_INTERNAL;
     }
-    if (!valid(run->b, run->n, run->idx)) {
+    if (!valid(run->b, run->n, run->idx, run->s->mod_mode)) {
         return XEE_MALFORMED;
     }
     s->reload_pending = 0;
@@ -4377,6 +4392,12 @@ static xeen_exec_status run_record(const exec_run *run, const xeen_event_record 
     xeen_event_state *s = run->s;
     uint8_t *ds = run->ds;
     int service;
+    /* Mod Phase 009 (Q1): a record whose length runs past the stream (only mod mode indexes one) is never run: the
+     * explicit stop at the mod dispatcher's first operand read. Unreachable in the mod's data (it faces 8). */
+    if ((size_t)r->offset + run->b[r->offset] + 1u > run->n) {
+        s->boundary = MOD_STOP_PARTIAL_RECORD;
+        return XEE_UNSUPPORTED;
+    }
     /* A parameterless last record (the store's final Return) puts its text selector past the store, in DOS memory
      * the native does not keep; selector 0 stands for it. The copy pads the text buffer to 1000 bytes, so the next
      * record's copy leaves no trace of it. Original: +6, 15616 into A827. */
@@ -4531,7 +4552,8 @@ static xeen_exec_status execute(const exec_run *run, size_t budget, xeen_event_t
 {
     xeen_event_state *s = run->s;
     size_t used = 0;
-    if (!s || !run->idx || !run->ds || run->dn < 65536u || (!run->b && run->n) || !valid(run->b, run->n, run->idx)) {
+    if (!s || !run->idx || !run->ds || run->dn < 65536u || (!run->b && run->n) ||
+        !valid(run->b, run->n, run->idx, s->mod_mode)) {
         return XEE_MALFORMED;
     }
     s->boundary = 0;

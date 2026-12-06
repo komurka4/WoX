@@ -36,11 +36,13 @@ unsigned xeen_sls_rows(const uint8_t *spell,unsigned count,int16_t *rows,unsigne
  * 2 pixels of ink, two 7, three 12. Their right edge is x 144: 3 pixels
  * before the widest cost ("100/20" starts at 148) and 4 after the longest
  * Attack name with three dots (Elemental Storm ends at 128). */
+int xeen_sls_target(unsigned spell){return spell<76u?order[spell].target:-1;}
 int xeen_sls_line(const char *line,unsigned spell,unsigned colour,char *out,size_t n)
+{return xeen_sls_line_target(line,xeen_sls_target(spell),colour,out,n);}
+int xeen_sls_line_target(const char *line,int target,unsigned colour,char *out,size_t n)
 {
     static const unsigned ink[3]={2,7,12};
-    const char *cost=strstr(line,"\x03r");int target=-1,w;
-    if(spell<76u)target=order[spell].target;
+    const char *cost=strstr(line,"\x03r");int w;
     if(target<0 || target>2 || !cost){w=snprintf(out,n,"%s",line);return w>=0 && (size_t)w<n;}
     w=snprintf(out,n,"%.*s\t%03u\x0c%02u%.*s\x0c%02u%s",(int)(cost-line),line,144u-ink[target]+1u-35u-2u,33u,
         target+1,"|||",colour,cost);

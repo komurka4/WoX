@@ -23,6 +23,10 @@ typedef struct {
     /* Phase 287: XEEN.CFG's directory ([files] xeen_cfg_dir): the game's reads and writes of XEEN.CFG through
      * these services go there only; NULL: XEEN.CFG is a file of the overlay like the slots (a headless developer run). */
     const char *cfg_dir;
+    /* Mod Phase 013 (owner decision Q5): a mod session's save files (the slot and CUR names, xeen_mod_slot_name) live
+     * only in SAVE_DIR, the mod-only save folder: never listed, read or shadowed from the data directory (which may
+     * still hold the floppy installation's saves). 0 in every CD and floppy run: the overlay as before. */
+    int mod_saves;
 } save_directory;
 
 /* The save-file read service (U a save_directory): NAME from the save directory when it has it, else

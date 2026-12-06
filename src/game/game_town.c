@@ -1,4 +1,5 @@
 #include "game_location.h"
+#include "xeen/mod/mod_rules.h" /* Mod Phase 003: the time rules' variant points (m->mod_mode) */
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
@@ -34,7 +35,7 @@ int train_text(xeen_game *g, char *out, size_t n)
     uint32_t need, level = ch[XEEN_CHARACTER_LEVEL];
     uint8_t top, map = ds[XEEN_DS_PARTY_MAP];
     int k;
-    top = xeen_training_top_level(ds[XEEN_DS_WORLD], map);
+    top = xeen_training_top_level_rules(m->mod_mode, ds[XEEN_DS_WORLD], map); /* mod mode: the mod's (Mod Phase 004) */
     ds[XEEN_DS_TRAINING_TOP_LEVEL] = top;
     need = xeen_experience_needed(m, ch);
     xeen_ds_write32(m, XEEN_DS_TRAINING_NEED, need);
@@ -216,7 +217,8 @@ static xeen_status town_train(xeen_game *g)
     if (!ds[XEEN_DS_MEMBER_TRAINED + member]) {
         xeen_gameplay_services services = session_services(g);
         uint32_t stop;
-        if ((stop = xeen_gameplay_clock_add(m, 1440u /* one day, 30CF3(1440) */, &services)) != 0) {
+        /* one day, 30CF3(1440); mod mode (Mod Phase 003): the mod's training_minutes (mod 2536F) */
+        if ((stop = xeen_gameplay_clock_add(m, xeen_rule_training_minutes(m->mod_mode), &services)) != 0) {
             return location_stop(g, stop);
         }
         ch = ds + g->location_member; /* re-read after the clock's services */

@@ -6,6 +6,8 @@
  * spell_list_sort is included here. The inn (43E0B) is game_inn.c's.
  */
 #include "game_location.h"
+#include "xeen/mod/mod_rules.h" /* Mod Phase 003: the time rules' variant points (m->mod_mode) */
+#include "xeen/mod/addon/spell_texts.h" /* Mod Phase 018: spell_list_sort's target dots in mod mode (Q14) */
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -528,8 +530,10 @@ static xeen_status location_end_tail(xeen_game *g)
         m = &g->movement;
         ds = m->ds;
         services = session_services(g);
+        /* the exit's own charge: a day (mod mode, Mod Phase 003: the mod's visit_minutes, mod 27E89) */
         xeen_write16(m, XEEN_DS_LOCATION_TIME_CHARGE,
-                     (uint16_t)(xeen_read16(m, XEEN_DS_LOCATION_TIME_CHARGE) + 0x5a0u));
+                     (uint16_t)(xeen_read16(m, XEEN_DS_LOCATION_TIME_CHARGE) +
+                                xeen_rule_visit_minutes(m->mod_mode)));
         if ((stop = xeen_gameplay_clock_add(m, xeen_read16(m, XEEN_DS_LOCATION_TIME_CHARGE),
                                             &services)) != 0) {
             return location_stop(g, stop);

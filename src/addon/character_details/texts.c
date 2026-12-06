@@ -11,12 +11,20 @@
 #include "xeen/byte_order.h"
 #include "xeen/character_record.h"
 #include "xeen/ds_globals.h"
+#include "xeen/mod/mod_rules.h"
+#include "xeen/mod/addon/character_facts.h" /* Mod Phase 018: the mod's facts (owner decision Q14) */
 
 /** Reads the little-endian word at P. */
 static uint16_t rd16(const uint8_t *p){return xeen_get_le16(p);}
-/* A DS far-pointer table's string K (the offset word; the game's segment). */
+/* A DS far-pointer table's string K (the offset word; the game's segment). Mod Phase 005 (AGENTS.md section 1B): in
+ * mod mode a text the mod keeps out of its CD slot is the mod's (the data view, xeen_rule_text), as the game's own
+ * readers show it; mode 0 reads the DS as before. */
 static const char *far_text(const xeen_movement *m,uint16_t table,unsigned k)
-{return (const char *)m->ds+rd16(m->ds+(uint16_t)(table+4u*k));}
+{
+    uint16_t at=rd16(m->ds+(uint16_t)(table+4u*k));
+    const char *mod=xeen_rule_text(m->mod_mode,at);
+    return mod?mod:(const char *)m->ds+at;
+}
 /* NAME up to its first control character (the skill table's "Thievery\t100"). */
 static void name_of(char *out,size_t n,const char *name)
 {
@@ -36,8 +44,14 @@ static void member_name(char *out,size_t n,const uint8_t *ch)
  */
 static void class_name(char *out,size_t n,const xeen_movement *m,const uint8_t *ch)
 {
+    size_t k;
     if(ch[XEEN_CHARACTER_CLASS]<10u)name_of(out,n,far_text(m,XEEN_DS_CLASS_NAMES,ch[XEEN_CHARACTER_CLASS]));else snprintf(out,n,"?");
+    for(k=strlen(out);k && out[k-1u]==' ';--k)out[k-1u]=0;   /* Mod Phase 018: the mod's slot padding (none in the CD's) */
 }
+/* Mod Phase 018 (owner decision Q14): class CLS's word in the prose: the CD's CD_WORD in mode 0, the DS's name (its
+ * plural with "s") in the mod's mode (xeen/mod/addon/character_facts.h) */
+static const char *class_word(const xeen_movement *m,unsigned cls,int plural,const char *cd_word,char buf[24])
+{return xeen_rule_addon_class_word(m->mod_mode,m,cls,plural,cd_word,buf,24);}
 /** Returns the English indefinite article for WORD: "An" before a capital vowel, else "A". */
 static const char *article(const char *word)
 {return strchr("AEIOU",word[0])?"An":"A";}
@@ -93,13 +107,17 @@ static int attribute_bonus(const xeen_movement *m,const uint8_t *ch,unsigned sta
 /* The page of stat 0..6: what its bonus does, then the next step. */
 static void attribute_text(char *out,size_t n,const xeen_movement *m,const uint8_t *ch,unsigned stat)
 {
-    char tail[48]="",sp[48];int b=attribute_bonus(m,ch,stat,tail,sizeof tail);
+    char tail[48]="",sp[48],w[4][24];int b=attribute_bonus(m,ch,stat,tail,sizeof tail);
     switch(stat){
     case 0:snprintf(out,n,"Melee hits %+d damage.\nBash uses it too.%s",b,tail);return;               /* 371E2, 3D7F3 */
     case 1:spell_points(sp,sizeof sp,m,ch,1,b);
-        snprintf(out,n,"Spell points per level\nfor Sorcerers, Archers\n(Druids, Rangers: half).\n%s%s",sp,tail);return;
+        snprintf(out,n,"Spell points per level\nfor %s, %s\n(%s, %s: half).\n%s%s",class_word(m,4,1,"Sorcerers",w[0]),
+                 class_word(m,2,1,"Archers",w[1]),class_word(m,8,1,"Druids",w[2]),class_word(m,9,1,"Rangers",w[3]),sp,tail);
+        return;
     case 2:spell_points(sp,sizeof sp,m,ch,2,b);
-        snprintf(out,n,"Spell points per level\nfor Clerics, Paladins\n(Druids, Rangers: half).\n%s%s",sp,tail);return;
+        snprintf(out,n,"Spell points per level\nfor %s, %s\n(%s, %s: half).\n%s%s",class_word(m,3,1,"Clerics",w[0]),
+                 class_word(m,1,1,"Paladins",w[1]),class_word(m,8,1,"Druids",w[2]),class_word(m,9,1,"Rangers",w[3]),sp,tail);
+        return;
     case 3:snprintf(out,n,"Hit points %+d per level.%s",b,tail);return;                             /* 2AAC2 */
     case 4:snprintf(out,n,"Armor Class %+d.\nThe fastest act first.%s",b,tail);return;            /* 4660F, 38D25 */
     case 5:snprintf(out,n,"To-hit %+d for melee\nand missile attacks.%s",b,tail);return;           /* 38818 */
@@ -128,7 +146,7 @@ static void level_text(char *out,size_t n,const xeen_movement *m,const uint8_t *
     static const uint8_t hit[10]={1,2,2,3,4,2,2,1,3,2};   /* 38818's to-hit divisor by class (a code switch) */
     unsigned level=xeen_character_current_level(ch),
              c=ch[XEEN_CHARACTER_CLASS]<10u?ch[XEEN_CHARACTER_CLASS]:0u,
-             div=m->ds[(uint16_t)(XEEN_DS_CLASS_ATTACK_DIVISOR+c)];
+             div=xeen_rule_addon_attack_divisor(m->mod_mode,c,m->ds[(uint16_t)(XEEN_DS_CLASS_ATTACK_DIVISOR+c)]);
     if(!div)div=1u;
     snprintf(out,n,"HP and SP grow with\nevery level.\nTo-hit %+d (level / %u).\nLuck saves %+d.\n"
         "An attack more every\n%u levels: next at %u.",(int)(level/hit[c]),(unsigned)hit[c],(int)level,div,(level/div+1u)*div);
@@ -180,6 +198,7 @@ static void spell_point_text(char *personal,size_t n,const char *cls,unsigned cl
 int cd_skill_text(char *out,size_t n,const xeen_movement *m,uint16_t record,unsigned skill,unsigned colour)
 {
     const uint8_t *ch=m->ds+record;char title[24],who[16],cls[20],personal[120]="";const char *rule="",*party="";
+    char words[2][24],own_rule[160],own_party[120];   /* Mod Phase 018: rules and party lines naming classes */
     if(skill>17u)return 0;
     name_of(title,sizeof title,far_text(m,XEEN_DS_SKILL_NAMES,skill));
     member_name(who,sizeof who,ch);class_name(cls,sizeof cls,m,ch);
@@ -197,14 +216,18 @@ int cd_skill_text(char *out,size_t n,const xeen_movement *m,uint16_t record,unsi
         if(items)(void)snprintf(extra+e,sizeof extra-e," %+d",items);
         rule="Opens locked doors (Space) and chests: Thievery + 1..20 must reach the lock's level. "
              "A trap may go off first (1 in 4). Success gives experience.";
-        party="Level x2, Robber +30, Ninja +15, Elf/Gnome +10, Dwarf +5, Half-Orc -10, items.";
+        snprintf(own_party,sizeof own_party,"Level x2, %s +30, %s +15, Elf/Gnome +10, Dwarf +5, Half-Orc -10, items.",
+                 class_word(m,5,0,"Robber",words[0]),class_word(m,6,0,"Ninja",words[1]));
+        party=own_party;
         snprintf(personal,sizeof personal,"%s: %u x2%s = %d.",who,level,extra,(int)xeen_combat_thievery(m,ch));
         break;}
     case 1:
         rule="Trainers sell it and heroes brag about it, but nothing in the world ever asks for it.";
         snprintf(personal,sizeof personal,"Effect: a confident swagger.");break;
     case 2:
-        rule="Spell points of Druids (+2 per level) and Rangers (+1 per level).";
+        snprintf(own_rule,sizeof own_rule,"Spell points of %s (+2 per level) and %s (+1 per level).",
+                 class_word(m,8,1,"Druids",words[0]),class_word(m,9,1,"Rangers",words[1]));
+        rule=own_rule;
         spell_point_text(personal,sizeof personal,cls,ch[XEEN_CHARACTER_CLASS],XEEN_CLASS_DRUID,XEEN_CLASS_RANGER);
         break;
     case 3:rule="Hit points +1 per level.";break;
@@ -213,18 +236,26 @@ int cd_skill_text(char *out,size_t n,const xeen_movement *m,uint16_t record,unsi
     case 6:rule="Shows the facing (N, E, S or W) in the emblem under the view.";party=ONE;break;
     case 7:rule="Reads strange runes, statue messages, hieroglyphics and foreign writing. Without it: "
                "\"You are unable to understand the strange runes.\"";party="Each reader needs it.";break;
-    case 8:rule="Shops pay the full value for items you sell; without it they pay half. Buying costs the same.";
+    case 8:{   /* Mod Phase 018: the sell divisor of the game's mode (the mod's: the data view; 2 = half) */
+        unsigned d=xeen_rule_addon_sell_divisor(m->mod_mode);
+        if(d==2u)rule="Shops pay the full value for items you sell; without it they pay half. Buying costs the same.";
+        else{snprintf(own_rule,sizeof own_rule,"Shops pay the full value for items you sell; without it they pay 1/%u. "
+                      "Buying costs the same.",d);rule=own_rule;}}
         party="The seller's own skill counts.";break;
     case 9:rule="Lets the party climb into mountains outdoors.";party="Party: two members need it.";break;
     /* The original charges 170 minutes (desert_surface, 172CD 30CF3(170)); owner-approved wording (Phase 327). */
     case 10:rule="Outdoors, each step on desert costs 170 minutes more without a Navigator.";party=ONE;break;
     case 11:rule="Lets the party walk into forests outdoors.";party="Party: two members need it.";break;
     case 12:
-        rule="Spell points of Clerics (+2 per level) and Paladins (+1 per level).";
+        snprintf(own_rule,sizeof own_rule,"Spell points of %s (+2 per level) and %s (+1 per level).",
+                 class_word(m,3,1,"Clerics",words[0]),class_word(m,1,1,"Paladins",words[1]));
+        rule=own_rule;
         spell_point_text(personal,sizeof personal,cls,ch[XEEN_CHARACTER_CLASS],XEEN_CLASS_CLERIC,XEEN_CLASS_PALADIN);
         break;
     case 13:
-        rule="Spell points of Sorcerers (+2 per level) and Archers (+1 per level).";
+        snprintf(own_rule,sizeof own_rule,"Spell points of %s (+2 per level) and %s (+1 per level).",
+                 class_word(m,4,1,"Sorcerers",words[0]),class_word(m,2,1,"Archers",words[1]));
+        rule=own_rule;
         spell_point_text(personal,sizeof personal,cls,ch[XEEN_CHARACTER_CLASS],XEEN_CLASS_SORCERER,XEEN_CLASS_ARCHER);
         break;
     case 14:rule="Lets the party cross water (or Walk on Water).";party="Party: every member needs it.";break;
@@ -248,7 +279,7 @@ static const char *const raises[8]={"","","","","","Mgt Spd","Mgt Int Per End Sp
 #define DAWN "Ends with Rest or at dawn."
 int cd_condition_text(char *out,size_t n,const xeen_movement *m,uint16_t record,unsigned id,unsigned colour)
 {
-    const uint8_t *ch=m->ds+record;char title[24],rule[240],personal[120]="";const char *when="";unsigned v;
+    const uint8_t *ch=m->ds+record;char title[24],rule[240],personal[120]="",cure[64],ends[200];const char *when="";unsigned v;
     if(id>=20u && id<=23u){
         /* The party effects' popup lines (DS 79E9, 79FD, 7A16, 7A2D:
          * "\n\t020NAME\t095%+d", the name at +5) give the names. */
@@ -295,5 +326,7 @@ int cd_condition_text(char *out,size_t n,const xeen_movement *m,uint16_t record,
         if(id==0u)snprintf(personal,sizeof personal,"Now: Lck -%u, to-hit -%u.",v,v);   /* 38818: score - cursed */
         else snprintf(personal,sizeof personal,"Now: %s%s%s.",low,*low && *high?", ":"",high);
     }
+    /* Mod Phase 018 (owner decision Q14): in the mod's mode a spell that clears the condition (#67/#68) is named */
+    if(*xeen_rule_addon_condition_cure(m->mod_mode,id,cure,sizeof cure)){snprintf(ends,sizeof ends,"%s%s",when,cure);when=ends;}
     return window_text(out,n,title,rule,when,personal,colour);
 }

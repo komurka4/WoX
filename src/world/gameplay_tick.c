@@ -7,6 +7,7 @@
 #include "xeen/monster_update.h"
 #include "xeen/items.h"
 #include "xeen/byte_order.h"
+#include "xeen/mod/mod_rules.h" /* Mod Phase 003: the time rules' variant points (m->mod_mode, 0 outside mod mode) */
 /*
  * Where the game clock stops when time cannot pass natively; each value is the original address of the step
  * (tools/xeen_replay/stops.json).
@@ -25,6 +26,8 @@ enum {
     TIME_STOP_MONSTER_UPDATE = 0x2a701,       /* the countdown ran out and the monsters must move: the non-native
                                                * path does not run their update (XEEN_TICK_MONSTER_UPDATE) */
     TIME_STOP_LOOP_EXIT = 0x17f28             /* the command is refused: the loop is to end (XEEN_TICK_LOOP_EXIT) */
+    /* Mod Phase 007 (AGENTS.md section 1B): mod mode's wares (mod 304E8, batch 009) are native (items.c's mod rules);
+     * no mod stop remains here. */
 };
 /* The clock's optional session services, each NULL when absent: the random generator FN (the conditions' draws and
  * the wares' regeneration need it; without it those steps stop), the sky's reload SKY and the party bar's redraw
@@ -206,16 +209,19 @@ static int bucket_loop(xeen_movement *m, const tick_rng *g, uint8_t *dead)
     return 1;
 }
 /* 30CF3's wrap: past 1440 minutes the day advances (a day past 99, unsigned below 8000h, wraps to 0 and the year
- * advances). */
+ * advances). Mod mode: the year is the mod's days_per_year (mod 304B8, 240 days; Mod Phase 003) and the wrap (mod
+ * 304BD, the undefined C6 /5) clears the day's low byte as DOSBox executes it (owner decision Q8; Mod Phase 004),
+ * then the year advances (mod 304C2). */
 static void day_wrap(xeen_movement *m)
 {
+    const uint16_t days_per_year = xeen_rule_days_per_year(m->mod_mode);
     while (xeen_read16(m, XEEN_DS_MINUTE_OF_DAY) >= 1440u) {
         uint16_t day = (uint16_t)(xeen_read16(m, XEEN_DS_DAY) + 1u);
         xeen_write16(m, XEEN_DS_MINUTE_OF_DAY,
                      (uint16_t)(xeen_read16(m, XEEN_DS_MINUTE_OF_DAY) - 1440u));
         xeen_write16(m, XEEN_DS_DAY, day);
-        if (day < 32768u && day >= 100u) {
-            xeen_write16(m, XEEN_DS_DAY, (uint16_t)(day - 100u));
+        if (day < 32768u && day >= days_per_year) {
+            xeen_write16(m, XEEN_DS_DAY, xeen_rule_year_wrap_day(m->mod_mode, day));
             xeen_write16(m, XEEN_DS_YEAR, (uint16_t)(xeen_read16(m, XEEN_DS_YEAR) + 1u));
         }
     }
@@ -285,9 +291,9 @@ static xeen_gameplay_tick clock_amount(xeen_movement *m, xeen_gameplay_tick r, u
     return r;
 }
 
-/* A command's clock charge: 10 minutes outdoors, 1 indoors. A defeated party's key (the extra poll after a fatal
- * event) charges nothing: no time passes, the monsters do not move, the countdown is kept, and the command goes on
- * at its own next step (a step's surface step, say). Original: 28178 (the amount), 2817D (F60A: no 2FC7E, no 28195
+/* A command's clock charge: 10 minutes outdoors (mod mode: the mod's outdoor step), 1 indoors. A defeated party's
+ * key (the extra poll after a fatal event) charges nothing: no time passes, the monsters do not move, the countdown is
+ * kept, and the command goes on at its own next step (a step's surface step, say). Original: 28178 (the amount), 2817D (F60A: no 2FC7E, no 28195
  * 2A701, 96C0 kept; 17D50 -> 17264). */
 static xeen_gameplay_tick clock_begin(xeen_movement *m, xeen_gameplay_tick r, const tick_rng *g)
 {
@@ -296,7 +302,8 @@ static xeen_gameplay_tick clock_begin(xeen_movement *m, xeen_gameplay_tick r, co
         r.boundary = XEEN_TICK_POST_ACTION;
         return r;
     }
-    return clock_amount(m, r, xeen_read16(m, XEEN_DS_OUTDOORS) ? 10u : 1u, g);
+    /* Mod mode (Mod Phase 003): outdoors the mod's 3 minutes (mod 27F37), indoors 1 as everywhere. */
+    return clock_amount(m, r, xeen_read16(m, XEEN_DS_OUTDOORS) ? xeen_rule_outdoor_step_minutes(m->mod_mode) : 1u, g);
 }
 
 /**
@@ -346,16 +353,20 @@ xeen_gameplay_tick xeen_gameplay_tick_begin(xeen_movement *m, uint16_t command)
     return tick_begin(m, command, NULL);
 }
 
+/* 30D27..30D3F: the day's change regenerates the wares on a new day ending in 1, or after more than 1440 minutes
+ * (signed IDIV and signed amount comparison). */
+static int wares_due(uint16_t day, uint16_t old_day, uint16_t amount)
+{
+    return ((xeen_sign16(day) % 10) == 1 || xeen_sign16(amount) > 1440) && day != old_day;
+}
 /*
  * 30D27..30D51, a charge's day change (the tick's time_tail and 30CF3 on its own): on a new day ending in 1, or
- * after more than 1440 minutes (30D27 uses signed IDIV and signed amount comparison), 30D41: the blacksmith wares
- * 41D20, then the bank interest 30DD2; a new day sets the dawn flag (30D51). Returns 0, or 30D41 when the wares need
- * the RNG G lacks (then nothing is written).
+ * after more than 1440 minutes (wares_due), 30D41: the blacksmith wares 41D20, then the bank interest 30DD2; a new
+ * day sets the dawn flag (30D51). Returns 0, or 30D41 when the wares need the RNG G lacks (then nothing is written).
  */
 static uint32_t day_change(xeen_movement *m, uint16_t day, uint16_t old_day, uint16_t amount, const tick_rng *g)
 {
-    if (((xeen_sign16(day) % 10) == 1 || xeen_sign16(amount) > 1440) &&
-        day != old_day) {
+    if (wares_due(day, old_day, amount)) {
         if (!HAS_RNG(g)) {
             return TIME_STOP_NO_RANDOM;
         }

@@ -1,5 +1,33 @@
 # Changes
 
+## WoX 1.2.0 (wox 1.2.0, setup 1.2.0)
+
+Changes since 1.1.0.
+
+### New: Ludmeister's Monster Spawn Mod v1.0
+
+WoX now also runs **Ludmeister's Monster Spawn Mod v1.0** (Jeff Ludwig, 2011), a fan modification of the floppy
+release with more and stronger monsters, towns and dungeons that fill up again, and changed rules for spells, items,
+training and time.
+
+- Put the mod's `XEEN.CC`, `DARK.CC` and its own `XEEN.DAT` in the data folder. wox reads the mod's data and rules from
+  the mod's `XEEN.DAT` (read only) and accepts only the exact files of v1.0 (checked by SHA-256); a partial or mixed
+  set is refused with a message. The CD and floppy editions still never read any `XEEN.DAT`.
+- A mod game starts at the main menu and uses the floppy edition's `XEEN.CFG` format. Mod saves are kept in a
+  `ludmeister` folder inside the save folder, and a mod save is refused by a CD or floppy game and the reverse.
+- The mod's rules were compared with the mod's own program step by step (its new game, many fights, towns, guilds,
+  training, shops, saving and loading, both worlds).
+- `setup` recognises a mod folder, shows the save folder it uses and writes its `XEEN.CFG` in the floppy format.
+- The optional add-ons work in a mod game with the mod's own facts: the spell box, the spell list's target dots and
+  the spell description fixes describe the mod's spells; the training ladder uses the mod's town limits; the
+  character details name the mod's classes; duplicate learning is refused at the mod's own teachers; the world map and
+  the quest journal's places work as in the original game.
+
+### Fixed
+
+- An item whose price works out negative (a material outside the original tables, which no shop or treasure was seen
+  to produce) is now priced as the original program prices it (an unsigned division), in every edition.
+
 ## WoX 1.1.0 (wox 1.1.0, setup 1.1.0)
 
 Changes since 1.0.0.

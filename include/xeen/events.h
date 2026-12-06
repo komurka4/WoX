@@ -33,6 +33,13 @@ typedef enum {
 xeen_event_status xeen_events_decode(const uint8_t *records, size_t record_bytes,
                                      const uint8_t *texts, size_t text_bytes,
                                      xeen_event_index *out);
+/* Mod Phase 009 (rule batch 011, owner decision Q1): xeen_events_decode under the rules of MODE (xeen_movement's
+ * mod_mode). Mode 0 (every CD and floppy game) is xeen_events_decode exactly; the Ludmeister mod's mode also indexes a
+ * final record whose length runs past the stream when its 4-byte header lies inside it, as the original's index
+ * builder does (xeen_rule_event_partial_final, xeen/mod/mod_rules.h). */
+xeen_event_status xeen_events_decode_mode(const uint8_t *records, size_t record_bytes,
+                                          const uint8_t *texts, size_t text_bytes, unsigned mode,
+                                          xeen_event_index *out);
 /* Resolve one original text index: index zero starts at byte zero; each NUL
  * appends the next start, including a possible one-past-end empty final span.
  * Returns a borrowed span excluding NUL, with a supplied explicit bound. */

@@ -5,6 +5,7 @@
  * Resurrect and the others). cast_dispatch, which calls them, is game_cast.c's.
  */
 #include "game_cast.h"
+#include "xeen/mod/mod_rules.h"
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -309,10 +310,21 @@ static int aid_refused(unsigned spell, const uint8_t *ch)
 }
 /* What SPELL does to the member record REC before its sound: Suppress Poison and Suppress Disease lower the
  * condition's level (suppress_condition); Raise Dead clears dead, unconscious and the HP word, so that its heal
- * of 1 leaves 1 HP. Original: 39F6F (+146h), 3A178 (+147h); Raise Dead 3B23D (+150h, +14Fh). */
+ * of 1 leaves 1 HP. Original: 39F6F (+146h), 3A178 (+147h); Raise Dead 3B23D (+150h, +14Fh).
+ * Mod Phase 007 (batch 007): in mod mode both spells instead clear the condition bytes of xeen_rule_condition_clears
+ * (mod 3965C: cursed; mod 39865: heart broken, insane, depressed, confused), with no test; mode 0 the CD's. */
 static void aid_before_sound(xeen_movement *m, unsigned spell, uint16_t rec)
 {
     uint8_t *ds = m->ds;
+    const uint16_t clears = xeen_rule_condition_clears(m->mod_mode, spell);
+    if (clears) {
+        for (unsigned c = 0; c < XEEN_CONDITION_COUNT; ++c) {
+            if (clears >> c & 1u) {
+                ds[(uint16_t)(rec + XEEN_CHARACTER_CONDITION(c))] = 0;
+            }
+        }
+        return;
+    }
     switch (spell) {
         case XEEN_SPELL_SUPPRESS_POISON:
             suppress_condition(ds + (uint16_t)(rec + XEEN_CHARACTER_CONDITION(XEEN_CONDITION_POISONED)));
@@ -351,15 +363,18 @@ static uint16_t aid_heal(xeen_game *g, unsigned spell)
 {
     xeen_movement *m = &g->movement;
     switch (spell) {
+        /* Mod Phase 006 (batch 006): the mod's HP (mod 3947D, 3956D, 39C29: 10, 36, 125) and Power Cure's bounds
+         * (mod 39B9B: random(6, 10)); mode 0 the CD's */
         case XEEN_SPELL_FIRST_AID:
-            return 6u;
+            return xeen_rule_heal_hp(m->mod_mode, spell, 6u);
         case XEEN_SPELL_CURE_WOUNDS:
-            return 15u;
+            return xeen_rule_heal_hp(m->mod_mode, spell, 15u);
         case XEEN_SPELL_NATURES_CURE:
-            return 25u;
+            return xeen_rule_heal_hp(m->mod_mode, spell, 25u);
         case XEEN_SPELL_POWER_CURE: {
-            uint16_t v = 0;
-            (void)xeen_entity_rng_range(g->event_random(g->event_random_user, 0), 2u, 12u, &v);
+            uint16_t v = 0, lo, hi;
+            xeen_rule_power_cure_roll(m->mod_mode, &lo, &hi);
+            (void)xeen_entity_rng_range(g->event_random(g->event_random_user, 0), lo, hi, &v);
             return (uint16_t)(v * xeen_character_current_level(m->ds + xeen_read16(m, XEEN_DS_ACTING_CHARACTER)));
         }
         case XEEN_SPELL_RAISE_DEAD:

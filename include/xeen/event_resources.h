@@ -28,6 +28,14 @@ xeen_resource_status xeen_event_resources_load(xeen_event_resources *, const xee
                                                uint8_t *resident, size_t resident_capacity,
                                                uint8_t *text_storage, size_t text_capacity,
                                                xeen_event_index *);
+/* Mod Phase 009 (rule batch 011, owner decision Q1): the same load with the index decoded under the rules of MODE
+ * (xeen_events_decode_mode: the game's xeen_movement.mod_mode); xeen_event_resources_load is mode 0. */
+xeen_resource_status xeen_event_resources_load_mode(xeen_event_resources *, const xeen_archive *state,
+                                                    const xeen_archive *assets, uint16_t map,
+                                                    uint8_t *backing, size_t backing_capacity,
+                                                    uint8_t *resident, size_t resident_capacity,
+                                                    uint8_t *text_storage, size_t text_capacity,
+                                                    unsigned mode, xeen_event_index *);
 /* Installs the text table/count and event resource sizes in a full DS view. */
 xeen_event_status xeen_event_resources_prepare(const xeen_event_resources *, uint8_t *, size_t);
 /* Implements text copy, backing-to-resident reload, and resident-to-backing

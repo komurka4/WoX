@@ -68,7 +68,17 @@
  * Code: src/addon/world_map/ (world_map.c the module, map_modal.inc the M
  * map's part included by the game, archives.inc a world's archives for the
  * game-side callers, anchors.inc the generated entrances, icon.inc +
- * make_icon.py the button). */
+ * make_icon.py the button).
+ *
+ * The Ludmeister mod edition (owner decision Q14, 2026-12-06; Mod Phase 018,
+ * superseding QA6's off-switch): on in mod mode with the same anchors. Mod
+ * Phase 018 W1 ran their generator (quest_journal/tools: extract, anchors,
+ * make_tables) over the mod's own scripts with the mod's guardian rule (map
+ * 19's key leads to map 122, xeen_rule_guard_key19_map): 141 of the 142 rows
+ * equal the CD's, and the one other (D121) names a map the mod does not have
+ * (never the party's map); quest_journal's targets regenerate identically.
+ * The maps drawn are the session's own archives (the mod's). No mod table is
+ * stored here. */
 
 /* Nonzero while the add-on is on (xeen_world_map_start). */
 extern int xeen_world_map_on;

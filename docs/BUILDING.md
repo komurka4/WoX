@@ -93,12 +93,12 @@ tools/release/make_release.py --only linux     # one platform
 Output in `build/release/` (`--out DIR`), named after `WOX_VERSION` in `versions.cmake`:
 
 ```
-wox-1.1.0-windows-x64.zip  /  wox-1.1.0-linux-x64.tar.gz   (no enclosing folder: unpack into the folder you want)
+wox-1.2.0-windows-x64.zip  /  wox-1.2.0-linux-x64.tar.gz   (no enclosing folder: unpack into the folder you want)
   wox, setup and their libraries            (exactly the package's programs)
   extras/README.md, extras/CHANGELOG.md     the README and the changes of each version
   extras/docs/                              user documentation
   extras/licenses/                          LICENSE, THIRD_PARTY_NOTICES.md, third-party licence texts
-  extras/source/wox-1.1.0-src.tar.gz        the complete source of this version
+  extras/source/wox-1.2.0-src.tar.gz        the complete source of this version
   extras/source/third-party/*.tar.gz        SDL 2.30.11, Munt 2.8.3, ymfm, Nuked-SC55 as used (pins re-checked)
   extras/source/SOURCE.txt                  what these are and how to rebuild
 ```

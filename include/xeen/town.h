@@ -20,6 +20,9 @@ uint32_t xeen_experience_needed(const xeen_movement *, const uint8_t *member);
 /* 271AE: the town's top level, F64C (Clouds: map 28 10, 30 15, else 20;
  * Darkside: 29 30, 31 50, 37 200, else 100). */
 uint8_t xeen_training_top_level(uint8_t world, uint8_t map);
+/* Mod Phase 004 (AGENTS.md section 1B): the same for a movement's MOD_MODE (xeen/mod/mod_rules.h; 0: the CD/floppy
+ * levels above, xeen_training_top_level's; the Ludmeister mod: its levels, mod 26F8C..26FC0). */
+uint8_t xeen_training_top_level_rules(unsigned mod_mode, uint8_t world, uint8_t map);
 /* 271AE/2549B: the price, level * level * 10 (the permanent level +23h). */
 uint32_t xeen_training_cost(const uint8_t *member);
 /* 28CFC: 2AB96 asleep (8), paralysed, unconscious, dead, stoned or

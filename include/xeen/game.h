@@ -369,6 +369,10 @@ typedef struct {
     /* Phase 399 (owner C1 after Phase 397): the handing-over game's treasure recipient preference (who_will_member).
      * The original's 57C9:0008 (floppy 46D2:0008) lies outside DS and no Load, menu Load or New Game writes it. */
     uint8_t who_will_member;
+    /* Mod Phase 013 (AGENTS.md 1B, branch Ludmeister-Monster-Spawn-Mod): the handing-over game's mod mode
+     * (xeen_movement.mod_mode; 0 in every CD and floppy game), the loaded game's from its creation (its start map's
+     * events: Q1). In the structure's former tail padding: no other field moved. */
+    uint8_t mod_mode;
 } xeen_game_session;
 /* Transfers the session out of a game at session_ready (the old game stays
  * stopped at 19E82 and is then destroyed by the host). */
@@ -493,6 +497,15 @@ void xeen_game_leave_event(xeen_game *);
 uint16_t xeen_game_tile(const xeen_game *, unsigned, unsigned);
 uint8_t xeen_game_metadata(const xeen_game *, unsigned, unsigned);
 const uint8_t *xeen_game_ds(const xeen_game *);
+/* Mod Phase 003 (AGENTS.md section 1B), DEVELOPER/TEST PATH ONLY: sets the game's mod mode (xeen_movement.mod_mode,
+ * xeen/mod/mod_rules.h; 0 restores the CD/floppy rules). No session calls it: the mod session gate is closed. Mod Phase
+ * 004: a mod mode is refused (0, nothing changed) unless its data view is installed (the developer game installs it);
+ * 1 when set. */
+int xeen_game_set_mod_mode(xeen_game *, unsigned mode);
+/* Mod Phase 004 (AGENTS.md section 1B), DEVELOPER/TEST PATH ONLY: runs INSTALL(USER, DS, SIZE) on the session's live DS
+ * (the mod developer game's overlay, src/mod/mod_game.c), only while the session holds the program data and has taken
+ * no command (0 otherwise, nothing run); INSTALL's result. No session calls it. */
+int xeen_game_install_mod_data(xeen_game *, int (*install)(void *user, uint8_t *ds, size_t size), void *user);
 /* add-on monster_difficulty (read-only views for the host's
  * overlay): the movement state (DS) and the loaded monster database
  * (xeen.mon or dark.mon, 60-byte rows) with its size; NULL without a game. */

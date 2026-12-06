@@ -48,6 +48,9 @@ src/
                      console console.c (xeen_native)
   addon/             owner-approved optional add-ons (off by default), one directory per add-on
   bugfix/            owner-approved bug-fix family (off by default)
+  mod/               Ludmeister's Monster Spawn Mod v1.0 (mod/README.md): detection, the read-only reader of the mod's own
+                     XEEN.DAT (verified by SHA-256), its data overlay and native rules, the mod session, its saves;
+                     mod/addon/ the add-ons' mod facts (built at session start); headers in include/xeen/mod/
   data/              the program data, generated locally from the user's XEEN.DAT (data/README.md) and
                      turned into C at build time
   data_floppy/       the floppy edition's differing texts and tables (committed; data_floppy/README.md), turned

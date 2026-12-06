@@ -16,7 +16,9 @@
  * 196, text 187: colour 33 is the nearest table entry, 189, remapped). */
 enum { SLS_X=37, SLS_Y=14, SLS_W=28, SLS_H=10, SLS_LINES=10 };
 
-/** Returns the spell_list_sort state, or NULL when the add-on is off. */
+/** Returns the spell_list_sort state, or NULL when the add-on is off or the game is in mod mode (owner decision Q-A,
+ * Mod Phase 007: the lists keep their original order there, as with the add-on off; the stored settings are ignored,
+ * never rewritten). */
 static xeen_spell_list_sort *sls_state(xeen_game *g)
 {return g->addons && g->addons->spell_list_sort?&g->addons->sort:NULL;}
 /* The list is open (3F05D's poll) on a party member: its roster index; else -1
@@ -127,7 +129,10 @@ void spell_list_sort_page(xeen_game *g)
             unsigned i=(unsigned)rows[r],spell=sls_line_spell(g,i);
             unsigned colour=i<sizeof g->list_colour?g->list_colour[i]:9u;
             /* the original line I: 50 bytes each at 9C6F (guild_list_spell, 3ECDF) */
-            if(!xeen_sls_line(ds_text(g,(uint16_t)(XEEN_DS_SCRATCH+50u*i)),spell,colour,line,sizeof line))line[0]=0;
+            /* Mod Phase 018 (owner decision Q14): the dots of the game's mode (the mod's 972C in its mode) */
+            if(!xeen_sls_line_target(ds_text(g,(uint16_t)(XEEN_DS_SCRATCH+50u*i)),
+                                     xeen_rule_addon_spell_target(g->movement.mod_mode,spell,xeen_sls_target(spell)),
+                                     colour,line,sizeof line))line[0]=0;
             at+=(size_t)snprintf(text+at,sizeof text-at,"%s\x0c%02u%s\x0c" "d\x03l\n",tab,colour,line);
             digits[dt++]=(char)('0'+(k+1u)%10u);
         }else if(r<n){

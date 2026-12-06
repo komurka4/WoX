@@ -28,7 +28,15 @@
  *
  * Code: src/addon/spell_list_sort/ (spell_list_sort.c the groups, rows,
  * line text and the setting; order.inc the order; glue.inc the game's part,
- * included by src/game/game.c). It depends on no other add-on and no bug fix. */
+ * included by src/game/game.c). It depends on no other add-on and no bug fix.
+ *
+ * The Ludmeister mod edition (owner decision Q14, 2026-12-06; Mod Phase 018,
+ * superseding Q-A's off-switch): the groups and ranks are the owner's order
+ * (every spell the mod changed keeps its kind: Mod Phase 018 W1), and an
+ * Attack spell's dots are the mod's target (its volley row's 972C, native
+ * rule batch 006: xeen_rule_addon_spell_target, xeen/mod/addon/spell_texts.h);
+ * the setting is saved, loaded and cleared as in the CD (the mod's
+ * ADDONnn.WOX in its save folder). No mod data is stored here. */
 
 enum { XEEN_SLS_GROUPS=7, XEEN_SLS_ROSTER=30, XEEN_SLS_NAME=16, XEEN_SLS_ROWS=48 };
 typedef struct {
@@ -47,6 +55,11 @@ unsigned xeen_sls_rows(const uint8_t *spell,unsigned count,int16_t *rows,unsigne
  * inserted before the cost, right-aligned at x 144 (window 25h's text from
  * x 35), dark red, then colour back to `colour`. 0 when it does not fit. */
 int xeen_sls_line(const char *line,unsigned spell,unsigned colour,char *out,size_t n);
+/* Mod Phase 018: the CD target of SPELL's dots (order.inc: 0 one monster, 1 a group, 2 every monster; -1 none) and the
+ * line with an explicit TARGET (xeen_sls_line is it with xeen_sls_target's; the game passes its mode's target,
+ * xeen_rule_addon_spell_target). */
+int xeen_sls_target(unsigned spell);
+int xeen_sls_line_target(const char *line,int target,unsigned colour,char *out,size_t n);
 
 /* The character's mode (0 unless set for this roster index and name). */
 int xeen_sls_mode(const xeen_spell_list_sort *,unsigned roster,const char *name);

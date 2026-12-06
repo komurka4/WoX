@@ -5,6 +5,8 @@
  * The bank (kind 0) and the 28ABA amounts are game_bank.c's.
  */
 #include "game_location.h"
+#include "xeen/mod/mod_rules.h" /* Mod Phase 008: owner decisions QA3/QA4 (m->mod_mode) */
+#include "xeen/mod/addon/addon_facts.h" /* Mod Phase 018: the bug fix spell_description in mod mode (Q14) */
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -601,7 +603,11 @@ xeen_status guild_key(xeen_game *g, uint16_t key)
     g->guild_cost = guild_cost(g, spell, doubled);
     g->guild_choice = (uint8_t)index;
     guild_description(g, spell);
-    XEEN_BUGFIX_SPELL_DESCRIPTION(ds + XEEN_DS_TEXT_BUFFER_0, 1000u, spell); /* bug-fix hook (off by default) */
+    /* Mod Phase 018 (owner decision Q14, replacing QA4's off-switch): in mod mode a correction applies only where it
+     * holds for the mod (the mod's text is the CD's wrong text by SHA-256 and the spell's handler is the CD's) */
+    if (xeen_rule_addon_spell_fix(g->movement.mod_mode, spell)) {
+        XEEN_BUGFIX_SPELL_DESCRIPTION(ds + XEEN_DS_TEXT_BUFFER_0, 1000u, spell); /* bug-fix hook (off by default) */
+    }
     if (g->guild_info) {
         (void)snprintf(out, sizeof out, ds_text(g, XEEN_TEXT_GUILD_SPELL_INFO), spell_name(g, spell),
                        ds_text(g, XEEN_DS_TEXT_BUFFER_0));
@@ -631,6 +637,8 @@ xeen_status guild_confirmed(xeen_game *g, int answer)
     if (!answer) {
         return panel_set(g, GUILD_POLL, GUILD_POLL_BOUNDARY);
     }
+    /* Mod Phase 018 (owner decision Q14, replacing QA3's off-switch): the refusal reads the live class lists and the
+     * member's known bytes (the mod's own in its mode) */
     const char *duplicate = xeen_prevent_duplicate_learning_guild(ds, g->guild_record, g->guild_choice);
     if (duplicate) {
         return scroll0_open(g, MESSAGE_GUILD_PAYMENT, duplicate);

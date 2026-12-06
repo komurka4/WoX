@@ -27,6 +27,7 @@ int begin_event(xeen_game *g)
         }
         g->who_will_member = 0; /* 310D2..310DA (floppy 2C41E): no treasure recipient preference (Phase 396, owner Q1) */
         g->dispatcher.execution.state.edition = (uint8_t)g->edition; /* Phase 362 */
+        g->dispatcher.execution.state.mod_mode = g->movement.mod_mode; /* Mod Phase 008 (QA3) */
         drive(g);
         return 1;
     }
@@ -35,6 +36,7 @@ int begin_event(xeen_game *g)
         return 0;
     }
     g->execution.state.edition = (uint8_t)g->edition; /* Phase 362 */
+    g->execution.state.mod_mode = g->movement.mod_mode; /* Mod Phase 008 (QA3) */
     drive(g);
     return 1;
 }

@@ -6,6 +6,7 @@
 #include "xeen/combat.h"
 #include "xeen/character_record.h"
 #include "xeen/byte_order.h"
+#include "xeen/mod/mod_rules.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -14,7 +15,9 @@
 
 /* 2EF29/2F0AE: the item's name into the A827 text scratch, through the
  * DS-relative name tables 2384/2410/2448/2474 (misc by material, byte 0);
- * quest items (52h+) get the 61B2 " * " prefix. */
+ * quest items (52h+) get the 61B2 " * " prefix. Mod Phase 005 (AGENTS.md
+ * section 1B): in mod mode a name the mod keeps out of its CD slot is the
+ * mod's (the data view, xeen_rule_text); mode 0 reads the DS as before. */
 static void item_name(xeen_movement *m, unsigned cat, const uint8_t item[3])
 {
     static const uint16_t names[4] = XEEN_ITEM_NAME_TABLES;
@@ -22,8 +25,9 @@ static void item_name(xeen_movement *m, unsigned cat, const uint8_t item[3])
     size_t n = 0;
     char name[201];
     uint16_t at = xeen_read16(m, (uint16_t)(names[cat] + 4u * index));
-    while (n < 200u && (size_t)at + n < 65536u && m->ds[at + n]) {
-        name[n] = (char)m->ds[at + n];
+    const char *mod = xeen_rule_text(m->mod_mode, at);
+    while (n < 200u && (mod ? mod[n] != 0 : (size_t)at + n < 65536u && m->ds[at + n])) {
+        name[n] = mod ? mod[n] : (char)m->ds[at + n];
         ++n;
     }
     name[n] = 0;

@@ -19,6 +19,14 @@ enum { TP_TRAIN_X=235, TP_PREV_X=261, TP_ESC_X=287 };
 /** Returns the training_preview state, or NULL when the add-on is off. */
 static xeen_training_preview *tp_state(xeen_game *g)
 {return g->addons && g->addons->training_preview?&g->addons->training:NULL;}
+/* The town's top level (271AE's F64C) as the game's own train_text reads it: xeen_training_top_level_rules with the
+ * game's mode. Mod Phase 018 (owner decision Q14, 2026-12-06): in the Ludmeister mod's mode the mod's levels (rule
+ * batch 004: mod 26F8C..26FC0, xeen/mod/mod_rules.h), the CD's in mode 0; this replaced QA2's off-switch. */
+unsigned training_preview_top(const xeen_game *g)
+{
+    const uint8_t *ds=g->movement.ds;
+    return xeen_training_top_level_rules(g->movement.mod_mode,ds[XEEN_DS_WORLD],ds[XEEN_DS_PARTY_MAP]);
+}
 /* The training grounds with their own button set live (2797D: 98AC = DS:1A3C). */
 static int tp_here(xeen_game *g)
 {return tp_state(g) && g->location_kind==LOCATION_TRAINING && xeen_read16(&g->movement,XEEN_DS_BUTTON_X_TABLE)==0x1a3cu;}
@@ -71,7 +79,7 @@ static void tp_overlay(xeen_game *g)
     static xeen_training_ladder lad;char text[1400],line[96];size_t n=0;unsigned k,shown[9],count=0,y;uint16_t r[4];
     xeen_text_layout layout;
     if(!p || !xeen_presentation_window(p,11,r))return;
-    if(!xeen_training_ladder_build(m,ds+g->location_member,xeen_training_top_level(ds[XEEN_DS_WORLD],ds[XEEN_DS_PARTY_MAP]),
+    if(!xeen_training_ladder_build(m,ds+g->location_member,training_preview_top(g),
                                     xeen_ds_read32(m,XEEN_DS_PARTY_GOLD),&lad))return;
     if(lad.count<=9u)for(k=0;k<lad.count;++k)shown[count++]=k;
     else{for(k=0;k<6u;++k)shown[count++]=k;shown[count++]=~0u;shown[count++]=lad.count-2u;shown[count++]=lad.count-1u;}

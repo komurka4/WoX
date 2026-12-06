@@ -28,7 +28,15 @@
  * Teleport/Town Portal number entry in window 6 or a bottom message). It
  * depends on no other add-on and on no bug fix.
  *
- * Code: src/addon/spell_short_description/ (overlay.c, texts.inc). */
+ * Code: src/addon/spell_short_description/ (overlay.c, texts.inc).
+ *
+ * The Ludmeister mod edition (owner decision Q14, 2026-12-06; Mod Phase 018,
+ * superseding Q-A's off-switch): in mod mode the box shows the mod's facts
+ * (xeen_rule_addon_spell_text, xeen/mod/addon/spell_texts.h): a spell whose
+ * facts the mod keeps shows its texts.inc text, a spell the mod changed (its
+ * volley, heal, Heroism, #67/#68) our template filled from the native mod
+ * rules; spell 67's four condition names do not fit the box: their count is
+ * shown (the owner's pre-approved fallback). No mod text is stored here. */
 
 /* Nonzero while the add-on is on. */
 extern int xeen_spell_short_description_on;

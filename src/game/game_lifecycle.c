@@ -6,6 +6,7 @@
  * resources are game_resources.c's.
  */
 #include "game_internal.h"
+#include "xeen/mod/mod_rules.h" /* Mod Phase 013: a loaded game's mode from its creation (xeen_rule_mode_ready) */
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -20,7 +21,7 @@ xeen_game *xeen_game_create(const uint8_t *state, size_t sn, const uint8_t *asse
                             xeen_game_start start, xeen_ui_present_fn fn, void *user, char *error,
                             size_t en)
 {
-    return create_seeded(state, sn, assets, an, start, fn, user, NULL, -1, error, en);
+    return create_seeded(state, sn, assets, an, start, fn, user, NULL, -1, XEEN_MOD_MODE_NONE, error, en);
 }
 /* A start's position and its storage. Indoor positions address the 3x3 maze cache (16..31: the east
  * and north neighbours; 17CFD..17D47 step without a bound); an outdoor one past 15 is a pending
@@ -51,8 +52,10 @@ static void seeded_head(xeen_game *g, const uint8_t *seed)
  * every cached map 2Ah..2Ch while the party's flag 19h is set (a loaded session's DS has the
  * party's F01F; a start whose party is unknown, no seed and no flag, is refused on those maps);
  * the cache, the movement services, a seed's head, DS 94, the commit and the position. Returns
- * NULL, or the reason it failed. */
-static const char *seeded_map(xeen_game *g, xeen_game_start start, const uint8_t *seed, int flag19)
+ * NULL, or the reason it failed. Mod Phase 013: MOD_MODE (XEEN_MOD_MODE_NONE for every CD and floppy game) is the
+ * movement's mode from here, before the start map's events load (seeded_events: the mod program's map load, Q1); a
+ * mod mode needs its data view installed (xeen_rule_mode_ready, as xeen_game_set_mod_mode). */
+static const char *seeded_map(xeen_game *g, xeen_game_start start, const uint8_t *seed, int flag19, unsigned mod_mode)
 {
     xeen_navigation_cache cache;
     if (seed) {
@@ -66,6 +69,12 @@ static const char *seeded_map(xeen_game *g, xeen_game_start start, const uint8_t
         return "original map/cache resource unavailable";
     }
     xeen_movement_init(&g->movement, movement_service, g);
+    if (mod_mode != XEEN_MOD_MODE_NONE) {
+        if (!xeen_rule_mode_ready(mod_mode)) {
+            return "the mod data view is not installed";
+        }
+        g->movement.mod_mode = (uint8_t)mod_mode;
+    }
     if (seed) {
         seeded_head(g, seed);
     }
@@ -84,9 +93,10 @@ static const char *seeded_map(xeen_game *g, xeen_game_start start, const uint8_t
  * failed. */
 static const char *seeded_events(xeen_game *g, uint16_t map)
 {
-    if (xeen_event_resources_load(&g->resources, &g->state, &g->assets, map, g->backing,
-                                  sizeof g->backing, g->resident, sizeof g->resident, g->texts,
-                                  sizeof g->texts, &g->index) != XR_OK) {
+    if (xeen_event_resources_load_mode(&g->resources, &g->state, &g->assets, map, g->backing,
+                                       sizeof g->backing, g->resident, sizeof g->resident, g->texts,
+                                       sizeof g->texts, g->movement.mod_mode, /* Mod Phase 009: Q1 */
+                                       &g->index) != XR_OK) {
         return "original event/text resource unavailable";
     }
     if (xeen_event_resources_prepare(&g->resources, g->movement.ds, sizeof g->movement.ds) !=
@@ -98,11 +108,12 @@ static const char *seeded_events(xeen_game *g, uint16_t map)
 /* seed: a whole DS the map startup writes over (a loaded session's DS at
  * the 19E82 map load); NULL for the zeroed BSS of program start. flag19:
  * without a seed, the party's flag 19h when the caller knows it (a saved
- * game read before its map load), else -1. A failure names its reason in
+ * game read before its map load), else -1. mod_mode: the game's mod mode from its creation (Mod Phase 013: a loaded
+ * mod session's; XEEN_MOD_MODE_NONE otherwise). A failure names its reason in
  * ERROR and frees the session (it holds nothing to destroy yet). */
 xeen_game *create_seeded(const uint8_t *state, size_t sn, const uint8_t *assets, size_t an,
                          xeen_game_start start, xeen_ui_present_fn fn, void *user,
-                         const uint8_t *seed, int flag19, char *error, size_t en)
+                         const uint8_t *seed, int flag19, unsigned mod_mode, char *error, size_t en)
 {
     xeen_game *g = NULL;
     const char *why;
@@ -114,7 +125,7 @@ xeen_game *create_seeded(const uint8_t *state, size_t sn, const uint8_t *assets,
                xeen_archive_open(&g->assets, assets, an) != XR_OK) {
         why = "invalid archive";
     } else {
-        why = seeded_map(g, start, seed, flag19);
+        why = seeded_map(g, start, seed, flag19, mod_mode);
         if (!why) {
             why = seeded_events(g, start.map);
         }
@@ -232,7 +243,7 @@ xeen_game *xeen_game_create_saved_edition(const uint8_t *cloud_state, size_t clo
     g = create_seeded(world ? dark_state : cloud_state, world ? dark_size : cloud_size, world ? dark_cc : cloud_cc,
                       world ? dark_cc_size : cloud_cc_size,
                       (xeen_game_start){snapshot->world, snapshot->x, snapshot->y, snapshot->direction, snapshot->map},
-                      NULL, NULL, NULL, saved_flag19(snapshot), error, error_size);
+                      NULL, NULL, NULL, saved_flag19(snapshot), XEEN_MOD_MODE_NONE, error, error_size);
     if (!g) {
         return saved_failure(snapshot, NULL, NULL, error, error_size);
     }

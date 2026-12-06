@@ -6,6 +6,7 @@
 #include "setup_layout.h"
 #include "xeen/wox_config.h"
 #include "xeen/edition.h"
+#include "xeen/mod/mod.h" /* Mod Phase 001: the Ludmeister mod edition (branch only) */
 #include "app/host_iso.h"
 #include "app/host_cue.h"
 #include <ctype.h>
@@ -904,9 +905,21 @@ void setup_data_source(const char *base, const char *dir, setup_data_info *info)
                                              &e, reason, sizeof reason);
     rejected_line(&cc, p, rejected, sizeof rejected);
     if (!known) {
+        /* Mod Phase 001 (AGENTS.md 1B): a Ludmeister mod folder is named by its archives only (xeen/mod/mod.h); setup
+         * never reads XEEN.DAT. Mod Phase 013 (owner decision QS): its own state, XEEN.CFG the floppy's. */
+        char mod_why[300];
+        xeen_mod_archives mod = xeen_mod_detect_archives(cc.bytes[HOST_CC_XEEN], cc.sizes[HOST_CC_XEEN], cc.bytes[HOST_CC_DARK],
+                                                         cc.sizes[HOST_CC_DARK], cc.bytes[HOST_CC_INTRO],
+                                                         cc.sizes[HOST_CC_INTRO], mod_why, sizeof mod_why);
         info->state = SETUP_DATA_UNKNOWN;
-        say(info->note, sizeof info->note, "No game data of a known edition in this folder (%s%s%s).", rejected,
-            *rejected ? "; " : "", have_dark ? reason : "no DARK.CC");
+        if (mod == XEEN_MOD_ARCHIVES_MOD) {
+            info->state = SETUP_DATA_MOD;
+            /* two lines in the Windows window (owner request after Mod Phase 016): the name and the sentence only */
+            say(info->note, sizeof info->note, "%s. %s", xeen_mod_name(), xeen_mod_setup_note());
+        } else {
+            say(info->note, sizeof info->note, "No game data of a known edition in this folder (%s%s%s).", rejected,
+                *rejected ? "; " : "", mod == XEEN_MOD_ARCHIVES_REFUSED ? mod_why : have_dark ? reason : "no DARK.CC");
+        }
     } else {
         info->state = e == XEEN_EDITION_FLOPPY ? SETUP_DATA_FLOPPY : SETUP_DATA_CD;
         if (cc.source == HOST_CC_CUE) {
@@ -932,12 +945,27 @@ const char *setup_cd_row_note(const setup_data_info *info)
     if (info->state == SETUP_DATA_FLOPPY) {
         return SETUP_CD_FLOPPY;
     }
+    if (info->state == SETUP_DATA_MOD) {
+        return SETUP_CD_MOD;
+    }
     return info->state == SETUP_DATA_CD && info->cue_bin ? SETUP_CD_FROM_IMAGES : NULL;
+}
+const char *setup_save_row_suffix(const setup_data_info *info)
+{
+    return info->state == SETUP_DATA_MOD ? XEEN_MOD_SAVE_FOLDER : NULL;
 }
 const char *setup_xeen_cfg_after_data(const char *old_data, const char *new_data, const char *cfg)
 {
     (void)old_data;
     return *cfg ? cfg : new_data;
+}
+int setup_data_cfg_edition(setup_data_state state, xeen_edition *edition)
+{
+    if (state != SETUP_DATA_CD && state != SETUP_DATA_FLOPPY && state != SETUP_DATA_MOD) {
+        return 0;
+    }
+    *edition = state == SETUP_DATA_CD ? XEEN_EDITION_CD : XEEN_EDITION_FLOPPY;
+    return 1;
 }
 setup_data_state setup_data_edition(const char *base, const char *dir, char *why, size_t n)
 {
@@ -950,6 +978,18 @@ int setup_data_floppy(const char *base, const char *dir)
 {
     char why[320];
     return setup_data_edition(base, dir, why, sizeof why) == SETUP_DATA_FLOPPY;
+}
+int setup_data_mod(const char *base, const char *dir)
+{
+    char why[320];
+    return setup_data_edition(base, dir, why, sizeof why) == SETUP_DATA_MOD;
+}
+int setup_flag_mod_off(const setup_flag *f)
+{
+    /* Mod Phase 018 (owner decision Q14, point 5): an add-on whose mod-aware version is done is no longer grayed; all
+     * seven are done, so no row is (the windows' graying stays for a future decision) */
+    (void)f;
+    return 0;
 }
 int setup_flag_offered(const setup_flag *f, int floppy)
 {

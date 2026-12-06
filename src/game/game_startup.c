@@ -94,6 +94,7 @@ int xeen_game_take_session(xeen_game *g, xeen_game_session *s)
     cur_images_move(s->cur, g->cur);
     s->slot = g->movement.ds[XEEN_DS_GAME_SLOT];
     s->who_will_member = g->who_will_member; /* kept across the rebuild (Phase 399, owner C1) */
+    s->mod_mode = g->movement.mod_mode;      /* Mod Phase 013: the mod session's mode into the loaded game */
     g->session_ready = 0;
     g->menu_stage = 0;
     (void)original_exit(g, MENU_LOAD_BOUNDARY);
@@ -163,7 +164,7 @@ xeen_game *xeen_game_create_loaded(xeen_game_session *s, const uint8_t *cloud_cc
         return startup_failure(NULL, "selected world archive unavailable", error, error_size);
     }
     g = create_seeded(s->cur[start.world].bytes, s->cur[start.world].size, world_cc, world_size, start, NULL, NULL,
-                      s->ds, -1, error, error_size);
+                      s->ds, -1, s->mod_mode, error, error_size); /* Mod Phase 013: the mode from the creation */
     if (!g) {
         return NULL;
     }

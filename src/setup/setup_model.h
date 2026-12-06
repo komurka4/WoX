@@ -108,6 +108,10 @@ const char *setup_music_label(setup_music);
 #define SETUP_TEXT_ENHANCED_NOTE                                                                                     \
     "The original game with modern comforts: Identify shows the statistics of identified items, World map shows "   \
     "the whole world, and more add-ons and bug fixes."
+/* The Addons and Bugfixes windows' first line while the data folder holds the Ludmeister mod (owner request after Mod
+ * Phase 016: the rows setup_flag_mod_off names are grayed out). */
+#define SETUP_TEXT_ADDONS_MOD "Optional additions (grayed out: off for the Ludmeister mod)."
+#define SETUP_TEXT_BUGFIXES_MOD "Corrections of original game errors (grayed out: off for the Ludmeister mod)."
 #define SETUP_WIDE_(s) L##s
 #define SETUP_WIDE(s) SETUP_WIDE_(s) /* a text above as a wide string (the Win32 window) */
 
@@ -183,8 +187,16 @@ typedef enum {
     SETUP_DATA_MISSING, /* no data folder (an empty text, or a folder that does not exist) */
     SETUP_DATA_UNKNOWN, /* a folder without the archives of one edition (the detector's reason) */
     SETUP_DATA_CD,
-    SETUP_DATA_FLOPPY
+    SETUP_DATA_FLOPPY,
+    /* Mod Phase 013 (owner decision QS, branch Ludmeister-Monster-Spawn-Mod): the Ludmeister mod's archives (its
+     * XEEN.CC and DARK.CC, the floppy INTRO.CC or none); setup never reads its XEEN.DAT. XEEN.CFG and the audio lists
+     * are the floppy edition's (setup_data_cfg_edition); the floppy-only add-on rows stay hidden (setup_data_floppy). */
+    SETUP_DATA_MOD
 } setup_data_state;
+/* Mod Phase 013 (owner decision QS): the edition whose XEEN.CFG format and audio lists the data folder STATE uses
+ * into *EDITION: CD, floppy, and the floppy's for the Ludmeister mod (its program reads and writes XEEN.CFG's 1Ch
+ * bytes as the floppy's: Mod Phase 002's profile facts). 0 for MISSING and UNKNOWN (*EDITION unchanged). */
+int setup_data_cfg_edition(setup_data_state state, xeen_edition *edition);
 /* The edition of the data folder DIR (resolved against BASE) by the game's own detector (xeen_edition_detect over
  * XEEN.CC, DARK.CC and INTRO.CC); for MISSING and UNKNOWN, WHY (N bytes) gets the line the window shows. */
 setup_data_state setup_data_edition(const char *base, const char *dir, char *why, size_t n);
@@ -205,11 +217,18 @@ void setup_data_source(const char *base, const char *dir, setup_data_info *info)
 /* Phase 403 (owner request, 2026-12-02, decision 6): the CD tracks row's text while the data folder is the floppy
  * edition (it has no CD audio). */
 #define SETUP_CD_FLOPPY "The floppy edition has no CD audio tracks."
+/* Mod Phase 013 (owner decision QS): the same for the Ludmeister mod's data (a floppy-edition game). */
+#define SETUP_CD_MOD "The Ludmeister mod (a floppy-edition game) has no CD audio tracks."
 /* The CD tracks row for the data folder INFO (both windows): NULL shows the path and its Browse... button (CD data
  * of loose archives or a GOG image, MISSING and UNKNOWN data); otherwise the text shown in their place, the field's
- * value kept and saved unchanged: SETUP_CD_FLOPPY for floppy data, SETUP_CD_FROM_IMAGES for a CUE/BIN set (Phase 398,
+ * value kept and saved unchanged: SETUP_CD_FLOPPY for floppy data, SETUP_CD_MOD for the Ludmeister mod's (Mod Phase 013), SETUP_CD_FROM_IMAGES for a CUE/BIN set (Phase 398,
  * decision Q3). The two do not overlap: a CUE/BIN set is the CD's (a floppy edition is never read from one). */
 const char *setup_cd_row_note(const setup_data_info *info);
+/* Owner request after Mod Phase 016 (option 1, 2026-12-05): the folder setup shows after the Save location field, read
+ * only, while the data folder holds the Ludmeister mod (wox saves mod games in SAVE_DIR/ludmeister and adds the folder
+ * itself: the field and wox.cfg's save_dir keep the base folder); NULL for every other data folder (the CD and the
+ * floppy unchanged). Both windows put their own path separator before it. */
+const char *setup_save_row_suffix(const setup_data_info *info);
 /* Phase 403 (owner request, 2026-12-02, decision 7): the XEEN.CFG location field after the Data location changed from
  * OLD_DATA to NEW_DATA, CFG its text now. A Data change never changes a non-empty field (until Phase 403 a field equal
  * to OLD_DATA followed it); only an empty one takes NEW_DATA, a first choice. Returns the field's text (CFG or
@@ -332,6 +351,16 @@ int setup_dir_exists(const char *base, const char *dir);
  * detector (xeen_edition_detect over XEEN.CC, DARK.CC and INTRO.CC); 0 for the CD edition, mixed, unknown or missing
  * archives (setup_data_edition). */
 int setup_data_floppy(const char *base, const char *dir);
+/* Owner request after Mod Phase 016 (2026-12-05): 1 when the data directory DIR (relative to BASE) holds the Ludmeister
+ * mod's archives (setup_data_edition's SETUP_DATA_MOD), else 0. */
+int setup_data_mod(const char *base, const char *dir);
+/* Owner request after Mod Phase 016 (2026-12-05): 1 when flag F (an add-on or bug fix) is off in a Ludmeister mod session
+ * whatever wox.cfg says, so both windows show its row grayed out (its value kept and saved unchanged) while the data
+ * folder holds the mod. Mod Phase 018 (owner decision Q14): an add-on or bug fix whose mod-aware version is done
+ * leaves the list; all seven of the owner's mod-off decisions (Q-A spell_short_description and spell_list_sort,
+ * QA2 training_preview, QA3 prevent_duplicate_learning, QA4 the bug fix spell_description, QA5 character_details,
+ * QA6 world_map) have theirs, so no flag is off: 0 for every F. */
+int setup_flag_mod_off(const setup_flag *f);
 /* Whether flag F is listed: always, but a floppy-only flag only when FLOPPY (setup_data_floppy). */
 int setup_flag_offered(const setup_flag *f, int floppy);
 /* Phase 404 (owner request, 2026-12-02: the windows fit 900 pixels at 150 % scaling): the index of FLAGS (COUNT) where

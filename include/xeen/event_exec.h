@@ -25,6 +25,10 @@ typedef struct {
      * xeen_event_execution_begin clears it, the game sets it after each begin. The floppy release's operation 47
      * (its manual-word check) stops explicitly. */
     uint8_t edition;
+    /* Mod Phase 008: the session's mod mode (xeen_movement.mod_mode, 0 every CD and floppy game) in the next byte of
+     * padding (the size is unchanged), carried as the edition is: the add-on prevent_duplicate_learning reads it
+     * (owner decision QA3: off in mod mode); the interpreter never does. */
+    uint8_t mod_mode;
     size_t steps;
     uint32_t boundary; /* analysis address, never runtime CS:IP */
     xeen_exec_status logical_result;

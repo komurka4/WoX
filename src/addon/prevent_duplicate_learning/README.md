@@ -54,3 +54,10 @@ Specific owner decisions, recorded in the Phase343 report:
 
 Permanent add-on behavior CTests/replay families remain deferred by the owner.
 Phase-local probes, provenance and coverage limits: Phase343 report/evidence.
+
+Ludmeister mod edition (branch `Ludmeister-Monster-Spawn-Mod`, Mod Phase 018, owner decision Q14): in a mod session the
+sites are not `sites.inc` but the same rule run at session open over the mod's own pristine scripts
+(`src/mod/addon/addon_build.c`, `xeen_mod_learning_sites_scan`; the rule over the CD's scripts reproduces `sites.inc`
+exactly, `tests/test_mod_phase018.c`). `find_site` asks `xeen_rule_addon_learning_sites` for the mode's table; the
+guild's refusal is the same in both editions.
+

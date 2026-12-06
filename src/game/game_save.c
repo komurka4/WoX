@@ -366,9 +366,10 @@ static uint32_t save_reload_events(xeen_game *g)
     (void)snprintf(name, sizeof name, ds_text(g, XEEN_TEXT_RELOAD_EVENTS_FILE), signed_map > 99 ? 'x' : '0',
                    (unsigned)ds[XEEN_DS_PARTY_MAP]);
     ds_put_text(g, XEEN_DS_FILE_NAME, name);
-    if (xeen_event_resources_load(&g->resources, &g->state, &g->assets, ds[XEEN_DS_PARTY_MAP],
-                                  g->backing, sizeof g->backing, g->resident, sizeof g->resident,
-                                  g->texts, sizeof g->texts, &g->index) != XR_OK) {
+    if (xeen_event_resources_load_mode(&g->resources, &g->state, &g->assets, ds[XEEN_DS_PARTY_MAP],
+                                       g->backing, sizeof g->backing, g->resident, sizeof g->resident,
+                                       g->texts, sizeof g->texts, g->movement.mod_mode, /* Mod Phase 009: Q1 */
+                                       &g->index) != XR_OK) {
         return SAVE_STOP_EVENTS_LOAD;
     }
     g->resources.fallback = event_service;

@@ -15,6 +15,8 @@
 #include "xeen/resources.h"
 #include "xeen/sprites.h"
 #include "xeen/text_window.h"
+#include "xeen/mod/mod_rules.h"
+#include "xeen/mod/addon/spell_texts.h" /* Mod Phase 018: the mod-aware texts (Q14) */
 /* The driver's window rectangles (generated from XEEN.DAT, as presentation.c
  * uses them): another open window over the box hides it. */
 #include "../../graphics/window_table.inc"
@@ -90,15 +92,18 @@ const uint8_t *xeen_spell_short_description_page(const uint8_t *page)
 {
     const uint8_t *ds;const xeen_movement *m;xeen_game_view v;int spell;
     uint16_t box[4]={BOX_X,BOX_Y,BOX_W,BOX_H},inner[4]={BOX_X+8,BOX_Y+7,BOX_W-16,BOX_H-12};
-    char text[160];
+    char text[160],built[120];const char *t;
     if(!ssd.started || !page || !ssd.game)return page;
     if(!(ds=xeen_game_ds(ssd.game)) || !(m=xeen_game_movement(ssd.game)))return page;
     v=xeen_game_inspect(ssd.game);
     spell=v.menu_stage || v.game_over_stage?-1:shown_spell(ds,m);
     if(spell<0)return page;
+    /* Mod Phase 018 (owner decision Q14, replacing Q-A's off-switch): the text of the game's mode (mode 0: texts.inc's;
+     * the Ludmeister mod's: its facts, xeen/mod/addon/spell_texts.h; no text: no box) */
+    if(!(t=xeen_rule_addon_spell_text(m->mod_mode,(unsigned)spell,texts[spell],ssd.font.font,m,built,sizeof built)))return page;
     memcpy(ssd.page,page,sizeof ssd.page);
     (void)xeen_text_frame(ssd.page,sizeof ssd.page,box);
-    (void)snprintf(text,sizeof text,"\002\003l%s",texts[spell]);       /* reduced font, left */
+    (void)snprintf(text,sizeof text,"\002\003l%s",t);       /* reduced font, left */
     (void)xeen_text_write(&ssd.font,ssd.page,sizeof ssd.page,inner,text,NULL);
     return ssd.page;
 }

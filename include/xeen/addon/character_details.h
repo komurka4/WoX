@@ -33,7 +33,15 @@
  * popup. Depends on no other add-on and on
  * no bug fix.
  *
- * Code: src/addon/character_details/ (overlay.c, texts.c). */
+ * Code: src/addon/character_details/ (overlay.c, texts.c).
+ *
+ * The Ludmeister mod edition (owner decision Q14, 2026-12-06; Mod Phase 018,
+ * superseding QA5's off-switch): in mod mode the texts name the mod's
+ * classes (the DS's names), give the attacks a round by the combat's own
+ * divisors, the Merchant's share by the data view, and name the mod's
+ * spells that cure a condition (#67/#68), through the lookups of
+ * xeen/mod/addon/character_facts.h; every other rule they explain is the CD
+ * code the mod keeps (Mod Phase 018 W1). No mod text is stored here. */
 
 /* Nonzero while the add-on is on. */
 extern int xeen_character_details_on;

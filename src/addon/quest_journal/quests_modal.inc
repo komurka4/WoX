@@ -4,12 +4,14 @@
  * which call it through one-line hooks; each is a no-op while the add-on is
  * off. Nothing here writes the game's state. */
 #include "../world_map/archives.inc"
+#include "xeen/mod/mod_rules.h" /* Mod Phase 009: owner decision QA6 (g->movement.mod_mode) */
 /** Nonzero while the add-on is on for this game. */
 static int quest_journal_enabled(const xeen_game *g)
 {
     return g->addons && g->addons->quest_journal && xeen_quest_journal_on;
 }
-/** Nonzero while add-on world_map can open its map (the quests' and notes' places need it). */
+/** Nonzero while add-on world_map can open its map (the quests' and notes' places need it). Mod Phase 018 (owner
+ *  decision Q14, replacing QA6's off-switch): in the mod's mode too (its anchors and places hold for every mod map). */
 static int quest_journal_maps(const xeen_game *g)
 {
     return g->addons && g->addons->world_map && xeen_world_map_on;

@@ -8,6 +8,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "xeen/mod/mod_rules.h" /* Mod Phase 008 (batch 010): the map-19 destination (m->mod_mode) */
 /* The original calls of the voice driver (187E9) and the CD status (47F3D) in this unit, each by the call's
  * return address: the audio model records which call asked (traces name them). Not stops, not waits. */
 enum {
@@ -124,8 +125,14 @@ xeen_status guard_begin(xeen_game *g)
     }
     xeen_write16(m, XEEN_DS_SUBTITLE_BOX, h);
     cut_dest_here(g, map);
-    if (cut_keyed_dest(g, map, guard_keys[w], 4u) && !w && g->cut_dest[0] == 121u) {
-        ds[XEEN_DS_MAP_SIDE] = 1;
+    if (cut_keyed_dest(g, map, guard_keys[w], 4u) && map == 19u) {
+        /* map 19's key (the only row leading to map 121 in either world): the map side first in Clouds (CD 34535),
+         * then its destination; Mod Phase 008 (batch 010): the mod's own map and x (mod 33C02/33C07) */
+        if (!w) {
+            ds[XEEN_DS_MAP_SIDE] = 1;
+        }
+        g->cut_dest[0] = xeen_rule_guard_key19_map(m->mod_mode);
+        g->cut_dest[1] = xeen_rule_guard_key19_x(m->mod_mode);
     }
     if (w) {
         cut_voc_load(g, 0, ds_text(g, XEEN_TEXT_GUARD_WHAT_VOICE)); /* what2.voc: BP-0C */

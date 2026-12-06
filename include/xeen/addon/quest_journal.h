@@ -32,7 +32,9 @@
  * everything while its window or the world map is open) never reach the
  * dialog; the numbers and the window are drawn on a copy of the displayed
  * page. DS, the framebuffer and saves are never written. It depends on no
- * bug fix; the map part uses world_map when that add-on is on.
+ * bug fix; the map part uses world_map when that add-on is on (in the
+ * Ludmeister mod edition world_map is off, owner decision QA6, Mod Phase 009:
+ * the two lists are then the original's, as with world_map off).
  *
  * Code: src/addon/quest_journal/ (quest_journal.c the module,
  * quests_modal.inc the dialog's part included by the game, descriptions.inc

@@ -366,6 +366,30 @@ the keyboard alone:
   "Good" are never chosen; a popup without such a line closes on an arrow, as the original. Any other key or click
   closes the popup, as the original.
 
+### The add-ons in the Ludmeister mod edition (Mod Phase 018)
+
+In a Ludmeister mod session (a data folder with the mod's files, AGENTS.md §1B) every add-on reads the mod's own
+facts (since 1.2.0, for the seven add-ons that were off there before).
+Their facts come at run time from the mod's files and the native mod rules; no mod table or text is stored in the
+program. Controls, keys, layout and settings are those of the CD version.
+
+- `training_preview`: the ladder ends at the mod's town top levels (the game's own training rule).
+- The bug fix `spell_description`: a correction replaces the mod's description only where it holds for the mod (the
+  mod kept the CD's text and the spell's code): 9 of its 17 corrections; the other 8 spells show the mod's own text.
+- `spell_short_description`: the box describes the mod's spell: the CD text where the mod kept the spell, else
+  the same wording with the mod's numbers, target, element or effect (spell 67's four conditions do not fit the
+  box: it names their count).
+- `spell_list_sort`: the same groups and order; an Attack spell's dots show the mod's target (Inferno hits every
+  monster in front in the mod). The setting is saved with the mod's saves (`ADDONnn.WOX` in its save folder).
+- `character_details`: the explanations name the mod's classes, give the attacks a round by the combat's own
+  divisors, and name the mod's spells that cure Heart Broken, Insane, Depressed, Confused and Cursed.
+- `prevent_duplicate_learning`: the mod's own teaching sites (found in the mod's scripts when the session starts,
+  including the mod's new one in Vertigo) and the guilds.
+- `world_map` (with `quest_journal`'s places): the same entrances (checked against the mod's own scripts and its
+  guardians' destination); the maps drawn are the mod's.
+
+Setup no longer grays any add-on or bug fix row for a mod data folder.
+
 ## Precedence and resolution
 
 - **Data directory:** `--data-dir DIR` > an explicit `[files] data_dir` > `auto` (= `.`, the working directory).
@@ -471,6 +495,25 @@ Technical details: native stop at 16662 status=1 (next=16662) stop=MENU_STOP_STA
 The same line follows the other failures that a missing CC member causes (a rejected start, a failed session start
 or Load, the original's fatal driver exit, an audio driver that cannot be loaded). Use one release's complete set of
 files (the CD-ROM release's or the floppy release's, not a mixture).
+
+## Ludmeister's Monster Spawn Mod (release 1.2.0)
+
+Since 1.2.0 wox also plays **Ludmeister's Monster Spawn Mod v1.0** (Jeff Ludwig, 2011), a modified floppy World of
+Xeen with more and stronger monsters, respawning towns and changed rules. Put the mod's files in the data folder:
+its `XEEN.CC`, `DARK.CC` and its own `XEEN.DAT` (the mod's program: wox reads the mod's data and rules from it, read
+only); the floppy `INTRO.CC` may be there too, or none. wox checks each file by SHA-256 and refuses any other or
+modified file, a partial set, or a mixture with CD or floppy files, with a message naming the problem:
+
+| File | SHA-256 |
+|---|---|
+| `XEEN.DAT` | `2e6dbb65a05ed572ec8cebab0490b3b239b248943af99e0b9e39250563b9d870` |
+| `XEEN.CC` | `45a81e92983db3a01a2fc6d5be42a28cfd8e1d57d4ed484bc1bd9eac96357892` |
+| `DARK.CC` | `ff38fcd954ab7fa7a07b8801fe252bd24904d8fb6f428819a4808233f8dae2df` |
+
+A mod session starts at the main menu (no saved start), uses the floppy edition's `XEEN.CFG` format and keeps its
+saves apart: in the `ludmeister` folder inside the save directory (created when missing). A mod save is refused in a
+CD or floppy session and the reverse. The mod's files are never distributed with wox; the CD and floppy editions
+never read any `XEEN.DAT`. The setup tool recognises a mod folder and shows the save folder it uses.
 
 ## When the game stops (Phase 288)
 

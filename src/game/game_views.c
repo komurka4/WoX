@@ -6,6 +6,7 @@
  * inspection view (xeen_game_inspect) is game_lifecycle.c's.
  */
 #include "game_internal.h"
+#include "xeen/mod/mod_rules.h" /* Mod Phase 004: xeen_rule_mode_ready (the developer setter) */
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -22,6 +23,25 @@ uint8_t xeen_game_metadata(const xeen_game *g, unsigned x, unsigned y)
 const uint8_t *xeen_game_ds(const xeen_game *g)
 {
     return g ? g->movement.ds : NULL;
+}
+/* Mod Phase 003: the developer/test path's carrier (xeen/game.h); Mod Phase 004: a mod mode only with its data view
+ * installed (xeen_rule_mode_ready). */
+int xeen_game_set_mod_mode(xeen_game *g, unsigned mode)
+{
+    if (!g || !xeen_rule_mode_ready(mode)) {
+        return 0;
+    }
+    g->movement.mod_mode = (uint8_t)mode;
+    return 1;
+}
+/* Mod Phase 004: the developer game's DS hook (xeen/game.h): only while the session holds the program data and has
+ * taken no command. */
+int xeen_game_install_mod_data(xeen_game *g, int (*install)(void *user, uint8_t *ds, size_t size), void *user)
+{
+    if (!g || !install || !g->program_data || g->acted) {
+        return 0;
+    }
+    return install(user, g->movement.ds, sizeof g->movement.ds);
 }
 /* add-on monster_difficulty: read-only views (xeen/game.h). */
 const xeen_movement *xeen_game_movement(const xeen_game *g)

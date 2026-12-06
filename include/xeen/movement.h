@@ -106,6 +106,11 @@ typedef struct xeen_movement {
      * (the destination cell's damage from 1C1C1(2), computed before the
      * load); 17339 runs the 1733D damage scene after the load. */
     uint16_t edge_damage;
+    /* Mod Phase 003 (AGENTS.md section 1B, branch Ludmeister-Monster-Spawn-Mod): the mod mode (xeen/mod/mod_rules.h),
+     * in the structure's former tail padding (its size and field offsets unchanged). 0 in every CD and floppy game:
+     * each mod variant point then keeps its CD/floppy value. Set only by the mod developer/test path (the session
+     * gate is closed). */
+    uint8_t mod_mode;
 } xeen_movement;
 uint16_t xeen_read16(const xeen_movement *, uint16_t);
 void xeen_write16(xeen_movement *, uint16_t, uint16_t);

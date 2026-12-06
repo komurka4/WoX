@@ -6,6 +6,7 @@
 #include "xeen/item_tables.h"
 #include "xeen/combat.h"
 #include "xeen/character_record.h"
+#include "xeen/mod/mod_rules.h"
 
 /* Original tables (analysis placement seg*16+off), one (low,high) pair per
  * level 1..7: element 57B4:14 (+14*row), attribute 57BB:6, material 57C5:A. */
@@ -69,11 +70,9 @@ typedef struct {
 } item_choice;
 
 /* One row of a sub-kind table: a sub-kind roll at most SUB_LIMIT gives CATEGORY and an id drawn from LOW..HIGH
- * (AX = the sub roll at the draw), or with LOW == HIGH that id, not drawn. */
-typedef struct {
-    uint16_t sub_limit;
-    uint8_t category, low, high;
-} sub_kind_row;
+ * (AX = the sub roll at the draw), or with LOW == HIGH that id, not drawn. Mod Phase 007: the mod carrier's row type
+ * (xeen/mod/mod_rules.h), so that the mod's tables (batch 009) are rows of the same form. */
+typedef xeen_mod_item_row sub_kind_row;
 
 /* The weapons by sub-kind roll (30660..306A4). */
 static const sub_kind_row weapon_rows[] = {{30, XEEN_ITEMS_WEAPONS, 1, 6},
@@ -136,27 +135,31 @@ static item_choice fixed_item(const xeen_movement *m)
 
 /* The item a KIND roll (1..100, or the reason's forced kind) and a SUB-kind roll choose at LEVEL: a weapon up to
  * kind 35 (40 at level 1); at level 1 armor up to 85, else a misc item; at levels 2..7 armor up to 60 (the
- * fixed id 8 above sub 70), else the other_rows. */
-static item_choice drawn_item(uint8_t level, uint16_t kind, uint16_t sub, xeen_item_draw_fn draw,
-                              void *user)
+ * fixed id 8 above sub 70), else the other_rows. Mod Phase 007 (batch 009): in mod mode the mod's RANGES (the
+ * weapons' thresholds at levels 2..7 and ids, the armour drawn 1..13, the fixed armour 7, the other rows: mod
+ * 2FE29..2FF22); NULL the CD's. */
+static item_choice drawn_item(uint8_t level, uint16_t kind, uint16_t sub, const xeen_mod_item_ranges *ranges,
+                              xeen_item_draw_fn draw, void *user)
 {
+    const uint8_t armor_high = ranges ? ranges->armor_high : 7u, armor_fixed = ranges ? ranges->armor_fixed : 8u;
     if (kind <= (level == 1u ? 40u : 35u)) {
-        return sub_kind_item(weapon_rows, sub, draw, user);
+        return sub_kind_item(!ranges ? weapon_rows : level == 1u ? ranges->weapons_level1 : ranges->weapons, sub,
+                             draw, user);
     }
     if (level == 1u) {
-        return kind <= 85u ? drawn_id(XEEN_ITEMS_ARMOR, 1u, 7u, sub, draw, user)
+        return kind <= 85u ? drawn_id(XEEN_ITEMS_ARMOR, 1u, armor_high, sub, draw, user)
                            : drawn_id(XEEN_ITEMS_MISC, 1u, 9u, sub, draw, user);
     }
     if (kind <= 60u) {
         if (sub <= 70u) {
-            return drawn_id(XEEN_ITEMS_ARMOR, 1u, 7u, sub, draw, user);
+            return drawn_id(XEEN_ITEMS_ARMOR, 1u, armor_high, sub, draw, user);
         }
         {
-            item_choice fixed = {XEEN_ITEMS_ARMOR, 8u, sub};
+            item_choice fixed = {XEEN_ITEMS_ARMOR, armor_fixed, sub};
             return fixed;
         }
     }
-    return sub_kind_item(other_rows, sub, draw, user);
+    return sub_kind_item(ranges ? ranges->others : other_rows, sub, draw, user);
 }
 
 /* The enchantment an item of CATEGORY at LEVEL takes for the roll ENCHANT (1..100): a misc item always its power;
@@ -194,28 +197,38 @@ static unsigned tier_of(const uint8_t *limits, unsigned n, uint16_t roll)
     return row;
 }
 
-/* KIND's draws (307DA..30BB7): AX at the tier draw is AX_ID, the item id's byte (AH from the zero slot offset). */
-static enchantment draw_enchantment(enum enchantment_kind kind, uint8_t level, uint16_t ax_id,
+/* KIND's draws (307DA..30BB7): AX at the tier draw is AX_ID, the item id's byte (AH from the zero slot offset). The
+ * (low, high) pairs are MODE's: Mod Phase 007 (batch 009), the mod's far tables through the data view (rows of 14
+ * bytes, as the CD's). */
+static enchantment draw_enchantment(unsigned mode, enum enchantment_kind kind, uint8_t level, uint16_t ax_id,
                                     xeen_item_draw_fn draw, void *user)
 {
     enchantment e = {0, 0, 0, 0, 0};
     unsigned row;
     switch (kind) {
-        case ENCHANT_ELEMENT:
+        case ENCHANT_ELEMENT: {
+            const uint8_t *pairs = xeen_rule_far_table(mode, XEEN_MOD_FAR_ELEMENT_PAIRS, element_pairs[0],
+                                                       sizeof element_pairs);
             row = tier_of(element_limits, sizeof element_limits, draw(user, 1u, 100u, ax_id));
-            e.element = (uint16_t)(pair_draw(draw, user, element_pairs[row], level) +
+            e.element = (uint16_t)(pair_draw(draw, user, pairs + sizeof element_pairs[0] * row, level) +
                                    element_offsets[row]);
             break;
-        case ENCHANT_ATTRIBUTE:
+        }
+        case ENCHANT_ATTRIBUTE: {
+            const uint8_t *pairs = xeen_rule_far_table(mode, XEEN_MOD_FAR_ATTRIBUTE_PAIRS, attribute_pairs[0],
+                                                       sizeof attribute_pairs);
             row = tier_of(attribute_limits, sizeof attribute_limits, draw(user, 1u, 100u, ax_id));
-            e.attribute = (uint16_t)(pair_draw(draw, user, attribute_pairs[row], level) +
+            e.attribute = (uint16_t)(pair_draw(draw, user, pairs + sizeof attribute_pairs[0] * row, level) +
                                      attribute_offsets[row]);
             break;
+        }
         case ENCHANT_METAL: {
+            const uint8_t *pairs = xeen_rule_far_table(mode, XEEN_MOD_FAR_MATERIAL_PAIRS, material_pairs[0],
+                                                       sizeof material_pairs);
             uint16_t roll = draw(user, 1u, 100u, ax_id);
             /* the better metals at level 7 or above 70 */
             row = (level == 7u || roll > 70u) ? 1u : 0u;
-            e.material = (uint16_t)(pair_draw(draw, user, material_pairs[row], level) +
+            e.material = (uint16_t)(pair_draw(draw, user, pairs + sizeof material_pairs[0] * row, level) +
                                     (row ? 9u : 0u)); /* the upper metal tier starts at 9 */
             break;
         }
@@ -279,13 +292,14 @@ unsigned xeen_item_generate_reason(xeen_movement *m, uint8_t level, unsigned rea
     if (reason == 12u) {
         item = fixed_item(m);
     } else {
-        item = drawn_item(level, reason ? forced_kind[reason] : kind, sub, draw, user);
+        item = drawn_item(level, reason ? forced_kind[reason] : kind, sub, xeen_rule_item_ranges(m->mod_mode), draw,
+                          user);
     }
     enchant = draw(user, 1u, 100u, item.ax);
     base = XEEN_CHARACTER_ITEM(item.category, 0);
     memset(scratch + base, 0, item.category == XEEN_ITEMS_MISC ? 3u : 4u);
     scratch[base + XEEN_ITEM_KEY_OFFSET(item.category)] = (uint8_t)item.id;
-    e = draw_enchantment(enchantment_for(item.category, level, enchant), level, (uint8_t)item.id, draw,
+    e = draw_enchantment(m->mod_mode, enchantment_for(item.category, level, enchant), level, (uint8_t)item.id, draw,
                          user);
     store_enchantment(scratch, base, item.category, level, &e, draw, user);
     memcpy(out, scratch + base, 3u);
@@ -298,8 +312,10 @@ unsigned xeen_item_generate_reason(xeen_movement *m, uint8_t level, unsigned rea
 static const uint16_t wares_tables[2][4] = {
         {XEEN_DS_WARES(0u, 0u), XEEN_DS_WARES(0u, 1u), XEEN_DS_WARES(0u, 2u), XEEN_DS_WARES(0u, 3u)},
         {XEEN_DS_WARES(1u, 0u), XEEN_DS_WARES(1u, 1u), XEEN_DS_WARES(1u, 2u), XEEN_DS_WARES(1u, 3u)}};
-static const uint8_t wares_counts[2][4][4] = {{{15, 5, 5, 5}, {5, 10, 5, 5}, {0, 5, 10, 5}, {0, 0, 0, 5}},
+static const uint8_t wares_counts[2][7][4] = {{{15, 5, 5, 5}, {5, 10, 5, 5}, {0, 5, 10, 5}, {0, 0, 0, 5}},
                                               {{10, 5, 0, 5}, {10, 5, 5, 5}, {0, 5, 5, 10}, {0, 5, 10, 0}}};
+/* Rows 4..6 (zero): the bytes past the CD's rows that the mod's Darkside loop reads (5815:24..2F, zero in the mod's
+ * image: checked by its rules' image check); the CD reads 4 rows. */
 /* The ware in ROW (0..8) of town column COLUMN (0..3: xeen_ware_column) in CATEGORY's wares table of WORLD: each
  * table row holds the four towns' items side by side, four bytes each (the item's three, then one unused). */
 static uint8_t *ware_at(xeen_movement *m, unsigned world, unsigned category, unsigned row, unsigned column)
@@ -308,16 +324,27 @@ static uint8_t *ware_at(xeen_movement *m, unsigned world, unsigned category, uns
 }
 /* Stocks town SLOT's smith of WORLD: for each of the four levels its count of generated items, the item level being
  * the level + 1 (+ 3 for Darkside's last two towns); each goes into its category's next row of the smith's column, at
- * most 8 a category (an item past them is drawn and dropped). Misc rows take the item's three bytes as the others do. */
+ * most 8 a category (an item past them is drawn and dropped). Misc rows take the item's three bytes as the others do.
+ * Mod Phase 007 (batch 009): in mod mode the mod's rules (xeen_rule_wares, mod 4142A): Clouds items at the slot + 2
+ * for every row, Darkside at the row + 1, 3, 4 or 5 by slot over seven rows, at most 9 a category. */
+static unsigned ware_level(const xeen_mod_wares *w, unsigned world, unsigned slot, unsigned row)
+{
+    if (world) {
+        return row + (w ? w->dark_base[slot] : slot >= 2u ? 3u : 1u);
+    }
+    return w && w->clouds_slot_bias ? slot + w->clouds_slot_bias : row + 1u;
+}
 static void stock_smith(xeen_movement *m, unsigned world, unsigned slot, xeen_item_draw_fn draw, void *user)
 {
+    const xeen_mod_wares *w = xeen_rule_wares(m->mod_mode);
+    const unsigned rows = world && w ? w->dark_rows : 4u, limit = w ? w->category_limit : 8u;
     int16_t filled[4] = {0, 0, 0, 0};
     unsigned level, n, category;
-    for (level = 0; level < 4u; ++level) {
+    for (level = 0; level < rows; ++level) {
         for (n = 0; n < wares_counts[world][level][slot]; ++n) {
             uint8_t item[3];
-            category = xeen_item_generate(m, (uint8_t)(level + (world && slot >= 2u ? 3u : 1u)), draw, user, item);
-            if (filled[category] >= 8) {
+            category = xeen_item_generate(m, (uint8_t)ware_level(w, world, slot, level), draw, user, item);
+            if (filled[category] >= (int16_t)limit) {
                 continue;
             }
             memcpy(ware_at(m, world, category, (unsigned)filled[category], slot), item, 3u);
@@ -341,9 +368,13 @@ void xeen_item_regenerate_wares(xeen_movement *m, xeen_item_draw_fn draw, void *
 }
 
 /* ------------------------------------------------ item rules */
+/* The DS text at OFFSET. Mod Phase 005 (AGENTS.md section 1B): the movement-level text point, as game_archive.c's
+ * ds_text is the game's: in mod mode a text the mod keeps out of its CD slot (a name longer than the slot: the mod data
+ * view, xeen_rule_text) is the mod's; mode 0 reads the DS as before. Every text reader of this file goes through it. */
 static const char *ds_string(const xeen_movement *m, uint16_t offset)
 {
-    return (const char *)m->ds + offset;
+    const char *mod = xeen_rule_text(m->mod_mode, offset);
+    return mod ? mod : (const char *)m->ds + offset;
 }
 /** Returns string K of the DS table of far pointers at TABLE. */
 static const char *far_string(const xeen_movement *m, uint16_t table, unsigned k)
@@ -414,19 +445,25 @@ void xeen_wares_copy(xeen_movement *m, int to_record)
  * 1..17 takes one hand, 18..29 and 34 and above both, 30..33 is a missile weapon; armor 1..7 is worn on the body, 8 is
  * a shield, 9 a helm, 10 boots, 11 and 12 a cloak, 13 and above gauntlets; an accessory 1 is a ring, 2 a belt, 3..7 a
  * medal, 8 and above an amulet. Id 0 (an empty row) is each caller's: these return the 1..7 values for it.
+ * Mod Phase 005 (AGENTS.md section 1B): MODE's limits (xeen/mod/mod_rules.h): the Ludmeister mod's one-handed weapons
+ * end at 18 and its armour slots at 5, 7, 9, 11, 12 (mod 41C02.., 43D2D..); mode 0 the CD's (the CD's equality tests
+ * for 8, 9 and 10 are those limits, each following the test of the id below it).
  */
-static uint8_t weapon_slot(unsigned id)
+static uint8_t weapon_slot(unsigned mode, unsigned id)
 {
-    return (uint8_t)(id <= 17u ? XEEN_SLOT_WEAPON : id <= 29u || id > 33u ? XEEN_SLOT_TWO_HANDED : XEEN_SLOT_MISSILE);
+    return (uint8_t)(id <= xeen_rule_one_handed_weapon_last(mode) ? XEEN_SLOT_WEAPON
+                     : id <= 29u || id > 33u                      ? XEEN_SLOT_TWO_HANDED
+                                                                  : XEEN_SLOT_MISSILE);
 }
-static uint8_t armor_slot(unsigned id)
+static uint8_t armor_slot(unsigned mode, unsigned id)
 {
-    return (uint8_t)(id <= 7u    ? XEEN_SLOT_BODY
-                     : id == 8u  ? XEEN_SLOT_SHIELD
-                     : id == 9u  ? XEEN_SLOT_HELM
-                     : id == 10u ? XEEN_SLOT_BOOTS
-                     : id <= 12u ? XEEN_SLOT_CLOAK
-                                 : XEEN_SLOT_GAUNTLETS);
+    const uint8_t *last = xeen_rule_armor_slot_last(mode); /* body, shield, helm, boots, cloak */
+    return (uint8_t)(id <= last[0]   ? XEEN_SLOT_BODY
+                     : id <= last[1] ? XEEN_SLOT_SHIELD
+                     : id <= last[2] ? XEEN_SLOT_HELM
+                     : id <= last[3] ? XEEN_SLOT_BOOTS
+                     : id <= last[4] ? XEEN_SLOT_CLOAK
+                                     : XEEN_SLOT_GAUNTLETS);
 }
 static uint8_t accessory_slot(unsigned id)
 {
@@ -444,8 +481,8 @@ void xeen_ware_icons(xeen_movement *m)
                 *accessory = xeen_item_at(m, XEEN_DS_SCRATCH_RECORD, XEEN_ITEMS_ACCESSORIES, i);
         /* the slots by id (an empty row's id 0 too: armor 0 gets the body's, accessory 0 the medals', where the
          * equip gives them 0 and the amulet's) */
-        weapon[XEEN_ITEM_ROW_EQUIPPED] = weapon_slot(weapon[XEEN_ITEM_ROW_ID]);
-        armor[XEEN_ITEM_ROW_EQUIPPED] = armor_slot(armor[XEEN_ITEM_ROW_ID]);
+        weapon[XEEN_ITEM_ROW_EQUIPPED] = weapon_slot(m->mod_mode, weapon[XEEN_ITEM_ROW_ID]);
+        armor[XEEN_ITEM_ROW_EQUIPPED] = armor_slot(m->mod_mode, armor[XEEN_ITEM_ROW_ID]);
         accessory[XEEN_ITEM_ROW_EQUIPPED] = accessory_slot(accessory[XEEN_ITEM_ROW_ID]);
     }
 }
@@ -459,33 +496,39 @@ static int price_mode(unsigned mode)
  * and Item to Gold pay half without the Merchant skill and the full value with it; the skill byte's top bit does not
  * count as the skill (the original masks it with 7Fh). Original: 46FEB..47012 picks an index into the divisor table
  * 581C {1, 2, 100, 10}: Buy 0, Sell and To Gold "skill & 7Fh is zero", Fix 3, Identify 2. */
-static int32_t price_divisor(unsigned mode, unsigned skill)
+static int32_t price_divisor(const xeen_movement *m, unsigned mode, unsigned skill)
 {
+    /* Mod Phase 007 (batch 009): the table through the data view (far 46E1, read by mod 4686A..469EE: its Fix
+     * divisor differs) */
+    static const uint8_t cd_divisors[4] = {1, 2, 100, 10};
+    const uint8_t *d = xeen_rule_far_table(m->mod_mode, XEEN_MOD_FAR_PRICE_DIVISORS, cd_divisors, sizeof cd_divisors);
     switch (mode) {
         case XEEN_ITEM_COST_SELL:
         case XEEN_ITEM_COST_TO_GOLD:
-            return (skill & 0x7fu) ? 1 : 2;
+            return d[(skill & 0x7fu) ? 0 : 1];
         case XEEN_ITEM_COST_FIX:
-            return 10;
+            return d[3];
         case XEEN_ITEM_COST_IDENTIFY:
-            return 100;
+            return d[2];
         default: /* XEEN_ITEM_COST_BUY */
-            return 1;
+            return d[0];
     }
 }
 /* A metal's effect on a weapon's, armour's or accessory's base price. The first four metals (37..40) cut it: to a
- * tenth, a quarter, a half and three quarters. Each later metal multiplies it by its signed factor in DS. */
+ * tenth, a quarter, a half and three quarters. Each later metal multiplies it by its signed factor in DS. Mod Phase
+ * 007 (batch 009): in mod mode the first is a fifth and the fourth one and a half (xeen_rule_metal_price; mod
+ * 4678D.., 467C3..). */
 static int32_t metal_price(const xeen_movement *m, int32_t base, uint8_t material)
 {
     switch (material) {
         case XEEN_ITEM_FIRST_METAL:
-            return base / 10;
+            return xeen_rule_metal_price(m->mod_mode, base, 0);
         case XEEN_ITEM_FIRST_METAL + 1u:
             return base >> 2;
         case XEEN_ITEM_FIRST_METAL + 2u:
             return base >> 1;
         case XEEN_ITEM_FIRST_METAL + 3u:
-            return base - (base >> 2);
+            return xeen_rule_metal_price(m->mod_mode, base, 1);
         default:
             return base * (int8_t)m->ds[XEEN_DS_METAL_PRICE_BY_MATERIAL + material];
     }
@@ -517,15 +560,19 @@ uint32_t xeen_item_cost(const xeen_movement *m, uint16_t record, unsigned row, u
 {
     const uint8_t *s = item_row(m, record, category, row);
     int misc = (category & 3u) == XEEN_ITEMS_MISC;
-    int32_t price;
+    uint32_t price;
     if (!price_mode(mode)) {
         /* modes 3..6 (Recharge 4 and Enchant 6 among them) read a misc row's charges */
         return misc && mode >= 3u && mode <= 6u ? (uint32_t)(s[XEEN_ITEM_ROW_STATE] & XEEN_ITEM_POWER) : 0u;
     }
-    price = (misc ? misc_value(m, s) : equipment_value(m, s, category & 3u)) / price_divisor(mode, skill);
-    /* a price that divides down to 0 costs 1; a negative one (a negative metal or attribute factor) is returned as
-     * its 32-bit pattern */
-    return price ? (uint32_t)price : 1u;
+    /* The value divides as an UNSIGNED 32-bit number (owner decision Q-B, 2026-12-04; Mod Phase 008, every edition):
+     * the original's division is the C library's unsigned long one (F_LUDIV@: CD 46FBD's lcall 0:0752, floppy 46A06's
+     * and mod 466C8's equivalents), so a negative value (a negative metal or attribute factor) is divided as its 32-bit
+     * pattern and gives a large positive price. */
+    price = (uint32_t)(misc ? misc_value(m, s) : equipment_value(m, s, category & 3u)) /
+            (uint32_t)price_divisor(m, mode, skill);
+    /* a price that divides down to 0 costs 1 */
+    return price ? price : 1u;
 }
 int xeen_item_allowed(const xeen_movement *m, unsigned cls, unsigned id, unsigned category)
 {
@@ -694,7 +741,8 @@ static xeen_equip_result slot_taken(unsigned row, unsigned category, int other, 
  */
 static xeen_equip_result equip_weapon(xeen_movement *m, uint16_t record, unsigned row, unsigned cls)
 {
-    uint8_t *item = xeen_item_at(m, record, XEEN_ITEMS_WEAPONS, row), slot = weapon_slot(item[XEEN_ITEM_ROW_ID]);
+    uint8_t *item = xeen_item_at(m, record, XEEN_ITEMS_WEAPONS, row),
+            slot = weapon_slot(m->mod_mode, item[XEEN_ITEM_ROW_ID]);
     xeen_equip_result r = {XEEN_EQUIP_REFUSED, -1, 0};
     if (!xeen_item_allowed(m, cls, item[XEEN_ITEM_ROW_ID], XEEN_ITEMS_WEAPONS)) {
         return r;
@@ -722,18 +770,20 @@ static xeen_equip_result equip_weapon(xeen_movement *m, uint16_t record, unsigne
  * Armor: body armor and shields (ids 1..8) must be allowed to the class, other armor is not tested. The piece's slot
  * must be free, and a shield needs no two-handed weapon. An empty row (id 0) takes slot 0, so the first carried
  * armor row holds it (SAME when that is the row itself). Original: from 42642 (the class tests 42669, 426BC).
+ * Mod Phase 005: the slots by MODE's limits (armor_slot; the mod's body 1..5 and shields 6..7 are class-tested,
+ * mod 41D62..41DC9).
  */
 static xeen_equip_result equip_armor(xeen_movement *m, uint16_t record, unsigned row, unsigned cls)
 {
     uint8_t *item = xeen_item_at(m, record, XEEN_ITEMS_ARMOR, row);
     unsigned id = item[XEEN_ITEM_ROW_ID];
-    uint8_t slot = id ? armor_slot(id) : 0u;
+    uint8_t slot = id ? armor_slot(m->mod_mode, id) : 0u;
     xeen_equip_result r = {XEEN_EQUIP_REFUSED, -1, 0};
-    if (id <= 8u && !xeen_item_allowed(m, cls, id, XEEN_ITEMS_ARMOR)) {
+    if (id <= xeen_rule_armor_slot_last(m->mod_mode)[1] && !xeen_item_allowed(m, cls, id, XEEN_ITEMS_ARMOR)) {
         return r;
     }
     r = slot_taken(row, XEEN_ITEMS_ARMOR, equipped_row(m, record, XEEN_ITEMS_ARMOR, slot, slot), XEEN_ITEMS_ARMOR);
-    if (r.outcome == XEEN_EQUIP_DONE && id == 8u) {
+    if (r.outcome == XEEN_EQUIP_DONE && slot == XEEN_SLOT_SHIELD) {
         r = slot_taken(row, XEEN_ITEMS_ARMOR,
                        equipped_row(m, record, XEEN_ITEMS_WEAPONS, XEEN_SLOT_TWO_HANDED, XEEN_SLOT_TWO_HANDED),
                        XEEN_ITEMS_WEAPONS);
@@ -747,6 +797,8 @@ static xeen_equip_result equip_armor(xeen_movement *m, uint16_t record, unsigned
  * An accessory (no class test): a ring or a medal may be worn twice, so a third (two already worn, the row itself
  * counted if it is one of them) is ALL, with other -1 for rings and -2 for medals; a belt or an amulet needs its
  * slot free. An empty row (id 0) takes the amulet's slot. Original: from 427ED (the ring count 42805..42827).
+ * Mod Phase 005: MODE's ring limit (the mod's four rings, mod 41F31) and the slot its amulet test looks for (the
+ * mod's 0Fh, which no row is given: mod 41FD7; the amulet still takes 0Bh).
  */
 static xeen_equip_result equip_accessory(xeen_movement *m, uint16_t record, unsigned row)
 {
@@ -755,13 +807,15 @@ static xeen_equip_result equip_accessory(xeen_movement *m, uint16_t record, unsi
     uint8_t slot = id ? accessory_slot(id) : XEEN_SLOT_AMULET;
     xeen_equip_result r = {XEEN_EQUIP_DONE, -1, 0};
     if (slot == XEEN_SLOT_RING || slot == XEEN_SLOT_MEDAL) {
-        if (worn_count(m, record, XEEN_ITEMS_ACCESSORIES, slot) > 1u) {
+        unsigned limit = slot == XEEN_SLOT_RING ? xeen_rule_rings_worn_limit(m->mod_mode) : 1u;
+        if (worn_count(m, record, XEEN_ITEMS_ACCESSORIES, slot) > limit) {
             r.outcome = XEEN_EQUIP_ALL;
             r.other = id == 1u ? -1 : -2;
             r.other_category = XEEN_ITEMS_ACCESSORIES;
         }
     } else {
-        r = slot_taken(row, XEEN_ITEMS_ACCESSORIES, equipped_row(m, record, XEEN_ITEMS_ACCESSORIES, slot, slot),
+        uint8_t taken = slot == XEEN_SLOT_AMULET ? xeen_rule_amulet_conflict_slot(m->mod_mode, slot) : slot;
+        r = slot_taken(row, XEEN_ITEMS_ACCESSORIES, equipped_row(m, record, XEEN_ITEMS_ACCESSORIES, taken, taken),
                        XEEN_ITEMS_ACCESSORIES);
     }
     if (r.outcome == XEEN_EQUIP_DONE) {

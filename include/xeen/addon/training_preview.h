@@ -9,7 +9,14 @@
  * the running total and what stops the row (the party's gold, the town's
  * top level, experience). Read-only: the ladder is computed on a scratch copy
  * of the member record with the game's own training rules (town.c); the DS,
- * the saves, the RNG and the clock never see it. */
+ * the saves, the RNG and the clock never see it.
+ *
+ * The Ludmeister mod edition (owner decision Q14, 2026-12-06; Mod Phase
+ * 018, superseding QA2's off-switch): the ladder ends at the town top level
+ * of the game's mode (xeen_training_top_level_rules: the mod's levels, rule
+ * batch 004, in mod mode), as the game's own training reads it; every other
+ * rule the ladder replays (cost, step, experience, refusal) is the CD code
+ * the mod keeps (Mod Phase 004/018 census). No mod data is stored here. */
 
 /* A ladder row's status. */
 enum {

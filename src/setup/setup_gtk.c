@@ -24,6 +24,7 @@ typedef struct {
     GtkWidget *window, *dir_entry[SETUP_DIRS], *speech, *music, *cfg_note, *cfg_create, *rom_note, *rom_get;
     /* Phase 373 (owner request): the data folder first; its edition decides XEEN.CFG's format and the audio lists */
     GtkWidget *dir_browse[SETUP_DIRS], *edition_note, *audio_note, *speech_label, *music_label;
+    GtkWidget *save_suffix; /* owner request after Mod Phase 016: "/ludmeister" after the Save location (the mod) */
     xeen_edition edition;          /* the data folder's edition (valid while data_ok) */
     int data_ok;                   /* the data folder holds one edition's archives */
     int list_edition;              /* the edition the lists hold (-1: none yet) */
@@ -388,12 +389,16 @@ static void read_data(app_state *a)
     }
     snprintf(a->data_read, sizeof a->data_read, "%s", data);
     setup_data_source(a->exe_dir, data, &info);
-    a->data_ok = info.state == SETUP_DATA_CD || info.state == SETUP_DATA_FLOPPY;
-    if (a->data_ok) {
-        a->edition = info.state == SETUP_DATA_FLOPPY ? XEEN_EDITION_FLOPPY : XEEN_EDITION_CD;
-    }
+    a->data_ok = setup_data_cfg_edition(info.state, &a->edition); /* Mod Phase 013 (QS): the mod's is the floppy's */
     gtk_label_set_text(GTK_LABEL(a->edition_note), info.note);
     show_cd_row(a, setup_cd_row_note(&info));
+    if (a->save_suffix) { /* owner request after Mod Phase 016: the mod's save folder after the Save location */
+        const char *suffix = setup_save_row_suffix(&info);
+        char text[64];
+        snprintf(text, sizeof text, "/%s", suffix ? suffix : "");
+        gtk_label_set_text(GTK_LABEL(a->save_suffix), text);
+        gtk_widget_set_visible(a->save_suffix, suffix != NULL);
+    }
     if (a->data_ok) {
         gtk_style_context_remove_class(style, "warning");
         gtk_style_context_add_class(style, "dim-label");
@@ -572,7 +577,7 @@ static GtkWidget *key_label(const char *key)
  * Phase 404: from setup_flag_split's index on, a second column (grid columns 3..5). Returns the rows the taller column
  * takes. */
 static int add_flag_rows(GtkWidget *grid, flag_window *w, const setup_flag *flags, unsigned count, const int *values,
-                         int floppy)
+                         int floppy, int mod)
 {
     unsigned split = setup_flag_split(flags, count, floppy);
     int row = 0, rows = 0, column = 0;
@@ -595,6 +600,9 @@ static int add_flag_rows(GtkWidget *grid, flag_window *w, const setup_flag *flag
         if (flags[i].parent >= 0) {
             g_signal_connect(w->check[flags[i].parent], "toggled", G_CALLBACK(on_parent_toggled), w->check[i]);
             gtk_widget_set_sensitive(w->check[i], values[flags[i].parent]);
+        }
+        if (mod && setup_flag_mod_off(&flags[i])) { /* owner request after Mod Phase 016: off for the mod (grayed) */
+            gtk_widget_set_sensitive(w->check[i], FALSE);
         }
     }
     return row > rows ? row : rows;
@@ -630,18 +638,21 @@ static void flags_dialog(app_state *a, int addons)
     GtkWidget *d = gtk_dialog_new_with_buttons(addons ? "Addons" : "Bugfixes", GTK_WINDOW(a->window), GTK_DIALOG_MODAL,
                                                "_Cancel", GTK_RESPONSE_CANCEL, "_OK", GTK_RESPONSE_OK, NULL);
     GtkWidget *area = gtk_dialog_get_content_area(GTK_DIALOG(d)), *grid = gtk_grid_new();
-    GtkWidget *intro = left_label(addons ? "Optional additions that are not part of the original game."
-                                         : "Corrections of original game errors (not original behaviour).");
+    GtkWidget *intro;
     flag_window w;
     char data[SETUP_PATH_MAX];
-    int rows;
+    int rows, mod;
     memset(&w, 0, sizeof w);
     entry_text(a, SETUP_DIR_DATA, data, sizeof data);
+    mod = setup_data_mod(a->exe_dir, data); /* owner request after Mod Phase 016: the mod-off rows grayed */
+    intro = left_label(mod ? (addons ? SETUP_TEXT_ADDONS_MOD : SETUP_TEXT_BUGFIXES_MOD)
+                           : addons ? "Optional additions that are not part of the original game."
+                                    : "Corrections of original game errors (not original behaviour).");
     gtk_container_set_border_width(GTK_CONTAINER(area), 14);
     gtk_box_pack_start(GTK_BOX(area), intro, FALSE, FALSE, 6);
     gtk_grid_set_row_spacing(GTK_GRID(grid), 4);
     gtk_grid_set_column_spacing(GTK_GRID(grid), 18);
-    rows = add_flag_rows(grid, &w, flags, count, values, addons && setup_data_floppy(a->exe_dir, data));
+    rows = add_flag_rows(grid, &w, flags, count, values, addons && setup_data_floppy(a->exe_dir, data), mod);
     if (addons) {
         add_style_rows(grid, &w, rows, a->s.wizard_style);
     }
@@ -836,7 +847,19 @@ static void path_row(app_state *a, GtkWidget *grid, int row, setup_dir k)
     g_signal_connect(a->dir_entry[k], "focus-out-event", G_CALLBACK(on_entry_focus_out), a);
     a->dir_browse[k] = b;
     gtk_grid_attach(GTK_GRID(grid), aligned_label(a, dir_labels[k]), 0, row, 1, 1);
-    gtk_grid_attach(GTK_GRID(grid), a->dir_entry[k], 1, row, 2, 1);
+    if (k == SETUP_DIR_SAVE) {
+        /* Owner request after Mod Phase 016 (option 1): the mod's save folder shown read only after the field
+         * (setup_save_row_suffix; hidden for the CD and the floppy); the field keeps the base folder wox.cfg holds */
+        GtkWidget *box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 2);
+        a->save_suffix = gtk_label_new(NULL);
+        gtk_widget_set_no_show_all(a->save_suffix, TRUE);
+        gtk_box_pack_start(GTK_BOX(box), a->dir_entry[k], TRUE, TRUE, 0);
+        gtk_box_pack_start(GTK_BOX(box), a->save_suffix, FALSE, FALSE, 0);
+        gtk_widget_set_hexpand(box, TRUE);
+        gtk_grid_attach(GTK_GRID(grid), box, 1, row, 2, 1);
+    } else {
+        gtk_grid_attach(GTK_GRID(grid), a->dir_entry[k], 1, row, 2, 1);
+    }
     gtk_grid_attach(GTK_GRID(grid), b, 3, row, 1, 1);
 }
 static GtkWidget *note_label(const char *css_class)
