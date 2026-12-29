@@ -21,7 +21,8 @@
  * (xeen/mod/mod_data_map.h; element type = src/data's, so the bytes are copied element for element), the texts of its
  * name (far-pointer) tables written into the CD slots the native pointers name, and its two texts. A text longer than
  * its CD slot is kept out of the slot, in the overlay (xeen_mod_overlay_text), as xeen_edition_text does for the
- * floppy. The far tables are not in the native DS (the CD's far data are constants of native functions): the overlay
+ * floppy; so is a changed text whose CD slot another table shares (Phase 408: the rating "Good"), keyed by its table
+ * entry. The far tables are not in the native DS (the CD's far data are constants of native functions): the overlay
  * keeps their typed bytes for the rule batches (xeen_mod_overlay_far). Transactional and preimage-checked: every span
  * is checked before any is written; the DS must be the floppy-installed compiled DS or the already-installed mod DS
  * (idempotent); anything else, an unverified image or a span outside its place is refused without a write.
@@ -74,7 +75,8 @@ int xeen_mod_profile_establish(const xeen_mod_image *img, const uint8_t *cd_ds, 
 /* One overlay span: SIZE bytes for the CD DS offset CD_OFFSET. */
 typedef struct {
     const char *table;      /* the map entry id */
-    uint16_t cd_offset;
+    uint16_t cd_offset;     /* the text's, or (external, Phase 408) the far-pointer table entry's own offset: a mod
+                             * text whose CD slot another table shares, read by far_text for that entry only */
     uint16_t size;          /* bytes written (an external text: its length with the terminator) */
     uint32_t mod_at;        /* the bytes' offset in the overlay's copy */
     uint8_t external;       /* 1: a text longer than its CD slot, not written (xeen_mod_overlay_text) */

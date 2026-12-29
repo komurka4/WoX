@@ -57,6 +57,19 @@ static int add_span(xeen_mod_overlay *ov, const char *table, uint16_t cd_offset,
     ov->count++;
     return 1;
 }
+/* Whether a far pointer of the compiled DS outside the table T names the text at CD_TEXT: the CD's compiler stored
+ * equal texts once, the mod's program has a text of its own for each (Phase 408: the rating word "Good" is also the
+ * condition's and the alignments', mod 2E9A[16], 2E82[0]). */
+static int text_shared(const uint8_t *cd_ds, size_t cd_size, const xeen_mod_table *t, uint16_t cd_text)
+{
+    size_t table_end = (size_t)t->cd_offset + (size_t)t->count * t->stride;
+    for (size_t at = 0; at + 4u <= cd_size; ++at) {
+        if ((at < t->cd_offset || at >= table_end) && le16(cd_ds + at) == cd_text && le16(cd_ds + at + 2u) == CD_DGROUP) {
+            return 1;
+        }
+    }
+    return 0;
+}
 /* The mod text MOD (MOD_LENGTH characters) for the CD text at CD_TEXT: written into the CD text's own bytes when it
  * fits them, else kept out of the slot. A slot named twice must get the same text. */
 static int add_text(xeen_mod_overlay *ov, const char *table, const uint8_t *cd_ds, size_t cd_size, uint16_t cd_text,
@@ -78,6 +91,32 @@ static int add_text(xeen_mod_overlay *ov, const char *table, const uint8_t *cd_d
     }
     return add_span(ov, table, cd_text, mod, size, size > (size_t)cd_length + 1u, 0) ||
            fails(why, why_size, table, "out of memory");
+}
+/* The text entry I of the far-pointer table T names (P: the table in the image). A changed text whose CD slot another
+ * table shares is this entry's alone, keyed by the entry's own offset (xeen_mod_overlay_span): the slot stays the
+ * CD's. Any other text goes to its CD slot (add_text). */
+static int add_pointer_text(xeen_mod_overlay *ov, const xeen_mod_image *img, const xeen_mod_table *t, unsigned i,
+                            const uint8_t *p, const uint8_t *cd_ds, size_t cd_size, char *why, size_t why_size)
+{
+    size_t entry = (size_t)t->cd_offset + (size_t)i * t->stride;
+    const uint8_t *mp = p + (size_t)i * t->stride, *mod;
+    uint16_t cd_text;
+    long mod_length;
+    if (entry + 4u > cd_size || le16(cd_ds + entry + 2u) != CD_DGROUP) {
+        return fails(why, why_size, t->id, "a CD entry is not a DGROUP far pointer");
+    }
+    if (le16(mp + 2) != img->dgroup) {
+        return fails(why, why_size, t->id, "a mod entry is not a DGROUP far pointer");
+    }
+    cd_text = le16(cd_ds + entry);
+    mod = img->ds + le16(mp);
+    mod_length = text_length(img->ds, img->ds_size, le16(mp));
+    if (mod_length >= 0 && mod_length < 0xffff && text_length(cd_ds, cd_size, cd_text) >= 0 &&
+        strcmp((const char *)cd_ds + cd_text, (const char *)mod) != 0 && text_shared(cd_ds, cd_size, t, cd_text)) {
+        return add_span(ov, t->id, (uint16_t)entry, mod, (size_t)mod_length + 1u, 1, 0) ||
+               fails(why, why_size, t->id, "out of memory");
+    }
+    return add_text(ov, t->id, cd_ds, cd_size, cd_text, mod, mod_length, why, why_size);
 }
 static int add_table(xeen_mod_overlay *ov, const xeen_mod_image *img, const xeen_mod_table *t, const uint8_t *cd_ds,
                      size_t cd_size, char *why, size_t why_size)
@@ -109,16 +148,7 @@ static int add_table(xeen_mod_overlay *ov, const xeen_mod_image *img, const xeen
             return add_span(ov, t->id, t->cd_offset, p, span, 0, 0) || fails(why, why_size, t->id, "out of memory");
         case XEEN_MOD_FAR_POINTER:
             for (unsigned i = 0; i < t->count; ++i) {
-                const uint8_t *mp = p + (size_t)i * t->stride, *cp = cd_ds + t->cd_offset + (size_t)i * t->stride;
-                uint16_t mod_text = le16(mp);
-                if ((size_t)t->cd_offset + (size_t)i * t->stride + 4u > cd_size || le16(cp + 2) != CD_DGROUP) {
-                    return fails(why, why_size, t->id, "a CD entry is not a DGROUP far pointer");
-                }
-                if (le16(mp + 2) != img->dgroup) {
-                    return fails(why, why_size, t->id, "a mod entry is not a DGROUP far pointer");
-                }
-                if (!add_text(ov, t->id, cd_ds, cd_size, le16(cp), img->ds + mod_text,
-                              text_length(img->ds, img->ds_size, mod_text), why, why_size)) {
+                if (!add_pointer_text(ov, img, t, i, p, cd_ds, cd_size, why, why_size)) {
                     return 0;
                 }
             }

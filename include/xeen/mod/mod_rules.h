@@ -463,7 +463,8 @@ enum {
     XEEN_MOD_FAR_COUNT
 };
 typedef struct {
-    uint16_t cd_offset;        /* the CD DS offset the native reads the text at */
+    uint16_t cd_offset;        /* the CD DS offset the native reads the text at, or the far-pointer table entry's own
+                                * offset (a text for that entry only: xeen_mod_overlay_span) */
     const char *text;          /* the mod's text (terminated) */
 } xeen_mod_text;
 typedef struct xeen_mod_data {

@@ -37,7 +37,9 @@
 #define SETUP_NEWLINE "\n"
 #endif
 
-/* The add-ons and bug fixes in the generated wox.cfg's order (xeen_wox_config_default_text). */
+/* The add-ons and bug fixes in the generated wox.cfg's order (xeen_wox_config_default_text), except that
+ * wizard_eye_plus and character_details change places: wizard_eye_plus ends the Addons window's first column, directly
+ * above its style lists (owner request). */
 const setup_flag setup_addons[] = {
         {"identify", "Identify: identified items show their statistics", -1, 0},
         {"map_movement", "Map movement: pan the map (M) with the arrows or a drag", -1, 0},
@@ -48,12 +50,12 @@ const setup_flag setup_addons[] = {
         {"spell_short_description", "Spell short description in Cast Spell", -1, 0},
         {"mouse_scroll", "Mouse wheel scrolls the lists", -1, 0},
         {"town_icons", "Town icons on the map and the minimap", -1, 0},
-        {"character_details", "Character details: what the character's values do", -1, 0},
+        {"wizard_eye_plus", "Wizard Eye+: unseen cells through a checkerboard", -1, 0},
         {"spell_list_sort", "Spell list sort (A-Z or by type)", -1, 0},
         {"world_map", "World map (W in the map)", -1, 0},
         {"quest_journal", "Quest journal: numbered quest items", -1, 0},
         {"please_wait_skip", "Skip the \"Please Wait...\" box", -1, 0},
-        {"wizard_eye_plus", "Wizard Eye+: unseen cells through a checkerboard", -1, 0},
+        {"character_details", "Character details: what the character's values do", -1, 0},
         {"prevent_duplicate_learning", "Prevent learning already known skills and spells", -1, 0},
         {"broken_gear_icons", "Broken gear icons on the character portraits", -1, 0},
         {"quest_award_notices", "Quest and title notices in the 3D view", -1, 0},

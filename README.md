@@ -231,7 +231,7 @@ the native code with the original program and needs the original files, so it is
 
 ## Versions
 
-Each program has its own version number, written once in [`versions.cmake`](versions.cmake) (both are `1.2.0`).
+Each program has its own version number, written once in [`versions.cmake`](versions.cmake) (both are `1.2.1`).
 See [docs/VERSIONING.md](docs/VERSIONING.md); the changes of each version are in [CHANGELOG.md](CHANGELOG.md).
 
 ## Known limitations

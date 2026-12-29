@@ -1,5 +1,20 @@
 # Changes
 
+## WoX 1.2.1 (wox 1.2.1, setup 1.2.1)
+
+Changes since 1.2.0.
+
+### Fixed
+
+- Ludmeister's Monster Spawn Mod: the **Quick Reference Chart** showed `+ 3` instead of `Good` as the condition of a
+  healthy character, and the text after it had the wrong colour. The mod's rating text no longer replaces the other
+  uses of the word "Good". The CD and floppy editions were not affected.
+
+### Changed
+
+- `setup`: `character_details` and `wizard_eye_plus` have changed places in the list of add-ons, so Wizard Eye+ now
+  stands directly above its style lists.
+
 ## WoX 1.2.0 (wox 1.2.0, setup 1.2.0)
 
 Changes since 1.1.0.

@@ -1,5 +1,6 @@
 #include "game_items.h"
 #include "xeen/item_tables.h"
+#include "xeen/mod/mod_rules.h"
 #include <stdarg.h>
 #include <stdlib.h>
 #include <stdio.h>
@@ -73,7 +74,9 @@ static void ware_icons(xeen_game *g)
 }
 const char *far_text(const xeen_game *g, uint16_t table, unsigned k)
 {
-    return ds_text(g, xeen_read16(&g->movement, (uint16_t)(table + 4u * k)));
+    uint16_t entry = (uint16_t)(table + 4u * k);
+    const char *own = xeen_rule_text(g->movement.mod_mode, entry); /* Phase 408: the mod's text of this entry alone */
+    return own ? own : ds_text(g, xeen_read16(&g->movement, entry));
 }
 /* Loads the material names (MAE.xen, from Darkside's archive) once for the item lines: the resident table addresses
  * its strings by their offsets into the file. Returns 0 when it is missing. Original: the table F65C (offsets as
